@@ -38,6 +38,44 @@ def test_a_dry_run_lists_all_eight_matches_after_one_model_pull():
         assert "--job-name=pk_" in line
 
 
+def test_the_default_7b_dry_run_prints_exactly_the_commands_it_always_has():
+    expected_sbatch = ["sbatch --job-name=pk_pull_qwen2.5-7b hcc/pull_model.sbatch qwen2.5:7b"]
+    expected_stdout = ["pull   qwen2.5:7b -> job DRYRUN"]
+    for setup, time in (("plain", "08:00:00"), ("memory", "12:00:00")):
+        for bot in BOTS:
+            expected_sbatch.append(f"sbatch --dependency=afterok:DRYRUN --time={time} --job-name=pk_{setup}_{bot} "
+                                   f"hcc/poker_run.sbatch {setup} {bot}")
+            expected_stdout.append(f"poker  qwen2.5:7b {setup} vs {bot} (time {time}) -> job DRYRUN  "
+                                   f"(results/poker_runs/qwen2.5-7b/{setup}/{bot})")
+    expected_stdout.append("Watch with: squeue -u $USER")
+
+    result, lines = dry_run()
+
+    assert result.returncode == 0, result.stderr
+    assert result.stderr.splitlines() == expected_sbatch
+    assert result.stdout.splitlines() == expected_stdout
+
+
+def test_the_14b_flag_pulls_qwen2_5_14b_and_passes_it_to_every_match_with_twice_the_7b_time_limits():
+    result, lines = dry_run("--14b", "plain", "memory", "tools", "tools_memory")
+
+    assert result.returncode == 0, result.stderr
+    assert lines[0] == "sbatch --job-name=pk_pull_qwen2.5-14b hcc/pull_model.sbatch qwen2.5:14b"
+    times = {"plain": "16:00:00", "memory": "24:00:00", "tools": "48:00:00", "tools_memory": "48:00:00"}
+    assert lines[1:] == [
+        f"sbatch --dependency=afterok:DRYRUN --time={times[setup]} --job-name=pk_{setup}_{bot}_qwen2.5-14b "
+        f"hcc/poker_run.sbatch {setup} {bot} qwen2.5:14b"
+        for setup in ("plain", "memory", "tools", "tools_memory") for bot in BOTS
+    ]
+    assert "poker  qwen2.5:14b memory vs rock (time 24:00:00) -> job DRYRUN  " \
+           "(results/poker_runs/qwen2.5-14b/memory/rock)" in result.stdout.splitlines()
+
+
+def test_the_14b_flag_keeps_the_default_setups_and_the_filters():
+    assert run_jobs(dry_run("--14b")[1]) == [(setup, bot) for setup in ("plain", "memory") for bot in BOTS]
+    assert run_jobs(dry_run("rock", "--14b", "memory")[1]) == [("memory", "rock")]
+
+
 def test_memory_matches_get_a_longer_time_limit_than_plain_ones():
     _, lines = dry_run()
 
@@ -134,6 +172,18 @@ def test_a_match_job_runs_the_model_for_500_pairs_at_seed_2026_into_its_setup_an
     assert calls.read_text().split() == [
         "scripts/run_poker.py", "--model", "qwen2.5:7b", "--bot", "rock", "--pairs", "500", "--seed", "2026",
         "--setup", "memory", "--out", "results/poker_runs/qwen2.5-7b/memory/rock",
+    ]
+
+
+def test_a_14b_match_job_runs_qwen2_5_14b_into_its_own_model_folder(tmp_path):
+    env, calls = fake_cluster(tmp_path)
+
+    result = run_sbatch_script("tools", "maniac", "qwen2.5:14b", env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert calls.read_text().split() == [
+        "scripts/run_poker.py", "--model", "qwen2.5:14b", "--bot", "maniac", "--pairs", "500", "--seed", "2026",
+        "--setup", "tools", "--out", "results/poker_runs/qwen2.5-14b/tools/maniac",
     ]
 
 
