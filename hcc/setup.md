@@ -228,3 +228,55 @@ $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_run
 The first writes `results/poker/summary.json` and `summary.csv` for all eight. Each `--compare`
 gets its own folder because it writes `comparison.json` (memory minus plain on the same seed pairs)
 and would otherwise overwrite the previous bot's.
+
+**qwen2.5:14b (stretch goal, `--14b`).** The same matches on `qwen2.5:14b`, mirroring blackjack's
+14b runs: `--14b` submits one `hcc/pull_model.sbatch qwen2.5:14b` job (~9 GB at q4, fits the P100's
+16 GB) that every match waits for, and passes the model to `hcc/poker_run.sbatch` as a third
+argument, which calls `run_poker.py --model qwen2.5:14b` with
+`--out results/poker_runs/qwen2.5-14b/<setup>/<bot>`. Same GPU (P100), `--mem=16G` and seeds as the
+7b; job names end in `_qwen2.5-14b`. Without `--14b` every command is the 7b one above, unchanged.
+Time limits double: 16 h for `plain`, 24 h for `memory`, 48 h for `tools` and `tools_memory`.
+Assumption: the only 7b-to-14b ratio on record is blackjack's "roughly twice as slow" per decision
+on the P100 (above), so poker is assumed to scale the same way. The limits were not checked against
+the `gpu` partition's maximum wall time (nothing in this repo records it); 48 h is the longest. If
+the cluster rejects it, submit with a lower `--time` and resubmit after the timeout, since a match
+resumes.
+
+```bash
+hcc/submit_poker.sh --dry-run --14b                     # 1 pull + the 8 plain and memory matches
+hcc/submit_poker.sh --14b                               # submit them
+hcc/submit_poker.sh --dry-run --14b tools tools_memory  # 1 pull + the 8 tools matches
+hcc/submit_poker.sh --14b tools tools_memory            # submit them
+hcc/submit_poker.sh --14b memory rock                   # resubmit one match after a timeout
+sbatch --time=24:00:00 hcc/poker_run.sbatch memory rock qwen2.5:14b   # same, without the pull job
+wc -l results/poker_runs/qwen2.5-14b/*/*/hands.jsonl
+```
+
+Analysis, once the 14b matches are done:
+
+```bash
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py \
+    results/poker_runs/qwen2.5-14b/plain/calling_station results/poker_runs/qwen2.5-14b/plain/maniac \
+    results/poker_runs/qwen2.5-14b/plain/rock results/poker_runs/qwen2.5-14b/plain/control \
+    results/poker_runs/qwen2.5-14b/memory/calling_station results/poker_runs/qwen2.5-14b/memory/maniac \
+    results/poker_runs/qwen2.5-14b/memory/rock results/poker_runs/qwen2.5-14b/memory/control \
+    --out results/poker_qwen2.5-14b
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/calling_station results/poker_runs/qwen2.5-14b/memory/calling_station --out results/poker_qwen2.5-14b/compare_calling_station
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/maniac results/poker_runs/qwen2.5-14b/memory/maniac --out results/poker_qwen2.5-14b/compare_maniac
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/rock results/poker_runs/qwen2.5-14b/memory/rock --out results/poker_qwen2.5-14b/compare_rock
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/control results/poker_runs/qwen2.5-14b/memory/control --out results/poker_qwen2.5-14b/compare_control
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py \
+    results/poker_runs/qwen2.5-14b/tools/calling_station results/poker_runs/qwen2.5-14b/tools/maniac \
+    results/poker_runs/qwen2.5-14b/tools/rock results/poker_runs/qwen2.5-14b/tools/control \
+    results/poker_runs/qwen2.5-14b/tools_memory/calling_station results/poker_runs/qwen2.5-14b/tools_memory/maniac \
+    results/poker_runs/qwen2.5-14b/tools_memory/rock results/poker_runs/qwen2.5-14b/tools_memory/control \
+    --out results/poker_qwen2.5-14b/tools
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/calling_station results/poker_runs/qwen2.5-14b/tools_memory/calling_station --out results/poker_qwen2.5-14b/compare_tools_calling_station
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/maniac results/poker_runs/qwen2.5-14b/tools_memory/maniac --out results/poker_qwen2.5-14b/compare_tools_maniac
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/rock results/poker_runs/qwen2.5-14b/tools_memory/rock --out results/poker_qwen2.5-14b/compare_tools_rock
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/control results/poker_runs/qwen2.5-14b/tools_memory/control --out results/poker_qwen2.5-14b/compare_tools_control
+```
+
+The 14b summaries go to `results/poker_qwen2.5-14b/` (plain and memory) and
+`results/poker_qwen2.5-14b/tools/` (tools and tools_memory), so they never overwrite the 7b
+`results/poker/`. Each `--compare` is memory minus no memory on the same seed pairs.
