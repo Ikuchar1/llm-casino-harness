@@ -7,7 +7,9 @@ scripted players or the real bots; the model is played by a fake chat client. No
 from agent.ollama_client import ChatReply
 from poker.bots import make_bot
 from poker.prompt import FORMAT_INSTRUCTION, menu_lines
-from poker.table import BOT_ORDER, SEATS, BotAtTable, TableLLMPlayer, play_table_hand
+from poker.table import (
+    BOT_ORDER, SEATS, TABLE_NOTES_HEADER, BotAtTable, TableLLMPlayer, TableMemory, play_table_hand,
+)
 
 
 class ScriptedPlayer:
@@ -143,6 +145,50 @@ def test_the_model_reply_is_parsed_onto_the_menu_and_its_reasoning_line_is_kept(
     assert (decision.action, decision.fallback) == ("fold", False)
     assert (detail.parsed_action, detail.parse_status) == ("fold", "ok")
     assert detail.reasoning == "Seven-deuce is the worst hand. I should let it go."
+
+
+# ---------- Memory: one tally per opponent seat ----------
+
+
+def play_bot_hands(count, model=None):
+    players = bots_and_model(FakeChatClient(["ACTION: call"]))
+    if model is not None:
+        players["Seat 1"] = model
+    return [play_table_hand(seed=100 + n, players=players, button=SEATS[n % 5], hand_number=n) for n in range(count)]
+
+
+def test_memory_keeps_one_tally_per_opponent_seat_from_the_actions_the_model_saw():
+    memory = TableMemory("Seat 1")
+    for hand in play_bot_hands(10):
+        memory.observe(hand)
+
+    station, maniac = memory.tallies["Seat 2"], memory.tallies["Seat 3"]
+    assert set(memory.tallies) == {"Seat 2", "Seat 3", "Seat 4", "Seat 5"}
+    assert station.hands == 10
+    folds, other = station.counts("faced_bet.fold")
+    assert folds == 0 and other > 0  # the calling station never folds to a bet
+    raised, not_raised = maniac.counts("preflop.raise")
+    assert raised > 0 and not_raised == 0  # the maniac raises every hand it acts in preflop
+
+
+def test_the_memory_notes_block_shows_harness_written_lines_per_seat_and_only_reaches_a_memory_prompt():
+    memory = TableMemory("Seat 1")
+    for hand in play_bot_hands(10):
+        memory.observe(hand)
+    block = memory.notes_block()
+
+    assert block.splitlines()[0] == "Seat 2:"
+    assert "- continued (called or raised) when facing a bet" in block
+    assert "Seat 3:" in block and "- raised preflop" in block
+    assert block.splitlines()[-1].startswith("CONFIRMED reads")
+
+    with_memory, without = TableLLMPlayer(FakeChatClient(["ACTION: fold"]), memory=True), TableLLMPlayer(
+        FakeChatClient(["ACTION: fold"]))
+    with_memory.notes = without.notes = block
+    play_bot_hands(1, model=with_memory)
+    play_bot_hands(1, model=without)
+    assert TABLE_NOTES_HEADER + "\n" + block in with_memory.client.calls[0][1]
+    assert TABLE_NOTES_HEADER not in without.client.calls[0][1]
 
 
 def _rest(used):

@@ -29,8 +29,9 @@ from poker.parser import parse_choice
 from poker.prompt import FORMAT_INSTRUCTION, menu_lines
 from poker.engine import (
     _AUTOMATIONS, _fallback_item, _menu, BIG_BLIND, CALL, CHECK, FOLD, SMALL_BLIND, STARTING_STACK, STREETS,
-    Action, DecisionRecord, DecisionState,
+    Action, DecisionRecord, DecisionState, HandRecord,
 )
+from poker.memory import OpponentTally, evidence, status_for
 
 SEATS = ("Seat 1", "Seat 2", "Seat 3", "Seat 4", "Seat 5")
 # PokerKit's player order for five players: index 0 posts the small blind, index 4 is the button.
@@ -265,6 +266,78 @@ class TableLLMPlayer:
     def take_hand_details(self) -> list[TableDecisionDetail]:
         details, self._details = self._details, []
         return details
+
+
+# ---------- Memory: one tally per opponent seat ----------
+#
+# The study's memory (poker.memory) is heads-up: one OpponentTally, and notes the model
+# rewrites every 5 hands. At the table the demo reuses the tally, one per opponent seat,
+# fed a heads-up view of each hand (TableMemory._heads_up_view). It skips the model's
+# rewrite (that would be 4 extra calls every 5 hands): the notes shown are harness-written
+# only, as in memory-v5, one evidence line per tally key pair with the status the study's
+# gate gives it.
+
+# Key pairs the notes show; per pair, the side that happened more often (both lines when tied).
+NOTE_PAIRS = (
+    ("preflop.vpip", "preflop.no_vpip"),
+    ("preflop.raise", "preflop.no_raise"),
+    ("faced_bet.fold", "faced_bet.continue"),
+    ("checked_to.bet", "checked_to.check"),
+)
+_NUDGE = (
+    "CONFIRMED reads rest on enough opportunities to act on; "
+    "TENTATIVE reads should only nudge your play, not override it."
+)
+
+
+class TableMemory:
+    """One poker.memory.OpponentTally per opponent seat, and the per-seat notes block."""
+
+    def __init__(self, model_seat: str):
+        self.model_seat = model_seat
+        self.tallies = {seat: OpponentTally(model_seat) for seat in SEATS if seat != model_seat}
+
+    def observe(self, hand: "TableHand") -> None:
+        for seat, tally in self.tallies.items():
+            tally.observe(self._heads_up_view(hand, seat))
+
+    def _heads_up_view(self, hand: "TableHand", opponent: str) -> HandRecord:
+        """The hand as a heads-up HandRecord between the model and one opponent, for OpponentTally.
+
+        The tally reads only the opponent's decisions (which still face everyone's bets).
+        Its "saw a flop" and showdown counts use the board and showdown flag, so the board
+        is kept only when this opponent saw the flop, and showdown means this opponent
+        was at the showdown (its cards were shown).
+        """
+        folded_preflop = any(d.player == opponent and d.action == FOLD and d.state.street == "preflop"
+                             for d in hand.decisions)
+        pair = (self.model_seat, opponent)
+        return HandRecord(
+            seed=hand.seed, hand_number=hand.hand_number, button=hand.button,
+            seats={"button": self.model_seat, "big_blind": opponent},
+            hole_cards={seat: hand.hole_cards[seat] for seat in pair},
+            board=[] if folded_preflop else list(hand.board),
+            actions=list(hand.actions),
+            showdown=opponent in hand.shown,
+            chip_delta={seat: hand.chip_delta[seat] for seat in pair},
+            decisions=[d for d in hand.decisions if d.player in pair],
+        )
+
+    def notes_block(self) -> str:
+        """Per seat, one harness-written line per key pair with any opportunities; "" before any."""
+        lines: list[str] = []
+        for seat, tally in self.tallies.items():
+            seat_lines = []
+            for first, second in NOTE_PAIRS:
+                if sum(tally.counts(first)) == 0:  # no opportunities yet
+                    continue
+                a, b = tally.counts(first)[0], tally.counts(second)[0]
+                for key in ([first, second] if a == b else [first if a > b else second]):
+                    happened, against = tally.counts(key)
+                    seat_lines.append(f"- {evidence(key, happened, against)} — {status_for(key, happened, against)}")
+            if seat_lines:
+                lines += [f"{seat}:", *seat_lines]
+        return "\n".join([*lines, _NUDGE]) if lines else ""
 
 
 @dataclass
