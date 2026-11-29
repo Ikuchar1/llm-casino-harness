@@ -232,3 +232,19 @@ def test_summary_and_comparison_json_carry_the_metrics_version_so_old_and_new_nu
     assert summary["metrics_version"] == "poker-metrics-v2"
     assert all(run["metrics_version"] == "poker-metrics-v2" for run in summary["runs"])
     assert json.loads((out / "comparison.json").read_text())["metrics_version"] == "poker-metrics-v2"
+
+
+def test_compare_reports_the_exploit_rate_difference_with_its_bootstrap_ci_and_p_value(
+        tmp_path, monkeypatch, capsys):
+    plain = play(monkeypatch, tmp_path / "plain")
+    memory = play(monkeypatch, tmp_path / "memory", setup="memory")
+    capsys.readouterr()
+    out = tmp_path / "results"
+
+    assert load_script("analyze_poker").main(["--compare", str(plain), str(memory), "--out", str(out)]) == 0
+
+    printed = capsys.readouterr().out
+    assert "exploit rate difference" in printed
+    exploit = json.loads((out / "comparison.json").read_text())["exploit"]
+    assert set(exploit) >= {"before", "after", "difference", "low", "high", "p", "pairs"}
+    assert exploit["pairs"] > 0

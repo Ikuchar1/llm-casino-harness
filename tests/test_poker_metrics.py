@@ -246,6 +246,35 @@ def test_the_paired_comparisons_habits_cover_only_the_seed_pairs_complete_in_bot
     assert (bluff.after.k, bluff.after.n) == (0, 2)  # B's hand 2 belongs to the incomplete pair 1
 
 
+def test_the_paired_comparison_has_the_exploit_rate_difference_with_a_seed_pair_bootstrap_ci_and_p_value():
+    full = [hand(h, 0) for h in range(6)]
+    # plain: pair 0 one right one wrong, pair 1 both wrong, pair 2 both right = 3/6; memory: 6/6.
+    plain_actions = ["raise_pot", "check", "check", "check", "raise_pot", "raise_pot"]
+    plain = run("plain", full, [decision(NUTS, action, hand_number=h) for h, action in enumerate(plain_actions)])
+    memory = run("memory", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(6)], setup="memory")
+
+    comparison = pm.compare_runs(plain, memory)
+    again = pm.compare_runs(plain, memory)
+
+    exploit = comparison.exploit
+    assert (exploit.before.k, exploit.before.n, exploit.after.k, exploit.after.n) == (3, 6, 6, 6)
+    assert exploit.difference == pytest.approx(0.5)
+    assert exploit.pairs == 3
+    assert 0 <= exploit.low < 0.5 < exploit.high <= 1
+    # a resample can draw pair 2 three times (difference 0): about 1 in 27, doubled
+    assert exploit.p == pytest.approx(2 / 27, abs=0.02)
+    assert (again.exploit.low, again.exploit.high, again.exploit.p) == (exploit.low, exploit.high, exploit.p)
+
+
+def test_the_paired_comparison_has_no_exploit_difference_against_the_control():
+    full = [hand(h, 0) for h in range(2)]
+    plain = run("plain", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(2)], bot="control")
+    memory = run("memory", full, [decision(NUTS, "check", hand_number=h) for h in range(2)], bot="control",
+                 setup="memory")
+
+    assert pm.compare_runs(plain, memory).exploit is None
+
+
 def test_runs_dealt_different_seeds_are_refused_for_a_paired_comparison():
     plain = run("plain", [hand(0, 4), hand(1, -2)], seeds=(11,))
     memory = run("memory", [hand(0, 4), hand(1, -2)], seeds=(12,))

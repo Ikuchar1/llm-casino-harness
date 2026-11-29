@@ -97,6 +97,10 @@ def print_comparison(summary: dict[str, Any], a: dict[str, Any], b: dict[str, An
     print(f"  bb/100 difference {_num(diff['mean'])} [{_num(diff['low'])}, {_num(diff['high'])}] (mean ± 1.96 SE); "
           f"paired bootstrap [{_num(summary['bootstrap_low'])}, {_num(summary['bootstrap_high'])}], "
           f"p = {_num(summary['bootstrap_p'], '.3f')}")
+    exploit = summary.get("exploit")
+    if exploit is not None:
+        print(f"  exploit rate difference {_pct(exploit['before']['rate'])} -> {_pct(exploit['after']['rate'])}  "
+              f"{_diff(exploit)} (seed-pair bootstrap over {exploit['pairs']} pairs), p = {_num(exploit['p'], '.3f')}")
     for name, habit in summary["habits"].items():
         print(f"  {name:<18} {_pct(habit['before']['rate'])} -> {_pct(habit['after']['rate'])}  {_diff(habit)}")
 

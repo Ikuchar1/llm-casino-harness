@@ -421,6 +421,7 @@ class RunComparison:
     bootstrap_high: float
     bootstrap_p: float
     habits: dict[str, RateDifference]
+    exploit: Optional["PairedRateDifference"] = None  # None for the control: no habit to exploit
 
 
 def compare_runs(a: Run, b: Run) -> RunComparison:
@@ -448,7 +449,81 @@ def compare_runs(a: Run, b: Run) -> RunComparison:
         difference=mean_with_ci(list(differences.values())),
         bootstrap_low=low, bootstrap_high=high, bootstrap_p=p_value,
         habits={name: rate_difference(habits_a[name].rate, habits_b[name].rate) for name in habits_a},
+        exploit=paired_exploit_difference(a.decisions, b.decisions, bot, common),
     )
+
+
+@dataclass(frozen=True)
+class PairedRateDifference:
+    """after.rate - before.rate for two runs on the same seed pairs, with a 95% percentile
+    bootstrap interval that resamples the seed pairs (both runs on the same draw, each
+    rate pooled k / n per draw) and the two-sided p-value for "no change" (2 x the
+    smaller share of resampled differences on either side of 0). pairs: the seed pairs
+    resampled (those with a spot in either run). nan when there is nothing to compare.
+    """
+
+    before: Proportion
+    after: Proportion
+    low: float
+    high: float
+    p: float
+    pairs: int
+
+    @property
+    def difference(self) -> float:
+        return self.after.rate - self.before.rate
+
+
+Counts = dict[int, tuple[int, int]]  # {seed pair: (k, n)}
+
+
+def _counts_by_pair(rows: list[Row], rate_of: Callable[[list[Row]], Optional[Proportion]],
+                    pairs: list[int]) -> Counts:
+    by_pair: dict[int, list[Row]] = {}
+    for row in rows:
+        by_pair.setdefault(pair_index(row["hand_number"]), []).append(row)
+    counts = {}
+    for pair in pairs:
+        rate = rate_of(by_pair.get(pair, []))
+        if rate is not None and rate.n:
+            counts[pair] = (rate.k, rate.n)
+    return counts
+
+
+def paired_rate_bootstrap(before: Counts, after: Counts, resamples: int = BOOTSTRAP_RESAMPLES,
+                          seed: int = BOOTSTRAP_SEED) -> PairedRateDifference:
+    """The seed-pair bootstrap of PairedRateDifference over per-pair (k, n) counts.
+    A resample where either run has no spot is skipped."""
+    pairs = sorted(set(before) | set(after))
+
+    def pooled(counts: Counts, sample: list[int]) -> tuple[int, int]:
+        return sum(counts.get(p, (0, 0))[0] for p in sample), sum(counts.get(p, (0, 0))[1] for p in sample)
+
+    def difference(sample: list[int]) -> float:
+        (ka, na), (kb, nb) = pooled(before, sample), pooled(after, sample)
+        return kb / nb - ka / na if na and nb else math.nan
+
+    rate_a, rate_b = Proportion(*pooled(before, pairs)), Proportion(*pooled(after, pairs))
+    rng = random.Random(seed)
+    draws = sorted(d for d in (difference(rng.choices(pairs, k=len(pairs))) for _ in range(resamples) if pairs)
+                   if not math.isnan(d))
+    if not draws:
+        return PairedRateDifference(rate_a, rate_b, math.nan, math.nan, math.nan, len(pairs))
+    n = len(draws)
+    below, above = sum(d <= 0 for d in draws) / n, sum(d >= 0 for d in draws) / n
+    return PairedRateDifference(rate_a, rate_b, draws[int(0.025 * n)], draws[int(0.975 * n) - 1],
+                                min(1.0, 2 * min(below, above)), len(pairs))
+
+
+def paired_exploit_difference(before: list[Row], after: list[Row], bot: str, pairs: list[int],
+                              resamples: int = BOOTSTRAP_RESAMPLES,
+                              seed: int = BOOTSTRAP_SEED) -> Optional[PairedRateDifference]:
+    """The exploit rate after - before over these seed pairs (the primary test); None for the control."""
+    if not any(_targets(bot).values()):
+        return None
+    rate_of = lambda rows: exploit_rate(rows, bot)  # noqa: E731
+    return paired_rate_bootstrap(_counts_by_pair(before, rate_of, pairs), _counts_by_pair(after, rate_of, pairs),
+                                 resamples, seed)
 
 
 def paired_bootstrap(differences: list[float], resamples: int = BOOTSTRAP_RESAMPLES,
@@ -632,6 +707,14 @@ def _difference(diff: RateDifference) -> dict[str, Any]:
             "difference": _number(diff.difference), "low": _number(diff.low), "high": _number(diff.high)}
 
 
+def _paired(diff: Optional[PairedRateDifference]) -> Optional[dict[str, Any]]:
+    if diff is None:
+        return None
+    return {"before": _proportion(diff.before), "after": _proportion(diff.after),
+            "difference": _number(diff.difference), "low": _number(diff.low), "high": _number(diff.high),
+            "p": _number(diff.p), "pairs": diff.pairs}
+
+
 def _mean(mean: MeanCI) -> dict[str, Any]:
     return {"mean": _number(mean.mean), "low": _number(mean.low), "high": _number(mean.high), "n": mean.n}
 
@@ -701,6 +784,7 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
         "bootstrap_low": _number(comparison.bootstrap_low),
         "bootstrap_high": _number(comparison.bootstrap_high),
         "bootstrap_p": _number(comparison.bootstrap_p),
+        "exploit": _paired(comparison.exploit),
         "habits": {name: _difference(diff) for name, diff in comparison.habits.items()},
         "pair_differences": {str(pair): value for pair, value in comparison.pair_differences.items()},
     }
