@@ -42,10 +42,14 @@ def _rate(rate: dict[str, Any]) -> str:
     return f"{_pct(rate['rate'])} [{_pct(rate['low'])}, {_pct(rate['high'])}] ({rate['k']}/{rate['n']})"
 
 
+def _signed(value: Optional[float]) -> str:
+    return "n/a" if value is None else f"{value:+.1%}"
+
+
 def _diff(diff: dict[str, Any]) -> str:
     if diff["difference"] is None:
         return "n/a"
-    return f"{diff['difference']:+.1%} [{diff['low']:+.1%}, {diff['high']:+.1%}]"
+    return f"{_signed(diff['difference'])} [{_signed(diff['low'])}, {_signed(diff['high'])}]"
 
 
 def _num(value: Optional[float], spec: str = ".1f") -> str:
@@ -101,8 +105,10 @@ def print_comparison(summary: dict[str, Any], a: dict[str, Any], b: dict[str, An
     if exploit is not None:
         print(f"  exploit rate difference {_pct(exploit['before']['rate'])} -> {_pct(exploit['after']['rate'])}  "
               f"{_diff(exploit)} (seed-pair bootstrap over {exploit['pairs']} pairs), p = {_num(exploit['p'], '.3f')}")
+    print("  habit metrics (secondary, descriptive; seed-pair bootstrap, p uncorrected):")
     for name, habit in summary["habits"].items():
-        print(f"  {name:<18} {_pct(habit['before']['rate'])} -> {_pct(habit['after']['rate'])}  {_diff(habit)}")
+        print(f"  {name:<18} {_pct(habit['before']['rate'])} -> {_pct(habit['after']['rate'])}  {_diff(habit)}"
+              f"  p = {_num(habit['p'], '.3f')}")
 
 
 def csv_row(summary: dict[str, Any]) -> dict[str, Any]:

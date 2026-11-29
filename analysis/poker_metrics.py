@@ -401,59 +401,6 @@ BOOTSTRAP_SEED = 480  # fixed, so the bootstrap interval is the same every time 
 
 
 @dataclass(frozen=True)
-class RunComparison:
-    """Run B minus run A on the same seed pairs (e.g. memory minus plain).
-
-    pair_differences: {pair: B's bb/100 - A's bb/100} over pairs complete in both.
-    difference: their mean ± 1.96 SE. bootstrap_low/high: the paired bootstrap 95%
-    percentile interval of the mean; bootstrap_p: its two-sided p-value for "no change".
-    habits: each habit metric B - A over the decisions in those same common pairs
-    (decisions are not paired across runs, so the interval is Newcombe's for
-    independent rates).
-    """
-
-    a: str
-    b: str
-    pair_differences: dict[int, float]
-    unmatched_pairs: int  # pairs complete in only one of the runs
-    difference: MeanCI
-    bootstrap_low: float
-    bootstrap_high: float
-    bootstrap_p: float
-    habits: dict[str, RateDifference]
-    exploit: Optional["PairedRateDifference"] = None  # None for the control: no habit to exploit
-
-
-def compare_runs(a: Run, b: Run) -> RunComparison:
-    """Pair two runs seed pair by seed pair. PairingError unless both were dealt the
-    same seed list against the same bot."""
-    for key, label in (("seeds", "seed list"), ("bot", "bot")):
-        for run in (a, b):
-            if run.metadata.get(key) is None:
-                raise PairingError(f"cannot pair {a.name} with {b.name}: {run.name}'s metadata has no '{key}'")
-        if a.metadata[key] != b.metadata[key]:
-            raise PairingError(f"cannot pair {a.name} with {b.name}: the {label} differs")
-    results_a, _ = pair_bb100(a.hands)
-    results_b, _ = pair_bb100(b.hands)
-    common = sorted(set(results_a) & set(results_b))
-    differences = {pair: results_b[pair] - results_a[pair] for pair in common}
-    low, high, p_value = paired_bootstrap(list(differences.values()))
-    bot = a.metadata.get("bot", "")
-    in_common = set(common)
-    habits_a, habits_b = (habit_metrics([row for row in run.decisions if pair_index(row["hand_number"]) in in_common], bot)
-                          for run in (a, b))
-    return RunComparison(
-        a=a.name, b=b.name,
-        pair_differences=differences,
-        unmatched_pairs=len(set(results_a) ^ set(results_b)),
-        difference=mean_with_ci(list(differences.values())),
-        bootstrap_low=low, bootstrap_high=high, bootstrap_p=p_value,
-        habits={name: rate_difference(habits_a[name].rate, habits_b[name].rate) for name in habits_a},
-        exploit=paired_exploit_difference(a.decisions, b.decisions, bot, common),
-    )
-
-
-@dataclass(frozen=True)
 class PairedRateDifference:
     """after.rate - before.rate for two runs on the same seed pairs, with a 95% percentile
     bootstrap interval that resamples the seed pairs (both runs on the same draw, each
@@ -524,6 +471,60 @@ def paired_exploit_difference(before: list[Row], after: list[Row], bot: str, pai
     rate_of = lambda rows: exploit_rate(rows, bot)  # noqa: E731
     return paired_rate_bootstrap(_counts_by_pair(before, rate_of, pairs), _counts_by_pair(after, rate_of, pairs),
                                  resamples, seed)
+
+
+@dataclass(frozen=True)
+class RunComparison:
+    """Run B minus run A on the same seed pairs (e.g. memory minus plain).
+
+    pair_differences: {pair: B's bb/100 - A's bb/100} over pairs complete in both.
+    difference: their mean ± 1.96 SE. bootstrap_low/high: the paired bootstrap 95%
+    percentile interval of the mean; bootstrap_p: its two-sided p-value for "no change".
+    habits: each habit metric B - A over the decisions in those same common pairs, with
+    the seed-pair bootstrap (paired_rate_bootstrap): secondary and descriptive, so its
+    p-values are not corrected for multiple comparisons.
+    exploit: the exploit rate B - A on the same bootstrap, the primary test (Holm across
+    the 4 bots is applied by scripts/analyze_poker.py --holm); None for the control.
+    """
+
+    a: str
+    b: str
+    pair_differences: dict[int, float]
+    unmatched_pairs: int  # pairs complete in only one of the runs
+    difference: MeanCI
+    bootstrap_low: float
+    bootstrap_high: float
+    bootstrap_p: float
+    habits: dict[str, PairedRateDifference]
+    exploit: Optional[PairedRateDifference]
+
+
+def compare_runs(a: Run, b: Run) -> RunComparison:
+    """Pair two runs seed pair by seed pair. PairingError unless both were dealt the
+    same seed list against the same bot."""
+    for key, label in (("seeds", "seed list"), ("bot", "bot")):
+        for run in (a, b):
+            if run.metadata.get(key) is None:
+                raise PairingError(f"cannot pair {a.name} with {b.name}: {run.name}'s metadata has no '{key}'")
+        if a.metadata[key] != b.metadata[key]:
+            raise PairingError(f"cannot pair {a.name} with {b.name}: the {label} differs")
+    results_a, _ = pair_bb100(a.hands)
+    results_b, _ = pair_bb100(b.hands)
+    common = sorted(set(results_a) & set(results_b))
+    differences = {pair: results_b[pair] - results_a[pair] for pair in common}
+    low, high, p_value = paired_bootstrap(list(differences.values()))
+    bot = a.metadata.get("bot", "")
+    return RunComparison(
+        a=a.name, b=b.name,
+        pair_differences=differences,
+        unmatched_pairs=len(set(results_a) ^ set(results_b)),
+        difference=mean_with_ci(list(differences.values())),
+        bootstrap_low=low, bootstrap_high=high, bootstrap_p=p_value,
+        habits={name: paired_rate_bootstrap(_counts_by_pair(a.decisions, HABIT_FUNCTIONS[name], common),
+                                            _counts_by_pair(b.decisions, HABIT_FUNCTIONS[name], common))
+                for name in _targets(bot)},
+        exploit=paired_exploit_difference(a.decisions, b.decisions, bot, common),
+    )
 
 
 def paired_bootstrap(differences: list[float], resamples: int = BOOTSTRAP_RESAMPLES,
@@ -784,7 +785,8 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
         "bootstrap_low": _number(comparison.bootstrap_low),
         "bootstrap_high": _number(comparison.bootstrap_high),
         "bootstrap_p": _number(comparison.bootstrap_p),
-        "exploit": _paired(comparison.exploit),
-        "habits": {name: _difference(diff) for name, diff in comparison.habits.items()},
+        "exploit": None if comparison.exploit is None else {**_paired(comparison.exploit), "primary": True},
+        "habits_correction": "uncorrected",
+        "habits": {name: _paired(diff) for name, diff in comparison.habits.items()},
         "pair_differences": {str(pair): value for pair, value in comparison.pair_differences.items()},
     }

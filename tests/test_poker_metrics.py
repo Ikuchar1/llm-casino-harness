@@ -266,6 +266,31 @@ def test_the_paired_comparison_has_the_exploit_rate_difference_with_a_seed_pair_
     assert (again.exploit.low, again.exploit.high, again.exploit.p) == (exploit.low, exploit.high, exploit.p)
 
 
+def test_the_paired_comparisons_habit_differences_use_the_seed_pair_bootstrap_with_a_p_value():
+    full = [hand(h, 0) for h in range(6)]
+    plain_actions = ["raise_pot", "check", "check", "check", "raise_pot", "raise_pot"]
+    plain = run("plain", full, [decision(NUTS, action, hand_number=h) for h, action in enumerate(plain_actions)])
+    memory = run("memory", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(6)], setup="memory")
+
+    value = pm.compare_runs(plain, memory).habits["value_bet_rate"]
+
+    assert isinstance(value, pm.PairedRateDifference)
+    assert value.difference == pytest.approx(0.5) and value.pairs == 3
+    assert value.p == pytest.approx(2 / 27, abs=0.02)  # the same resampling as the exploit rate
+
+
+def test_summarized_habit_differences_are_marked_uncorrected_and_the_exploit_difference_primary():
+    full = [hand(h, 0) for h in range(2)]
+    plain = run("plain", full, [decision(NUTS, "check", hand_number=h) for h in range(2)])
+    memory = run("memory", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(2)], setup="memory")
+
+    summary = pm.summarize_comparison(pm.compare_runs(plain, memory))
+
+    assert summary["habits_correction"] == "uncorrected"
+    assert summary["exploit"]["primary"] is True
+    assert "p" in summary["habits"]["value_bet_rate"]
+
+
 def test_the_paired_comparison_has_no_exploit_difference_against_the_control():
     full = [hand(h, 0) for h in range(2)]
     plain = run("plain", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(2)], bot="control")
