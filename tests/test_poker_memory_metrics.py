@@ -103,6 +103,7 @@ SMOKE_READS = [
     ("never raises preflop", "preflop.no_raise", 15, 0, False),
     ("preflops raises more often", "preflop.raise", 5, 0, False),
     ("continued (called or raised) when facing a bet 27 of 27 times", "faced_bet.continue", 27, 0, False),
+    ("checks with no bet to face on the turn", "checked_to.check.turn", 3, 1, False),  # v5 control: echoes the tally
 ]
 
 

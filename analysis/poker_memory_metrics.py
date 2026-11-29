@@ -32,9 +32,12 @@ episode: a key dropped and later picked up again is a new read).
      sometimes, occasionally, ...) there leaves the text unclassified.
    - Contradiction: both have a direction and they differ. No concept word, a hedge, or a
      50/50 split gives None (unclassified, left out of the rate's denominator).
-   On the smoke runs it flags "never folds to bets" on faced_bet.fold at 10/1 and "folds to
-   most bets" on faced_bet.continue at 12/3, and none of the consistent reads (the test
-   file lists them).
+   The harness phrase "no bet to face" (the checked_to tally heading, which reads echo) is
+   removed first, so its "no" doesn't flip "checks". Of the distinct smoke-run reads the
+   test file lists, it flags exactly "never folds to bets" on faced_bet.fold (10/1, 11/8)
+   and "folds to most bets" on faced_bet.continue at 12/3. It can miss a contradiction when
+   an earlier concept word wins: "plays a tight, controlled game" on preflop.vpip at 54/1
+   reads as "plays" (high), so it is not flagged.
 3. Correct-read rate (correct_read_rate): of the model's decisions, the share whose prompt
    held a CONFIRMED read of the bot's true habit (TRUE_HABIT_KEYS; a street variant such as
    faced_bet.continue.flop counts as its key). A decision's notes are the verified notes of
@@ -173,6 +176,9 @@ HEDGES = frozenset({"sometimes", "occasionally", "mixed", "varies", "mixes"})
 WORDS_BEFORE, WORDS_AFTER = 3, 2  # the window a negator or hedge must fall in
 
 _WORD = re.compile(r"[a-z0-9]+(?:[-'][a-z0-9]+)*")
+# The tally heading's own words (poker.memory: "no bet to face after the flop"): a read that
+# echoes it would have its "no" flip the concept word next to it.
+_HARNESS_PHRASE = re.compile(r"\bno bets? to face\b")
 
 
 def _concept(key: str) -> Optional[tuple[str, bool]]:
@@ -204,7 +210,7 @@ def text_direction(text: str, key: str) -> Optional[str]:
     if concept is None:
         return None
     positive, opposite = CONCEPT_WORDS[concept[0]]
-    words = _WORD.findall(text.lower())
+    words = _WORD.findall(_HARNESS_PHRASE.sub(" ", text.lower()))
     for i, word in enumerate(words):
         if _matches(word, positive):
             direction = HIGH
