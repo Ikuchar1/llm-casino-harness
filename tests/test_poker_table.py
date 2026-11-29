@@ -4,8 +4,10 @@ Five seats: the model plus the four leak bots. Hands are played through PokerKit
 scripted players or the real bots; the model is played by a fake chat client. No network.
 """
 
+from agent.ollama_client import ChatReply
 from poker.bots import make_bot
-from poker.table import SEATS, BotAtTable, play_table_hand
+from poker.prompt import FORMAT_INSTRUCTION, menu_lines
+from poker.table import BOT_ORDER, SEATS, BotAtTable, TableLLMPlayer, play_table_hand
 
 
 class ScriptedPlayer:
@@ -67,6 +69,80 @@ def test_the_leak_bots_play_by_their_own_rules_at_the_table():
     first = [(d.player, d.action) for d in record.decisions[:3]]
     assert first == [("Seat 1", "fold"), ("Seat 2", "min_raise"), ("Seat 3", "call")]
     assert all(not d.fallback for d in record.decisions)
+
+
+# ---------- The model at the table ----------
+
+
+class FakeChatClient:
+    """Returns canned replies in order (the last one forever) and remembers every prompt."""
+
+    model = "fake:1b"
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def chat(self, system, user):
+        self.calls.append((system, user))
+        content = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        return ChatReply(content=content, done_reason="stop", eval_count=30, latency_s=0.1)
+
+    def chat_messages(self, messages):
+        raise AssertionError("the table demo makes one call per decision")
+
+
+def bots_and_model(client, memory=False):
+    """The demo seating: the model in Seat 1, then the four leak bots."""
+    players = {"Seat 1": TableLLMPlayer(client, memory=memory)}
+    for seat, name in zip(SEATS[1:], BOT_ORDER):
+        players[seat] = BotAtTable(make_bot(name))
+    return players
+
+
+def test_the_model_sees_every_opponent_by_seat_with_stack_and_actions_but_never_a_bot_name():
+    client = FakeChatClient(["Weak hand, I fold.\nACTION: fold"])
+    players = bots_and_model(client)
+    play_table_hand(seed=3, players=players, button="Seat 3")
+
+    system, user = client.calls[0]
+    assert "5-handed" in system and FORMAT_INSTRUCTION in system
+    assert "You are Seat 1, in the UTG position" in user
+    for line in ("- Seat 4 (SB): 199 chips, in the hand", "- Seat 5 (BB): 198 chips, in the hand",
+                 "- Seat 2 (CO): 200 chips, in the hand", "- Seat 3 (BTN): 200 chips, in the hand"):
+        assert line in user
+    assert "Blinds posted: Seat 4 1 (small blind), Seat 5 2 (big blind)." in user
+    assert user.endswith("\n".join(["Legal actions:", *menu_lines(players["Seat 1"].last_state)]))
+    for name in BOT_ORDER:
+        assert name not in user and name.replace("_", " ") not in user
+
+
+def test_later_prompts_list_earlier_actions_by_seat_and_mark_folded_players():
+    client = FakeChatClient(["ACTION: call", "ACTION: check"])
+    players = five_scripted({"Seat 2": ["fold"], "Seat 3": ["fold"], "Seat 4": ["raise_half_pot"]})
+    players["Seat 1"] = TableLLMPlayer(client)
+    play_table_hand(seed=3, players=players, button="Seat 5")  # Seat 1 is the SB, Seat 2 the BB
+
+    flop_prompt = next(user for _, user in client.calls if "Street: flop" in user)
+    assert "Preflop: Seat 3 folds; Seat 4 raises to 4; Seat 5 calls 4; you call 3; Seat 2 folds." in flop_prompt
+    assert "Flop: no actions yet." in flop_prompt
+    assert "- Seat 3 (UTG): 200 chips, folded" in flop_prompt
+    assert "- Seat 2 (BB): 198 chips, folded" in flop_prompt
+    assert "Players still in the hand: 3 (you and 2 opponents)" in flop_prompt
+
+
+def test_the_model_reply_is_parsed_onto_the_menu_and_its_reasoning_line_is_kept():
+    client = FakeChatClient(["Seven-deuce is the worst hand.\nI should let it go.\nACTION: fold"])
+    model = TableLLMPlayer(client)
+    players = bots_and_model(client)
+    players["Seat 1"] = model
+    record = play_table_hand(seed=3, players=players, button="Seat 3")
+
+    decision = next(d for d in record.decisions if d.player == "Seat 1")
+    detail, = model.take_hand_details()
+    assert (decision.action, decision.fallback) == ("fold", False)
+    assert (detail.parsed_action, detail.parse_status) == ("fold", "ok")
+    assert detail.reasoning == "Seven-deuce is the worst hand. I should let it go."
 
 
 def _rest(used):

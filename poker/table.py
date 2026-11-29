@@ -17,12 +17,16 @@ too. Each decision is also given as a poker.engine.DecisionState so the leak bot
 unchanged; see BotAtTable for how they were adapted to multiway play.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Optional, Protocol
 
 from pokerkit import NoLimitTexasHoldem
 
+from agent.ollama_client import ChatClient
 from poker.cards import make_deck
+from poker.parser import parse_choice
+from poker.prompt import FORMAT_INSTRUCTION, menu_lines
 from poker.engine import (
     _AUTOMATIONS, _fallback_item, _menu, BIG_BLIND, CALL, CHECK, FOLD, SMALL_BLIND, STARTING_STACK, STREETS,
     Action, DecisionRecord, DecisionState,
@@ -86,6 +90,181 @@ class BotAtTable:
 
     def decide(self, view: TableView) -> Optional[str]:
         return self.bot.decide(view.decision)
+
+
+# The demo seating after the model in Seat 1.
+BOT_ORDER = ("calling_station", "maniac", "rock", "control")
+
+
+# ---------- The model at the table ----------
+#
+# Bot names are hidden from the model: opponents are named only by seat ("Seat 3"),
+# which stays with the player all session while the positions rotate. A name like
+# "calling_station" would hand the model the habit for free, so the demo could not show
+# habit-reading; with seats only, whatever the model picks up comes from the actions it
+# saw (and, with --memory, from the harness's per-seat tallies). The transcript shows the
+# real names to the audience.
+
+_POSITION_WORDS = {
+    "SB": "small blind: you act first after the flop",
+    "BB": "big blind: you act last before the flop",
+    "UTG": "first to act before the flop",
+    "CO": "you act after UTG and before the button",
+    "BTN": "the button: you act last after the flop",
+}
+_RANK_WORDS = {
+    "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight",
+    "9": "nine", "T": "ten", "J": "jack", "Q": "queen", "K": "king", "A": "ace",
+}
+_SUIT_WORDS = {"c": "clubs", "d": "diamonds", "h": "hearts", "s": "spades"}
+
+
+def build_table_system_prompt() -> str:
+    """The game, the 5-handed rules in plain words, and the heads-up prompt's reply format."""
+    return "\n".join([
+        "You are playing 5-handed no-limit Texas Hold'em against four opponents.",
+        "",
+        "Rules:",
+        f"- Blinds are {SMALL_BLIND}/{BIG_BLIND}: the player left of the button posts the small blind of "
+        f"{SMALL_BLIND} chip, the next player the big blind of {BIG_BLIND} chips.",
+        f"- Everyone starts every hand with 100 big blinds ({STARTING_STACK} chips). Stacks are reset each "
+        "hand, so every hand is scored on its own.",
+        "- The button moves one seat each hand. Positions in order of action before the flop: UTG, CO, "
+        "BTN (button), SB, BB. After the flop the SB acts first and the button last.",
+        "- Opponents are named by their seat (Seat 1 to Seat 5); a seat keeps the same player all session.",
+        "- You get two hole cards; five board cards are dealt (flop 3, turn 1, river 1). The best "
+        "five-card hand from your two cards and the board wins at showdown.",
+        "- Cards are written rank then suit: A K Q J T(=10) 9-2, and c d h s for clubs, diamonds, hearts, spades.",
+        "- \"Raise to X\" (or \"bet X\") means your total bet on this street becomes X chips.",
+        "",
+        FORMAT_INSTRUCTION,
+    ])
+
+
+def build_table_prompt(view: TableView, notes: Optional[str] = None) -> str:
+    """The decision prompt for one table decision: the current hand only, plus optional per-seat notes."""
+    state = view.decision
+    board = f"{' '.join(state.board)} ({_card_words(state.board)})" if state.board else "none yet"
+    opponents = [player for player in view.players if player.seat != view.seat]
+    still_in = sum(not player.folded for player in opponents)
+    lines = [
+        f"You are {view.seat}, in the {view.position} position ({_POSITION_WORDS[view.position]}).",
+        f"Your hole cards: {' '.join(state.hole_cards)} ({_card_words(state.hole_cards)})",
+        f"Board: {board}",
+        f"Street: {state.street}",
+        f"Pot: {state.pot} chips",
+        f"Your stack: {state.stack} chips",
+        f"To call: {state.to_call} chips",
+        f"Players still in the hand: {still_in + 1} (you and {still_in} opponent{'' if still_in == 1 else 's'})",
+        "",
+        "Opponents (in order from the small blind):",
+        *(f"- {p.seat} ({p.position}): {p.stack} chips, {'folded' if p.folded else 'in the hand'}" for p in opponents),
+        "",
+        "Actions this hand:",
+        *table_history_lines(view),
+        "",
+    ]
+    prompt = "\n".join(lines) + "\n"
+    if notes:
+        prompt += f"{TABLE_NOTES_HEADER}\n{notes}\n\n"
+    return prompt + "\n".join(["Legal actions:", *menu_lines(state)])
+
+
+TABLE_NOTES_HEADER = "Your notes on each opponent from earlier hands (counted by the harness from what you saw):"
+
+
+def table_history_lines(view: TableView) -> list[str]:
+    """The blinds, then one line per street so far, with "you" and seat names."""
+    state = view.decision
+
+    def who(position: str) -> str:
+        return "you" if position == view.position else view.seat_at(position)
+
+    lines = [f"Blinds posted: {who('SB')} {SMALL_BLIND} (small blind), {who('BB')} {BIG_BLIND} (big blind)."]
+    for street in STREETS[: STREETS.index(state.street) + 1]:
+        actions = [action for action in state.history if action.street == street]
+        if not actions:
+            lines.append(f"{street.capitalize()}: no actions yet.")
+            continue
+        words = []
+        bet_made = street == "preflop"  # the big blind counts as the bet preflop
+        for action in actions:
+            words.append(f"{who(action.seat)} {_action_words(action, action.seat == view.position, bet_made)}")
+            bet_made = bet_made or action.action not in (FOLD, CHECK, CALL)
+        lines.append(f"{street.capitalize()}: {'; '.join(words)}.")
+    return lines
+
+
+def _action_words(action: Action, is_you: bool, bet_made: bool) -> str:
+    """e.g. "raise to 6" / "raises to 6", "bet 6" / "bets 6", "call 4" / "calls 4"."""
+    if action.action in (FOLD, CHECK, CALL):
+        verb, amount = action.action, (f" {action.amount}" if action.action == CALL else "")
+    else:
+        verb, amount = ("raise", f" to {action.amount}") if bet_made else ("bet", f" {action.amount}")
+    return (verb if is_you else verb + "s") + amount
+
+
+def _card_words(cards) -> str:
+    return ", ".join(f"{_RANK_WORDS[card[0]]} of {_SUIT_WORDS[card[1]]}" for card in cards)
+
+
+_ACTION_MARKER = re.compile(r"^\s*[*`]*\s*action[ \t]*[:\-：]", re.IGNORECASE)
+
+
+def reasoning_line(reply: str) -> str:
+    """The reply without its ACTION line(s) or markdown, on one line: the slide's reasoning quote."""
+    kept = [line for line in reply.splitlines() if not _ACTION_MARKER.match(line)]
+    return " ".join(" ".join(kept).replace("*", "").replace("`", "").split())
+
+
+@dataclass
+class TableDecisionDetail:
+    """What the model's side of one table decision looked like."""
+
+    seat: str
+    user_prompt: str
+    raw_response: str
+    reasoning: str
+    parsed_action: Optional[str]
+    parse_status: str
+    mapping: Optional[str]
+    done_reason: Optional[str]
+    eval_count: Optional[int]
+    latency_s: float
+
+
+class TableLLMPlayer:
+    """The model's seat: one chat call per decision, parsed with the heads-up parser (poker.parser).
+
+    Plain setup only (no tools, no self-check); `memory` turns on the per-seat notes,
+    which the session sets in `notes` before each hand.
+    """
+
+    def __init__(self, client: ChatClient, memory: bool = False):
+        self.client = client
+        self.memory = memory
+        self.system_prompt = build_table_system_prompt()
+        self.notes: Optional[str] = None
+        self.last_state: Optional[DecisionState] = None
+        self._details: list[TableDecisionDetail] = []
+
+    def decide(self, view: TableView) -> Optional[str]:
+        state = view.decision
+        self.last_state = state
+        user_prompt = build_table_prompt(view, notes=self.notes if self.memory else None)
+        reply = self.client.chat(self.system_prompt, user_prompt)
+        result = parse_choice(reply.content, state.menu, reply.done_reason, state.street_total_faced)
+        self._details.append(TableDecisionDetail(
+            seat=view.seat, user_prompt=user_prompt, raw_response=reply.content,
+            reasoning=reasoning_line(reply.content), parsed_action=result.action, parse_status=result.status,
+            mapping=result.mapping, done_reason=reply.done_reason, eval_count=reply.eval_count,
+            latency_s=reply.latency_s,
+        ))
+        return result.action if result.action is not None else result.named
+
+    def take_hand_details(self) -> list[TableDecisionDetail]:
+        details, self._details = self._details, []
+        return details
 
 
 @dataclass
