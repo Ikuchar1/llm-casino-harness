@@ -300,6 +300,61 @@ def test_the_paired_comparison_has_no_exploit_difference_against_the_control():
     assert pm.compare_runs(plain, memory).exploit is None
 
 
+PAIR_HANDS = [hand(0, 4), hand(1, -2)]
+
+
+@pytest.mark.parametrize("key, left, right, label", [
+    ("model", "qwen2.5:7b", "qwen2.5:14b", "model"),
+    ("model_digest", "845dbda0", "aaaa1111", "model digest"),
+    ("prompt_version", "poker-v5", "poker-v4", "prompt version"),
+    ("parser_version", "poker-parser-v4", "poker-parser-v3", "parser version"),
+    ("ollama_version", "0.15.6", "0.35.0", "Ollama version"),
+    ("ollama_options", {"temperature": 0}, {"temperature": 0.7}, "Ollama options"),
+    ("gpus", ["Tesla P100"], ["Tesla V100"], "GPUs"),
+])
+def test_runs_on_a_different_model_prompt_parser_ollama_or_gpu_are_refused_for_a_paired_comparison(
+        key, left, right, label):
+    plain, memory = run("plain", PAIR_HANDS, seeds=(11,)), run("memory", PAIR_HANDS, seeds=(11,), setup="memory")
+    plain.metadata[key], memory.metadata[key] = left, right
+
+    with pytest.raises(pm.PairingError, match=label):
+        pm.compare_runs(plain, memory)
+
+
+def test_runs_whose_sessions_ran_on_different_gpus_are_refused_for_a_paired_comparison():
+    plain, memory = run("plain", PAIR_HANDS, seeds=(11,)), run("memory", PAIR_HANDS, seeds=(11,), setup="memory")
+    plain.metadata["sessions"] = [{"gpus": ["Tesla P100"]}]
+    memory.metadata["sessions"] = [{"gpus": ["Tesla P100"]}, {"gpus": ["Tesla V100"]}]  # a resume on another GPU
+
+    with pytest.raises(pm.PairingError, match="GPUs"):
+        pm.compare_runs(plain, memory)
+
+
+@pytest.mark.parametrize("section, key, left, right", [
+    ("memory", "memory_version", "memory-v5", "memory-v4"),
+    ("tools", "equity_version", "equity-v1", "equity-v2"),
+    ("tools", "equity_samples", 500, 1000),
+    ("tools", "preflop_chart_version", "chart-v1", "chart-v2"),
+    ("tools", "self_check_version", "self-check-v1", "self-check-v2"),
+])
+def test_runs_on_different_memory_or_tool_versions_are_refused_for_a_paired_comparison(section, key, left, right):
+    tools = run("tools", PAIR_HANDS, seeds=(11,), setup="tools")
+    both = run("tools_memory", PAIR_HANDS, seeds=(11,), setup="tools_memory")
+    tools.metadata[section], both.metadata[section] = {key: left}, {key: right}
+
+    with pytest.raises(pm.PairingError, match=key.replace("_", " ")):
+        pm.compare_runs(tools, both)
+
+
+def test_a_plain_run_pairs_with_a_memory_run_and_a_different_git_commit_or_host_does_not_matter():
+    plain, memory = run("plain", PAIR_HANDS, seeds=(11,)), run("memory", PAIR_HANDS, seeds=(11,), setup="memory")
+    plain.metadata.update({"memory": None, "tools": None, "git_commit": "5fd82cb8", "hostname": "Mac.lan"})
+    memory.metadata.update({"memory": {"memory_version": "memory-v5"}, "tools": None, "git_commit": "2e445476",
+                            "hostname": "Ians-MacBook-Air-95.local", "model_digest": "845dbda0"})
+
+    assert pm.compare_runs(plain, memory).pair_differences == {0: 0.0}
+
+
 def test_runs_dealt_different_seeds_are_refused_for_a_paired_comparison():
     plain = run("plain", [hand(0, 4), hand(1, -2)], seeds=(11,))
     memory = run("memory", [hand(0, 4), hand(1, -2)], seeds=(12,))

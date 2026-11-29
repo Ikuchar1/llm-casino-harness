@@ -27,7 +27,7 @@ from functools import lru_cache
 from typing import Any, Callable, Optional
 
 from analysis.loading import NOT_LOGGED, Run
-from analysis.paired import PairingError
+from analysis.paired import STACK_FIELDS, PairingError, _check_same, _check_same_gpus
 from analysis.stats import MeanCI, Proportion, mean_with_ci
 from poker.engine import ALL_IN, BIG_BLIND, CALL, FOLD, MIN_RAISE, RAISE_HALF_POT, RAISE_POT, RAISE_TWO_THIRDS_POT
 from poker.hands import equity_vs_random
@@ -499,15 +499,45 @@ class RunComparison:
     exploit: Optional[PairedRateDifference]
 
 
-def compare_runs(a: Run, b: Run) -> RunComparison:
-    """Pair two runs seed pair by seed pair. PairingError unless both were dealt the
-    same seed list against the same bot."""
+# Versions inside metadata["memory"] and metadata["tools"] that must match when both runs
+# have them (plain vs memory, or tools vs tools_memory, still pair: one side has none).
+VERSION_FIELDS = [
+    ("memory", "memory_version"),
+    ("tools", "equity_version"),
+    ("tools", "equity_samples"),
+    ("tools", "preflop_chart_version"),
+    ("tools", "self_check_version"),
+]
+
+
+def check_pairable(a: Run, b: Run) -> None:
+    """PairingError unless the two runs were dealt the same seed list against the same bot
+    on the same stack: model, and, as analysis/paired.py does for blackjack (ADR 0002),
+    model digest, prompt and parser versions, Ollama version and options and GPUs, plus
+    the memory and tool versions. A stack field missing on either side is skipped; the
+    git commit, host and SLURM job are not compared (identical poker code can sit on
+    different commits).
+    """
     for key, label in (("seeds", "seed list"), ("bot", "bot")):
         for run in (a, b):
             if run.metadata.get(key) is None:
                 raise PairingError(f"cannot pair {a.name} with {b.name}: {run.name}'s metadata has no '{key}'")
         if a.metadata[key] != b.metadata[key]:
             raise PairingError(f"cannot pair {a.name} with {b.name}: the {label} differs")
+    _check_same(a, b, "model", "model")
+    for key, label in STACK_FIELDS:
+        _check_same(a, b, key, label)
+    _check_same_gpus(a, b)
+    for section, key in VERSION_FIELDS:
+        left, right = ((run.metadata.get(section) or {}).get(key) for run in (a, b))
+        if left is not None and right is not None and left != right:
+            raise PairingError(f"cannot pair {a.name} with {b.name}: {key.replace('_', ' ')} differs "
+                               f"({left!r} vs {right!r})")
+
+
+def compare_runs(a: Run, b: Run) -> RunComparison:
+    """Pair two runs seed pair by seed pair (check_pairable first)."""
+    check_pairable(a, b)
     results_a, _ = pair_bb100(a.hands)
     results_b, _ = pair_bb100(b.hands)
     common = sorted(set(results_a) & set(results_b))
