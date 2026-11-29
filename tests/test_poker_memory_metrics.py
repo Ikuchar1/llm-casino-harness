@@ -68,6 +68,21 @@ def test_a_read_of_a_mostly_pure_habit_is_not_lock_in():
     assert fold.hands_locked is None
 
 
+def test_a_read_the_model_still_cites_after_the_tally_stops_listing_its_key_is_ended_by_the_harness():
+    # memory-v5 lists only the dominant key of a pair, so a cited read whose evidence flipped
+    # lands in unlisted_keys, not verified_notes: the model kept it, the harness dropped it
+    events = [
+        event(6, 0, [read("faced_bet.fold", 4, 3), read("preflop.vpip", 5, 0)]),
+        event(10, 1, [], unlisted_keys=[{"text": "folds to bets", "opportunity_key": "faced_bet.fold"}]),
+    ]
+
+    fold, vpip = mm.lock_in(events)
+    summary = mm.summarize_memory(events, [], "control")
+
+    assert (fold.ended_by, vpip.ended_by) == ("harness", "dropped")
+    assert summary["lock_in"]["ended_by"] == {"dropped": 1, "revised": 0, "harness": 1}
+
+
 # Reads qwen2.5:7b wrote in the memory-v4 and memory-v5 smoke runs: (text, key, for, against, contradicts).
 SMOKE_READS = [
     ("never folds to bets", "faced_bet.fold", 10, 1, True),  # v4 rock, the case that motivated memory-v5

@@ -8,12 +8,15 @@ episode: a key dropped and later picked up again is a new read).
    points the other way: its against count is more than its for count (the key's for share
    is below one half). The CONFIRMED purity gate (poker.memory.status_for) is not used: a
    read of a 75%-pure habit such as the rock's folding is correct, not locked in. Contrary
-   evidence counts only while it is current: a read whose counts swing back (4/1 against at
-   one rewrite, then 8/1 for) starts over. Lock-in is the committed hands from the first
+   evidence counts only while it is current: a read whose counts swing back (4 for and 5
+   against at one rewrite, then 12 and 6) starts over. Lock-in is the committed hands from the first
    rewrite of the read's current contrary stretch to the first rewrite that no longer
    holds it (dropped, or "revised" when the opposite key, e.g. faced_bet.continue for
-   faced_bet.fold, is held instead). A read still held at the last rewrite is censored: its
-   hands_locked runs to the last rewrite and is only a lower bound.
+   faced_bet.fold, is held instead; "harness" when the model still cites it but the tally no
+   longer lists its key, so the harness dropped it as unlisted: since memory-v5 lists only
+   the dominant key of a pair, that is the model clinging to a read whose evidence
+   flipped). A read still held at the last rewrite is censored: its hands_locked runs to
+   the last rewrite and is only a lower bound.
 2. Text vs evidence (contradicts). Since memory-v5 the decision prompt shows only the
    harness sentence (`shown_text`, written from the read's key and true counts by
    poker.memory.evidence); the model's own `text` is logged only. A read's text contradicts
@@ -91,7 +94,7 @@ class Read:
     last_held_hands: int  # the last rewrite that held it
     first_contrary_hands: Optional[int]  # the first rewrite holding it with contrary counts
     ended_hands: Optional[int]  # the first rewrite that no longer held it (None: censored)
-    ended_by: Optional[str]  # "dropped", "revised" (opposite key held instead), or None
+    ended_by: Optional[str]  # "dropped", "revised" (opposite key held instead), "harness", or None
     hands_locked: Optional[int]  # ended (or the last rewrite, if censored) - first contrary
     censored: bool  # still held at the last rewrite
 
@@ -106,9 +109,10 @@ def lock_in(events: list[Event]) -> list[Read]:
     for event in events:
         hands = event["hands_seen"]
         held = _held(event)
+        unlisted = {note.get("opportunity_key") for note in event.get("unlisted_keys") or []}
         for key in [k for k in open_reads if k not in held]:
             state = open_reads.pop(key)
-            ended_by = "revised" if opposite_key(key) in held else "dropped"
+            ended_by = "harness" if key in unlisted else "revised" if opposite_key(key) in held else "dropped"
             done.append((state["order"], _read(key, state, hands, ended_by)))
         for key, note in held.items():
             state = open_reads.get(key)
@@ -330,6 +334,7 @@ def summarize_memory(events: list[Event], decisions: list[dict[str, Any]], bot: 
         "lock_in": {
             "reads": [vars(read) for read in reads],
             "contrary_reads": len(locked),
+            "ended_by": {how: sum(read.ended_by == how for read in reads) for how in ("dropped", "revised", "harness")},
             "censored": sum(read.censored for read in locked),
             "mean_hands_locked": sum(read.hands_locked for read in locked) / len(locked) if locked else None,
         },
