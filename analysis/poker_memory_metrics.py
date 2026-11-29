@@ -4,11 +4,13 @@ plus the run's decisions. docs/poker-plan.md, "Memory".
 A "read" is one opportunity key held in the verified notes over consecutive rewrites (an
 episode: a key dropped and later picked up again is a new read).
 
-1. Lock-in (lock_in). A read's tally holds contrary evidence at a rewrite when its against
-   count is more than MAX_AGAINST_SHARE x its for count: the same against-share gate the
-   harness uses for CONFIRMED (poker.memory.status_for), so from that rewrite on the read
-   could never be CONFIRMED on these counts. Lock-in is the committed hands from the first
-   rewrite that holds the read with contrary counts to the first rewrite that no longer
+1. Lock-in (lock_in). A read's tally holds contrary evidence at a rewrite when the evidence
+   points the other way: its against count is more than its for count (the key's for share
+   is below one half). The CONFIRMED purity gate (poker.memory.status_for) is not used: a
+   read of a 75%-pure habit such as the rock's folding is correct, not locked in. Contrary
+   evidence counts only while it is current: a read whose counts swing back (4/1 against at
+   one rewrite, then 8/1 for) starts over. Lock-in is the committed hands from the first
+   rewrite of the read's current contrary stretch to the first rewrite that no longer
    holds it (dropped, or "revised" when the opposite key, e.g. faced_bet.continue for
    faced_bet.fold, is held instead). A read still held at the last rewrite is censored: its
    hands_locked runs to the last rewrite and is only a lower bound.
@@ -46,7 +48,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 from analysis.stats import Proportion
-from poker.memory import MAX_AGAINST_SHARE
 
 Event = dict[str, Any]
 
@@ -60,8 +61,8 @@ def _held(event: Event) -> dict[str, dict[str, Any]]:
 
 
 def is_contrary(for_count: int, against_count: int) -> bool:
-    """The tally holds contrary evidence: against > MAX_AGAINST_SHARE x for."""
-    return against_count > MAX_AGAINST_SHARE * for_count
+    """The evidence now points the other way: the key's for share is below one half."""
+    return against_count > for_count
 
 
 # The complementary key of each outcome (the street suffix carries over).
@@ -115,7 +116,9 @@ def lock_in(events: list[Event]) -> list[Read]:
                 state = open_reads[key] = {"order": order, "first": hands, "contrary": None}
                 order += 1
             state["last"] = hands
-            if state["contrary"] is None and is_contrary(note["for_count"], note["against_count"]):
+            if not is_contrary(note["for_count"], note["against_count"]):
+                state["contrary"] = None
+            elif state["contrary"] is None:
                 state["contrary"] = hands
     for key, state in open_reads.items():
         done.append((state["order"], _read(key, state, None, None)))

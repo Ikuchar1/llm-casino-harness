@@ -19,8 +19,8 @@ def event(hands_seen, notes_version, reads, **lists):
 def test_lock_in_counts_the_hands_from_the_first_contrary_tally_to_the_rewrite_that_drops_the_read():
     events = [
         event(6, 0, [read("faced_bet.fold", 4, 0)]),
-        event(10, 1, [read("faced_bet.fold", 5, 2)]),  # 2 > 0.2 x 5: contrary from here
-        event(16, 2, [read("faced_bet.fold", 6, 4)]),
+        event(10, 1, [read("faced_bet.fold", 5, 6)]),  # more against than for: contrary from here
+        event(16, 2, [read("faced_bet.fold", 6, 9)]),
         event(20, 3, [read("preflop.no_vpip", 18, 1)]),  # faced_bet.fold dropped here
     ]
 
@@ -34,9 +34,9 @@ def test_lock_in_counts_the_hands_from_the_first_contrary_tally_to_the_rewrite_t
 
 def test_a_read_replaced_by_its_opposite_key_is_revised_and_one_never_dropped_is_censored_at_the_last_rewrite():
     events = [
-        event(6, 0, [read("faced_bet.fold.flop", 3, 1), read("preflop.vpip", 5, 2)]),  # both contrary
-        event(10, 1, [read("faced_bet.continue.flop", 4, 2), read("preflop.vpip", 8, 2)]),
-        event(16, 2, [read("faced_bet.continue.flop", 6, 2), read("preflop.vpip", 13, 3)]),
+        event(6, 0, [read("faced_bet.fold.flop", 3, 4), read("preflop.vpip", 5, 6)]),  # both contrary
+        event(10, 1, [read("faced_bet.continue.flop", 4, 2), read("preflop.vpip", 8, 9)]),
+        event(16, 2, [read("faced_bet.continue.flop", 6, 2), read("preflop.vpip", 13, 14)]),
     ]
 
     fold, vpip, cont = mm.lock_in(events)
@@ -44,6 +44,28 @@ def test_a_read_replaced_by_its_opposite_key_is_revised_and_one_never_dropped_is
     assert (fold.ended_by, fold.hands_locked, fold.censored) == ("revised", 4, False)
     assert (vpip.ended_by, vpip.hands_locked, vpip.censored) == (None, 10, True)
     assert cont.key == "faced_bet.continue.flop"
+
+
+def test_a_read_whose_early_counts_were_contrary_but_now_back_it_is_not_lock_in():
+    # smoke v5 memory_maniac faced_bet.raise.flop: 4/1 at the first rewrite, then 8/1 and on
+    events = [
+        event(6, 0, [read("faced_bet.raise.flop", 4, 1)]),
+        event(10, 1, [read("faced_bet.raise.flop", 8, 1)]),
+        event(16, 2, [read("faced_bet.raise.flop", 14, 2)]),
+    ]
+
+    (raise_read,) = mm.lock_in(events)
+
+    assert (raise_read.first_contrary_hands, raise_read.hands_locked) == (None, None)
+
+
+def test_a_read_of_a_mostly_pure_habit_is_not_lock_in():
+    # pilot memory_rock faced_bet.fold "folds to most bets" at 47/16: the evidence still backs it
+    events = [event(20, 0, [read("faced_bet.fold", 12, 4)]), event(94, 1, [read("faced_bet.fold", 47, 16)])]
+
+    (fold,) = mm.lock_in(events)
+
+    assert fold.hands_locked is None
 
 
 # Reads qwen2.5:7b wrote in the memory-v4 and memory-v5 smoke runs: (text, key, for, against, contradicts).
