@@ -4,7 +4,8 @@ Five seats: the model plus the four leak bots. Hands are played through PokerKit
 scripted players or the real bots; the model is played by a fake chat client. No network.
 """
 
-from poker.table import SEATS, play_table_hand
+from poker.bots import make_bot
+from poker.table import SEATS, BotAtTable, play_table_hand
 
 
 class ScriptedPlayer:
@@ -49,3 +50,24 @@ def test_the_button_seat_decides_who_posts_the_blinds_and_who_acts_first_before_
     assert record.decisions[0].player == "Seat 1"  # UTG acts first preflop
     first_view = players["Seat 1"].views[0]
     assert (first_view.position, first_view.decision.to_call, first_view.decision.pot) == ("UTG", 2, 3)
+
+
+# ---------- Leak bots at the table ----------
+
+
+def test_the_leak_bots_play_by_their_own_rules_at_the_table():
+    players = five_scripted()
+    players["Seat 1"] = BotAtTable(make_bot("rock"))
+    players["Seat 2"] = BotAtTable(make_bot("maniac"))
+    players["Seat 3"] = BotAtTable(make_bot("calling_station"))
+    # Seat 1 is UTG with 7-2 offsuit: the rock folds it; the maniac (CO) raises; the station calls.
+    deck = ["Kc", "Kd", "Qc", "Qd", "7h", "2s", "9c", "9d", "Jc", "Jd", *_rest(["Kc", "Kd", "Qc", "Qd", "7h", "2s", "9c", "9d", "Jc", "Jd"])]
+    record = play_table_hand(seed=0, players=players, button="Seat 3", deck=deck)
+
+    first = [(d.player, d.action) for d in record.decisions[:3]]
+    assert first == [("Seat 1", "fold"), ("Seat 2", "min_raise"), ("Seat 3", "call")]
+    assert all(not d.fallback for d in record.decisions)
+
+
+def _rest(used):
+    return [rank + suit for rank in "23456789TJQKA" for suit in "cdhs" if rank + suit not in used]

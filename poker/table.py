@@ -65,6 +65,29 @@ class TablePlayer(Protocol):
     def decide(self, view: TableView) -> Optional[str]: ...
 
 
+class BotAtTable:
+    """A heads-up leak bot (poker.bots) seated at the table, with its rules unchanged.
+
+    The least invasive multiway adaptation: the bot gets the decision's DecisionState and
+    decides exactly as it does heads-up. So the calling station still never folds or
+    raises; the maniac still bets or min-raises until the street has seen 3 bets and
+    raises from anyone (its cap counts every player's raises); the rock still plays only
+    TT+/AQ+ preflop and top pair or better after the flop, whatever the number of
+    opponents. The control bot's equity is still against one random hand, so it plays a
+    little loose multiway, and its pot odds use the whole pot. No bot looks at who else
+    is in the hand.
+    """
+
+    bot_sizing = True
+
+    def __init__(self, bot):
+        self.bot = bot
+        self.name = bot.name
+
+    def decide(self, view: TableView) -> Optional[str]:
+        return self.bot.decide(view.decision)
+
+
 @dataclass
 class TableHand:
     """One finished table hand. Every per-player dict is keyed by seat ("Seat 1")."""
