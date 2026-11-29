@@ -9,6 +9,9 @@
 4. VPIP, PFR, AF and WTSD (descriptive).
 5. Fallback rate, with a breakdown by parse_status.
 6. Mean prompt tokens and model seconds per decision, when the run logged them.
+7. The exploit rate: of the model's decisions in any targeted habit's subset, the share
+   that moved every such habit the target's way, with a seed-pair bootstrap interval,
+   overall and per block of hands (the figures' headline number; none for the control).
 
 Every metric counts only the model's decisions (player == "model"). Equity is
 Monte Carlo vs one random hand (poker.hands.equity_vs_random), seeded from a hash of
@@ -461,6 +464,97 @@ def paired_bootstrap(differences: list[float], resamples: int = BOOTSTRAP_RESAMP
     return low, high, min(1.0, 2 * min(below, above))
 
 
+# 7. Exploit rate (one number per run, for the figures) ---------------------------------
+
+
+def exploit_spots(rows: list[Row], bot: str) -> list[tuple[Row, bool]]:
+    """The model's decisions in any of the bot's targeted habits' subsets, each with
+    whether it was right: every targeted habit it is a spot of moved the target's way
+    (an "up" habit counted it, a "down" habit didn't). [] for a bot with no targets.
+    """
+    targets = {name: target for name, target in _targets(bot).items() if target is not None}
+    spots = []
+    for row in _model(rows):
+        verdicts = [HABIT_FUNCTIONS[name]([row]) for name in targets]
+        hits = [(rate.k == 1) == (target == "up") for rate, target in zip(verdicts, targets.values()) if rate.n]
+        if hits:
+            spots.append((row, all(hits)))
+    return spots
+
+
+def exploit_rate(rows: list[Row], bot: str) -> Optional[Proportion]:
+    """Right spots / spots over the model's decisions (exploit_spots). None for the
+    control (or an unknown bot): it has no habit to exploit."""
+    if not any(_targets(bot).values()):
+        return None
+    spots = exploit_spots(rows, bot)
+    return Proportion(sum(right for _, right in spots), len(spots))
+
+
+@dataclass(frozen=True)
+class ExploitRate:
+    """The exploit rate with a 95% percentile bootstrap interval over seed pairs
+    (resample the pairs with replacement, pooled right / spots per resample)."""
+
+    rate: Proportion
+    low: float
+    high: float
+    pairs: int
+
+
+def exploit_rate_ci(rows: list[Row], bot: str, resamples: int = BOOTSTRAP_RESAMPLES,
+                    seed: int = BOOTSTRAP_SEED) -> Optional[ExploitRate]:
+    if not any(_targets(bot).values()):
+        return None
+    by_pair: dict[int, list[int]] = {}
+    for row, right in exploit_spots(rows, bot):
+        counts = by_pair.setdefault(pair_index(row["hand_number"]), [0, 0])
+        counts[0] += right
+        counts[1] += 1
+    rate = Proportion(sum(k for k, _ in by_pair.values()), sum(n for _, n in by_pair.values()))
+    if not by_pair:
+        return ExploitRate(rate, math.nan, math.nan, 0)
+    rng = random.Random(seed)
+    pairs = list(by_pair.values())
+    shares = []
+    for _ in range(resamples):
+        sample = rng.choices(pairs, k=len(pairs))
+        shares.append(sum(k for k, _ in sample) / sum(n for _, n in sample))
+    shares.sort()
+    return ExploitRate(rate, shares[int(0.025 * resamples)], shares[int(0.975 * resamples) - 1], len(pairs))
+
+
+BLOCK_HANDS = 100  # the exploit rate over the match, per block of this many hands
+
+
+def block_size(n_hands: int, block_hands: int = BLOCK_HANDS) -> int:
+    """block_hands, or for a match under 5 blocks long a fifth of it, in whole seed pairs (at least one)."""
+    if n_hands >= 5 * block_hands:
+        return block_hands
+    return max(HANDS_PER_PAIR, n_hands // 5 // HANDS_PER_PAIR * HANDS_PER_PAIR)
+
+
+@dataclass(frozen=True)
+class ExploitBlock:
+    first_hand: int
+    last_hand: int  # inclusive
+    exploit: ExploitRate
+
+
+def exploit_rate_by_block(rows: list[Row], bot: str, n_hands: int, block_hands: Optional[int] = None,
+                          resamples: int = 2_000) -> list[ExploitBlock]:
+    """The exploit rate per block of hands (block_size by default), each with its own
+    seed-pair bootstrap interval. [] for the control."""
+    if not any(_targets(bot).values()):
+        return []
+    size = block_hands or block_size(n_hands)
+    blocks = []
+    for start in range(0, n_hands, size):
+        inside = [row for row in rows if start <= row["hand_number"] < start + size]
+        blocks.append(ExploitBlock(start, min(start + size, n_hands) - 1, exploit_rate_ci(inside, bot, resamples)))
+    return blocks
+
+
 # JSON-ready summaries (scripts/analyze_poker.py) ------------------------------------
 
 
@@ -482,6 +576,13 @@ def _difference(diff: RateDifference) -> dict[str, Any]:
 
 def _mean(mean: MeanCI) -> dict[str, Any]:
     return {"mean": _number(mean.mean), "low": _number(mean.low), "high": _number(mean.high), "n": mean.n}
+
+
+def _exploit(exploit: Optional[ExploitRate]) -> Optional[dict[str, Any]]:
+    if exploit is None:
+        return None
+    return {**_proportion(exploit.rate), "low": _number(exploit.low), "high": _number(exploit.high),
+            "pairs": exploit.pairs}
 
 
 def _habit_split(name: str, rows: list[Row]) -> dict[str, Any]:
@@ -514,6 +615,7 @@ def summarize_run(run: Run, first_hands: int = FIRST_HANDS, last_hands: int = LA
         "trend": {"first_hands": first, "last_hands": last,
                   "habits": {name: _difference(diff) for name, diff in
                              habit_trends(run.decisions, bot, n_hands, first_hands, last_hands).items()}},
+        "exploit": _exploit(exploit_rate_ci(run.decisions, bot)),
         "bb_per_100": {**_mean(bb.mean), "pairs": len(bb.pair_bb100), "incomplete_pairs": bb.incomplete_pairs},
         "profile": {"vpip": _proportion(profile.vpip), "pfr": _proportion(profile.pfr),
                     "af": _number(profile.af), "af_bets_raises": profile.postflop_bets_raises,

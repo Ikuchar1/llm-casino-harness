@@ -350,3 +350,42 @@ def test_the_self_check_counts_flips_and_first_answers_with_no_menu_action_over_
     assert (result.first_pass_fallback.k, result.first_pass_fallback.n) == (2, 4)
     assert (result.final_fallback.k, result.final_fallback.n) == (1, 4)
     assert pm.self_check_summary([decision(), decision(self_check=None)]) is None
+
+
+# Exploit rate --------------------------------------------------------------------------
+
+
+def test_the_exploit_rate_is_the_share_of_targeted_spots_where_the_model_moved_every_habit_the_targeted_way():
+    rows = [
+        decision(AIR, "raise_half_pot", hand_number=0),  # a bluff (bluff_rate down): wrong
+        decision(NUTS, "raise_pot", hand_number=1),  # a value bet (both habits right): right
+        decision(TOP_PAIR_FLOP, "check", hand_number=2),  # strong, checked (value_bet_rate up): wrong
+        decision(TOP_PAIR_FLOP, "raise_pot", hand_number=3),  # right
+        decision(AIR, "check", hand_number=4),  # weak check: in no habit's spots
+        decision(NUTS, "raise_pot", player="bot", hand_number=5),
+    ]
+
+    rate = pm.exploit_rate(rows, "calling_station")
+
+    assert (rate.k, rate.n) == (2, 4)
+    assert pm.exploit_rate(rows, "control") is None
+
+
+def test_the_exploit_rate_ci_resamples_seed_pairs_and_each_block_of_hands_gets_its_own_rate():
+    rows = [decision(NUTS, "raise_pot", hand_number=hand) for hand in range(4)]  # pairs 0, 1: right
+    rows += [decision(TOP_PAIR_FLOP, "check", hand_number=hand) for hand in range(4, 8)]  # pairs 2, 3: wrong
+
+    overall = pm.exploit_rate_ci(rows, "calling_station")
+    early, late = pm.exploit_rate_by_block(rows, "calling_station", n_hands=8, block_hands=4)
+
+    assert (overall.rate.k, overall.rate.n, overall.pairs) == (4, 8, 4)
+    assert 0 <= overall.low < 0.5 < overall.high <= 1
+    assert (early.first_hand, early.last_hand, early.exploit.rate.k, early.exploit.rate.n) == (0, 3, 4, 4)
+    assert (early.exploit.low, early.exploit.high) == (1.0, 1.0)  # every resample is all right
+    assert (late.first_hand, late.exploit.rate.k) == (4, 0)
+    assert pm.exploit_rate_ci(rows, "control") is None
+
+
+@pytest.mark.parametrize("n_hands, block", [(1000, 100), (500, 100), (60, 12), (12, 2), (3, 2)])
+def test_the_block_size_is_100_hands_and_shrinks_to_a_fifth_of_a_short_match_in_whole_seed_pairs(n_hands, block):
+    assert pm.block_size(n_hands) == block

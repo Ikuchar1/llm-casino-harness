@@ -62,6 +62,9 @@ def print_run(summary: dict[str, Any]) -> None:
           f"trend last {trend['last_hands']} - first {trend['first_hands']} hands")
     for name, habit in summary["habits"].items():
         print(f"  {name:<18} {habit['target'] or '-':<6} {_rate(habit):<34} {_diff(trend['habits'][name])}")
+    exploit = summary.get("exploit")
+    if exploit is not None:
+        print(f"  exploit rate {_rate(exploit)} over {exploit['pairs']} seed pairs (pair bootstrap)")
     print(f"  bb/100 {_num(bb['mean'])} [{_num(bb['low'])}, {_num(bb['high'])}] over {bb['pairs']} seed pairs"
           + (f" ({bb['incomplete_pairs']} incomplete)" if bb["incomplete_pairs"] else ""))
     print(f"  VPIP {_pct(profile['vpip']['rate'])}  PFR {_pct(profile['pfr']['rate'])}  "
@@ -108,6 +111,9 @@ def csv_row(summary: dict[str, Any]) -> dict[str, Any]:
                 row.update({f"{part}_{key}": habit[part][key] for key in ("rate", "k", "n")})
         trend = summary["trend"]["habits"][name]
         row.update({f"{name}_trend_{key}": trend[key] for key in ("difference", "low", "high")})
+    exploit = summary.get("exploit") or {}
+    row.update({"exploit_rate": exploit.get("rate"), "exploit_low": exploit.get("low"),
+                "exploit_high": exploit.get("high"), "exploit_n": exploit.get("n")})
     bb = summary["bb_per_100"]
     row.update({"bb_per_100": bb["mean"], "bb_per_100_low": bb["low"], "bb_per_100_high": bb["high"]})
     profile = summary["profile"]

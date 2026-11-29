@@ -199,3 +199,22 @@ def test_a_memory_run_gets_lock_in_contradictions_correct_reads_and_drops_and_a_
         "faced_bet.fold", None, 10, False)
     assert notes["correct_read"]["n"] > 0  # faced_bet.fold is not the station's habit
     assert notes["correct_read"]["k"] == 0
+
+
+def test_a_run_against_a_leak_bot_reports_its_exploit_rate_and_the_control_reports_none(
+        tmp_path, monkeypatch, capsys):
+    maniac = play(monkeypatch, tmp_path / "maniac")
+    control = play(monkeypatch, tmp_path / "control", bot="control")
+    capsys.readouterr()
+    out = tmp_path / "results"
+
+    assert load_script("analyze_poker").main([str(maniac), str(control), "--out", str(out)]) == 0
+
+    printed = capsys.readouterr().out
+    assert "exploit rate" in printed
+    leak, plain = json.loads((out / "summary.json").read_text())["runs"]
+    assert leak["exploit"]["n"] > 0 and leak["exploit"]["pairs"] > 0
+    assert 0 <= leak["exploit"]["k"] <= leak["exploit"]["n"]
+    assert plain["exploit"] is None
+    rows = list(csv.DictReader((out / "summary.csv").open()))
+    assert rows[0]["exploit_rate"] != "" and rows[1]["exploit_rate"] == ""
