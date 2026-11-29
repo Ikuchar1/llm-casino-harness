@@ -30,12 +30,20 @@ episode: a key dropped and later picked up again is a new read).
    On the smoke runs it flags "never folds to bets" on faced_bet.fold at 10/1 and "folds to
    most bets" on faced_bet.continue at 12/3, and none of the consistent reads (the test
    file lists them).
+3. Correct-read rate (correct_read_rate): of the model's decisions, the share whose prompt
+   held a CONFIRMED read of the bot's true habit (TRUE_HABIT_KEYS; a street variant such as
+   faced_bet.continue.flop counts as its key). A decision's notes are the verified notes of
+   the rewrite its notes_version names; decisions before the first rewrite count as no.
+4. Rewrite drops (drop_counts): reads dropped for citing a key the tally didn't list
+   (unlisted), or a key an earlier read cites (duplicate), and cited counts the harness
+   replaced (mismatch; the read is kept but TENTATIVE), summed over rewrites.
 """
 
 import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from analysis.stats import Proportion
 from poker.memory import MAX_AGAINST_SHARE
 
 Event = dict[str, Any]
@@ -212,3 +220,74 @@ def contradicts(note: dict[str, Any]) -> Optional[bool]:
     if evidence is None or said is None:
         return None
     return evidence != said
+
+
+@dataclass(frozen=True)
+class RewriteContradictions:
+    """One rewrite's verified reads: how many, and contradicted / classified (contradicts not None)."""
+
+    notes_version: Optional[int]
+    hands_seen: int
+    reads: int
+    contradicted: Proportion
+
+
+def contradiction_by_rewrite(events: list[Event]) -> list[RewriteContradictions]:
+    rows = []
+    for event in events:
+        verdicts = [contradicts(note) for note in event.get("verified_notes") or []]
+        classified = [v for v in verdicts if v is not None]
+        rows.append(RewriteContradictions(event.get("notes_version"), event["hands_seen"], len(verdicts),
+                                          Proportion(sum(classified), len(classified))))
+    return rows
+
+
+def contradiction_rate(events: list[Event]) -> Proportion:
+    """Contradicted / classified reads over every rewrite (a read held at 3 rewrites counts 3 times)."""
+    rows = contradiction_by_rewrite(events)
+    return Proportion(sum(r.contradicted.k for r in rows), sum(r.contradicted.n for r in rows))
+
+
+# 3. Correct reads ---------------------------------------------------------------------
+
+# Per bot, the tally keys (street suffix dropped) a read of its true habit cites (poker-plan
+# decision 9). The control has no habit, so it gets no correct-read rate.
+TRUE_HABIT_KEYS: dict[str, frozenset[str]] = {
+    # never folds or raises: always checks or calls
+    "calling_station": frozenset({"faced_bet.continue", "faced_bet.call", "faced_bet.no_raise", "checked_to.check"}),
+    # always bets or raises, never folds
+    "maniac": frozenset({"faced_bet.continue", "faced_bet.raise", "checked_to.bet", "preflop.raise", "preflop.vpip"}),
+    # plays only premium hands, folds to any bet without top pair
+    "rock": frozenset({"preflop.no_vpip", "preflop.no_raise", "faced_bet.fold", "checked_to.check"}),
+}
+
+CONFIRMED = "CONFIRMED"
+
+
+def _base_key(key: str) -> str:
+    return ".".join(key.split(".")[:2])
+
+
+def correct_read_rate(decisions: list[dict[str, Any]], events: list[Event], bot: str) -> Optional[Proportion]:
+    """None for a bot with no true habit (the control, or an unknown bot)."""
+    habit = TRUE_HABIT_KEYS.get(bot)
+    if habit is None:
+        return None
+    correct = {event.get("notes_version") for event in events
+               if any(note["status"] == CONFIRMED and _base_key(note["opportunity_key"]) in habit
+                      for note in event.get("verified_notes") or [])}
+    mine = [row for row in decisions if row.get("player") == "model"]
+    return Proportion(sum(row.get("notes_version") is not None and row["notes_version"] in correct for row in mine),
+                      len(mine))
+
+
+# 4. Rewrite drops -----------------------------------------------------------------------
+
+
+def drop_counts(events: list[Event]) -> dict[str, int]:
+    """Summed over rewrites; a run logged before duplicate_key existed (memory-v4) counts 0 duplicates."""
+    return {
+        "unlisted": sum(len(event.get("unlisted_keys") or []) for event in events),
+        "duplicate": sum(len(event.get("duplicate_keys") or []) for event in events),
+        "mismatch": sum(len(event.get("count_mismatches") or []) for event in events),
+    }

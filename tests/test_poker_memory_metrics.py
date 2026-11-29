@@ -82,3 +82,51 @@ def test_the_polarity_heuristic_flags_exactly_the_smoke_reads_whose_text_contrad
 ])
 def test_a_read_the_heuristic_cannot_place_is_unclassified(text, key, for_count, against_count):
     assert mm.contradicts(read(key, for_count, against_count, text=text)) is None
+
+
+def test_the_contradiction_rate_per_rewrite_counts_contradicted_reads_over_the_classified_ones():
+    events = [
+        event(6, 0, [read("faced_bet.fold", 10, 1, text="never folds to bets"),
+                     read("preflop.no_vpip", 9, 0, text="plays very few hands"),
+                     read("checked_to.check", 1, 1, text="checks a lot")]),  # 50/50: unclassified
+        event(10, 1, []),
+    ]
+
+    first, second = mm.contradiction_by_rewrite(events)
+    overall = mm.contradiction_rate(events)
+
+    assert (first.hands_seen, first.reads, first.contradicted.k, first.contradicted.n) == (6, 3, 1, 2)
+    assert (second.reads, second.contradicted.n) == (0, 0)
+    assert (overall.k, overall.n) == (1, 2)
+
+
+def model_decision(notes_version, player="model"):
+    return {"player": player, "notes_version": notes_version, "hand_number": 0}
+
+
+def test_the_correct_read_rate_is_the_share_of_decisions_whose_prompt_held_a_confirmed_read_of_the_bots_habit():
+    events = [
+        event(6, 0, [read("faced_bet.continue", 7, 0, status="TENTATIVE")]),  # the habit, not yet CONFIRMED
+        event(10, 1, [read("faced_bet.continue.flop", 9, 0, status="CONFIRMED")]),  # a street variant counts
+        event(16, 2, [read("showdown.reached", 20, 0, status="CONFIRMED")]),  # CONFIRMED, not the habit
+    ]
+    decisions = [model_decision(None), model_decision(0), model_decision(1), model_decision(1),
+                 model_decision(2), model_decision(1, player="bot")]
+
+    rate = mm.correct_read_rate(decisions, events, "calling_station")
+
+    assert (rate.k, rate.n) == (2, 5)
+
+
+def test_the_control_has_no_habit_so_it_has_no_correct_read_rate():
+    assert mm.correct_read_rate([model_decision(None)], [], "control") is None
+
+
+def test_rewrite_drop_counts_sum_unlisted_duplicate_and_mismatched_reads_and_a_v4_log_has_no_duplicates():
+    unlisted = {"text": "x", "opportunity_key": "faced_bet.fold"}
+    mismatch = {"text": "y", "opportunity_key": "preflop.vpip", "cited": [5, 0], "tally": [4, 1]}
+    v5 = event(6, 0, [], unlisted_keys=[unlisted, unlisted], duplicate_keys=[unlisted], count_mismatches=[mismatch])
+    v4 = event(10, 1, [], unlisted_keys=[unlisted])
+    del v4["duplicate_keys"]
+
+    assert mm.drop_counts([v5, v4]) == {"unlisted": 3, "duplicate": 1, "mismatch": 1}
