@@ -1,5 +1,136 @@
 # llm-casino-harness
 
+## Reproducing the results
+
+All final runs (blackjack ablation and poker) run on UNL HCC Swan. The Mac is for development and smoke tests only: the same hands gave different actions on the Mac and on HCC, while two HCC runs on the P100 matched exactly ([docs/adr/0002](docs/adr/0002-final-runs-on-one-pinned-hcc-gpu.md)).
+
+### Pinned versions
+
+| What | Value | Source |
+| --- | --- | --- |
+| GPU type | Tesla P100 (`#SBATCH --constraint=gpu_p100`) | `hcc/*.sbatch`, ADR 0002 |
+| Ollama (final runs) | module `ollama-gpu/0.15`, server 0.15.6 | `hcc/full_run.sbatch`, ADR 0002 |
+| Ollama (Mac smoke, not in final results) | 0.35.0 | `hcc/reference/mac_smoke_seed2026_v2/metadata.json` |
+| Models | `qwen2.5:7b`, `qwen2.5:14b` | `hcc/submit_all.sh`, `hcc/submit_poker.sh` |
+| `qwen2.5:7b` digest | `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e` (same on Mac and HCC) | `hcc/reference/mac_smoke_seed2026_v2/metadata.json`, `MILESTONE3_NOTES.md` |
+| `qwen2.5:14b` digest | not committed; every run records `model_digest` in its `metadata.json`, and a resume stops if it changed | `scripts/run_baseline.py`, `poker/runner.py` |
+| Decoding | temperature 0, Ollama seed 42, num_predict 400 | `agent/ollama_client.py` (`DEFAULT_OPTIONS`) |
+| Python packages | `requests==2.34.2`, `matplotlib==3.11.2`, `pytest==9.2.0`, `pokerkit==0.7.8` | `requirements.txt` |
+| Python (HCC env) | 3.11 | `hcc/setup.md` |
+| Blackjack seed | 2026 (1000 natural hands + 330 scenarios) | `hcc/full_run.sbatch` |
+| Poker seed | 2026, 500 seed pairs (1000 hands) per match | `hcc/poker_run.sbatch` |
+| Blackjack prompt / parser | `baseline-v3` / `parser-v2` | `agent/prompt.py`, `agent/parser.py` |
+| Poker prompt / parser | `poker-v5` / `poker-parser-v4` | `poker/prompt.py`, `poker/parser.py` |
+| Poker memory / equity | `memory-v5` / `equity-v1` | `poker/memory.py`, `poker/equity_info.py` |
+
+Changing the GPU type, the Ollama version or the model digest partway through means rerunning every configuration for that model (ADR 0002).
+
+### Install (Mac)
+
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+ollama pull qwen2.5:7b
+ollama pull qwen2.5:14b     # only for 14b runs
+```
+
+The scripts talk to Ollama at `http://localhost:11434`.
+
+### Tests
+
+No Ollama needed:
+
+```
+.venv/bin/python -m pytest -q
+```
+
+### Mac smoke runs
+
+Blackjack, 20 natural hands and the first 10 scenarios:
+
+```
+.venv/bin/python scripts/run_baseline.py --hands 20 --seed 2026 --model qwen2.5:7b --out runs/mac_smoke_seed2026
+.venv/bin/python scripts/run_scenarios.py --seed 2026 --model qwen2.5:7b --limit 10 --out runs/mac_smoke_scenarios_seed2026
+```
+
+Both take `--config {baseline,prob,prob_strat,prob_strat_self,strat,self}` (see [docs/ablation-plan.md](docs/ablation-plan.md)).
+
+Poker, 5 seed pairs (10 hands) against one bot (`calling_station`, `maniac`, `rock` or `control`):
+
+```
+.venv/bin/python scripts/run_poker.py --bot rock --pairs 5 --seed 2026 --setup plain --out runs/mac_poker_smoke
+```
+
+`--setup` is one of `plain`, `memory`, `tools`, `tools_memory`. `--player random` (or `station`) swaps the model for a scripted player, to check the pipeline without Ollama. Re-using an `--out` folder resumes the run, so delete it for a fresh one.
+
+### HCC runs
+
+Follow [hcc/setup.md](hcc/setup.md) for the one-time setup (clone, conda env, `pip install -r requirements.txt`), the smoke job, timeouts and resuming. On the login node, from the repo root:
+
+Blackjack ablation (11 jobs: 5 configs on 7b, all 6 on 14b; the 7b baseline already exists):
+
+```
+hcc/submit_all.sh --smoke --dry-run   # print the sbatch commands only
+hcc/submit_all.sh --smoke             # every config on both models, 20 hands + 10 scenarios
+hcc/submit_all.sh --dry-run
+hcc/submit_all.sh                     # label v3
+```
+
+Poker (8 matches: `plain` and `memory` against the 4 bots):
+
+```
+hcc/submit_poker.sh --dry-run
+hcc/submit_poker.sh                   # qwen2.5:7b
+hcc/submit_poker.sh tools tools_memory   # opt-in full-tools setups
+hcc/submit_poker.sh --14b             # the same matches on qwen2.5:14b
+```
+
+A setup or bot word filters what is submitted, e.g. `hcc/submit_poker.sh memory rock`.
+
+### Analysis
+
+Blackjack (finds `runs/hcc_*_v3_*_seed2026*` on its own):
+
+```
+.venv/bin/python scripts/ablation_report.py --label v3 --out results/
+```
+
+Poker, a summary of several matches, then one paired comparison per bot (memory minus plain on the same seed pairs):
+
+```
+.venv/bin/python scripts/analyze_poker.py results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/memory/rock --out results/poker
+.venv/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/memory/rock --out results/poker/compare_rock
+```
+
+The full list of analysis commands for all eight matches, and for 14b, is in [hcc/setup.md](hcc/setup.md) ("Poker headline runs").
+
+### Where outputs land
+
+| Output | Folder |
+| --- | --- |
+| Blackjack full runs | `runs/hcc_baseline_<label>[_<config>]_seed2026[_<model>]/`, `runs/hcc_scenarios_<label>[_<config>]_seed2026[_<model>]/` |
+| Blackjack config smoke | `runs/hcc_cfgsmoke_<config>_<model>/`, `runs/hcc_cfgsmoke_scenarios_<config>_<model>/` |
+| Poker matches | `results/poker_runs/<model>/<setup>/<bot>/` (e.g. `qwen2.5-7b`) |
+| Run files | `hands.jsonl`, `decisions.jsonl`, `metadata.json` (plus `memory.jsonl` in memory setups) |
+| Blackjack report | `results/`: `summary.md`, `report.json`, `tables/`, `charts/` |
+| Poker analysis | `results/poker/` (7b), `results/poker_qwen2.5-14b/` (14b): `summary.json`, `summary.csv`, `comparison.json` per `--compare` |
+| SLURM logs | repo root: `bj_full.<jobid>.out`, `bj_smoke_cfg.<jobid>.out`, `poker_run.<jobid>.out`, `ollama_serve.<jobid>.log` |
+
+`runs/` and `results/` are git-ignored. Without `--out`, run scripts write to `runs/<run_id>` (poker: `runs/poker_<...>`).
+
+### Repo map
+
+| Folder | Contents |
+| --- | --- |
+| `blackjack/` | game engine, shoe, rules, basic strategy |
+| `agent/` | blackjack LLM player: prompt, parser, Ollama client, harness configs, run logging |
+| `poker/` | heads-up poker on pokerkit: bots, prompt, parser, memory, equity, table demo |
+| `analysis/` | metrics and statistics for both games, ablation report, charts |
+| `scripts/` | CLIs: run, analyze, report, demo |
+| `hcc/` | SLURM scripts, submit scripts, [setup.md](hcc/setup.md) |
+| `tests/` | pytest suite |
+| `docs/` | plans (`ablation-plan.md`, `poker-plan.md`), ADRs in `docs/adr/` |
+
 ## Demo
 
 "Can you beat the AI?" is a blackjack table for visitors. They play 3 deals, then see their first moves next to the Baseline and Full harness Seats (qwen2.5:7b, which played these exact hands earlier) and basic strategy.
