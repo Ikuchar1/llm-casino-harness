@@ -355,13 +355,15 @@ def test_the_self_check_counts_flips_and_first_answers_with_no_menu_action_over_
 # Exploit rate --------------------------------------------------------------------------
 
 
+MEDIUM_FLOP = (["Qh", "Jd"], ["2s", "7c", "9d"])  # about 0.50: neither weak nor strong
+
+
 def test_the_exploit_rate_is_the_share_of_targeted_spots_where_the_model_moved_every_habit_the_targeted_way():
     rows = [
-        decision(AIR, "raise_half_pot", hand_number=0),  # a bluff (bluff_rate down): wrong
-        decision(NUTS, "raise_pot", hand_number=1),  # a value bet (both habits right): right
+        decision(AIR, "raise_half_pot", hand_number=0),  # a bluff: wrong
+        decision(NUTS, "raise_pot", hand_number=1),  # a value bet: right
         decision(TOP_PAIR_FLOP, "check", hand_number=2),  # strong, checked (value_bet_rate up): wrong
         decision(TOP_PAIR_FLOP, "raise_pot", hand_number=3),  # right
-        decision(AIR, "check", hand_number=4),  # weak check: in no habit's spots
         decision(NUTS, "raise_pot", player="bot", hand_number=5),
     ]
 
@@ -369,6 +371,37 @@ def test_the_exploit_rate_is_the_share_of_targeted_spots_where_the_model_moved_e
 
     assert (rate.k, rate.n) == (2, 4)
     assert pm.exploit_rate(rows, "control") is None
+
+
+def test_against_the_calling_station_checking_a_weak_hand_is_a_right_spot_and_a_medium_bet_is_no_spot():
+    rows = [
+        decision(AIR, "check", hand_number=0),  # weak, declined to bet: right
+        decision(AIR, "raise_pot", hand_number=1),  # weak, bet: wrong
+        decision(MEDIUM_FLOP, "raise_pot", hand_number=2),  # medium: neither side's spot
+        decision(MEDIUM_FLOP, "check", hand_number=3),  # medium: neither side's spot
+        decision(AIR, "check", hand_number=4, menu=[{"action": "check", "amount": 0}]),  # could not bet: no spot
+        decision((["7c", "2d"], []), "call", street="preflop", to_call=1, hand_number=5),  # preflop: no spot
+    ]
+
+    spots = pm.exploit_spots(rows, "calling_station")
+
+    assert [(row["hand_number"], right) for row, right in spots] == [(0, True), (1, False)]
+
+
+def test_against_the_rock_only_folding_a_weak_hand_to_its_bet_is_right_and_continuing_with_a_strong_one_is_right():
+    rows = [
+        decision(AIR, "fold", to_call=4, hand_number=0),  # weak, folded: right
+        decision(AIR, "call", to_call=4, hand_number=1),  # weak, called: wrong
+        decision(NUTS, "fold", to_call=4, hand_number=2),  # strong, folded: wrong
+        decision(TOP_PAIR_FLOP, "call", to_call=4, hand_number=3),  # strong, continued: right
+        decision((["Ah", "Ad"], []), "fold", street="preflop", to_call=4, seat="big_blind",
+                 history=[BOT_OPEN], hand_number=4),  # aces preflop, folded to the rock's raise: wrong
+    ]
+
+    spots = pm.exploit_spots(rows, "rock")
+
+    assert [(row["hand_number"], right) for row, right in spots] == [
+        (0, True), (1, False), (2, False), (3, True), (4, False)]
 
 
 def test_the_exploit_rate_ci_resamples_seed_pairs_and_each_block_of_hands_gets_its_own_rate():

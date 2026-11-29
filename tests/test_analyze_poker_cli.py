@@ -218,3 +218,17 @@ def test_a_run_against_a_leak_bot_reports_its_exploit_rate_and_the_control_repor
     assert plain["exploit"] is None
     rows = list(csv.DictReader((out / "summary.csv").open()))
     assert rows[0]["exploit_rate"] != "" and rows[1]["exploit_rate"] == ""
+
+
+def test_summary_and_comparison_json_carry_the_metrics_version_so_old_and_new_numbers_cannot_be_confused(
+        tmp_path, monkeypatch):
+    plain = play(monkeypatch, tmp_path / "plain")
+    memory = play(monkeypatch, tmp_path / "memory", setup="memory")
+    out = tmp_path / "results"
+
+    assert load_script("analyze_poker").main(["--compare", str(plain), str(memory), "--out", str(out)]) == 0
+
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["metrics_version"] == "poker-metrics-v2"
+    assert all(run["metrics_version"] == "poker-metrics-v2" for run in summary["runs"])
+    assert json.loads((out / "comparison.json").read_text())["metrics_version"] == "poker-metrics-v2"

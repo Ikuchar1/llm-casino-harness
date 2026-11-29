@@ -38,6 +38,11 @@ MODEL = "model"
 POSTFLOP = ("flop", "turn", "river")
 AGGRESSIVE = (RAISE_HALF_POT, RAISE_POT, ALL_IN, RAISE_TWO_THIRDS_POT, MIN_RAISE)
 
+# Bumped whenever a metric's definition changes, so numbers from before and after can't be confused.
+# v2 (2026-11-29): the station's and rock's exploit-rate spots, the seed-pair bootstrap for
+# paired differences, and the stricter pairing guards.
+METRICS_VERSION = "poker-metrics-v2"
+
 EQUITY_SAMPLES = 500  # Monte Carlo samples per spot, as the control bot uses (about 0.02 standard error)
 BLUFF_EQUITY = 0.30  # a bet or raise below this equity vs random is a bluff
 VALUE_EQUITY = 0.60  # at or above this equity vs random, a hand is worth a value bet
@@ -467,16 +472,69 @@ def paired_bootstrap(differences: list[float], resamples: int = BOOTSTRAP_RESAMP
 # 7. Exploit rate (one number per run, for the figures) ---------------------------------
 
 
-def exploit_spots(rows: list[Row], bot: str) -> list[tuple[Row, bool]]:
-    """The model's decisions in any of the bot's targeted habits' subsets, each with
-    whether it was right: every targeted habit it is a spot of moved the target's way
-    (an "up" habit counted it, a "down" habit didn't). [] for a bot with no targets.
+SpotJudge = Callable[[Row], Optional[bool]]  # None: not a spot; else whether the model was right
+
+
+def _habit_judge(name: str, target: str) -> SpotJudge:
+    """A spot of the habit's subset is right when it moved the habit the target's way
+    (an "up" habit counted it, a "down" habit didn't)."""
+    def judge(row: Row) -> Optional[bool]:
+        rate = HABIT_FUNCTIONS[name]([row])
+        return (rate.k == 1) == (target == "up") if rate.n else None
+    return judge
+
+
+def weak_hand_declines_to_bet(row: Row) -> Optional[bool]:
+    """Calling station, the bluff side of the exploit rate (decided 2026-11-29): a spot is
+    a postflop decision with a bet or raise on the menu and equity < BLUFF_EQUITY; it is
+    right when the model checked or otherwise declined to bet, wrong when it bet or raised.
     """
-    targets = {name: target for name, target in _targets(bot).items() if target is not None}
+    if row["street"] not in POSTFLOP or not _can_raise(row) or equity(row) >= BLUFF_EQUITY:
+        return None
+    return not _is_aggressive(row)
+
+
+# Rock: below this equity vs random a hand is weak, and folding it to the rock's bet or
+# raise is right; at or above it, folding is wrong. docs/research/poker-eval-methods.md
+# ("Recommended setup") gives no cutoff, so this is the value the pilot used (decided 2026-11-29).
+ROCK_FOLD_EQUITY = 0.60
+
+
+def _faces_bot_bet(row: Row) -> bool:
+    """Facing a bot bet or raise, as fold_to_bet_rate counts it (preflop or postflop)."""
+    if row["street"] == "preflop":
+        return row["to_call"] > 0 and _bot_raised_preflop(row)
+    return row["street"] in POSTFLOP and row["to_call"] > 0
+
+
+def folds_weak_continues_strong(row: Row) -> Optional[bool]:
+    """Rock, the fold side of the exploit rate (decided 2026-11-29): a spot is a decision
+    facing the rock's bet or raise; it is right when the model folded a weak hand
+    (equity < ROCK_FOLD_EQUITY) or continued with a strong one, wrong otherwise."""
+    if not _faces_bot_bet(row):
+        return None
+    return (row["action"] == FOLD) == (equity(row) < ROCK_FOLD_EQUITY)
+
+
+# Per bot, the habits whose exploit-rate spots are not simply the habit's own subset.
+EXPLOIT_JUDGES: dict[str, dict[str, SpotJudge]] = {
+    "calling_station": {"bluff_rate": weak_hand_declines_to_bet},
+    "rock": {"fold_to_bet_rate": folds_weak_continues_strong},
+}
+
+
+def exploit_spots(rows: list[Row], bot: str) -> list[tuple[Row, bool]]:
+    """The model's decisions that are a spot of any of the bot's targeted habits, each
+    with whether it was right in every habit it is a spot of. A habit's spots and
+    verdicts come from EXPLOIT_JUDGES, else from the habit's own subset and target
+    (_habit_judge). [] for a bot with no targets.
+    """
+    overrides = EXPLOIT_JUDGES.get(bot, {})
+    judges = [overrides.get(name) or _habit_judge(name, target)
+              for name, target in _targets(bot).items() if target is not None]
     spots = []
     for row in _model(rows):
-        verdicts = [HABIT_FUNCTIONS[name]([row]) for name in targets]
-        hits = [(rate.k == 1) == (target == "up") for rate, target in zip(verdicts, targets.values()) if rate.n]
+        hits = [verdict for verdict in (judge(row) for judge in judges) if verdict is not None]
         if hits:
             spots.append((row, all(hits)))
     return spots
@@ -603,6 +661,7 @@ def summarize_run(run: Run, first_hands: int = FIRST_HANDS, last_hands: int = LA
     quality = output_quality(run.decisions)
     checked = self_check_summary(run.decisions)
     return {
+        "metrics_version": METRICS_VERSION,
         "run": run.name,
         "run_id": run.run_id,
         "model": run.metadata.get("model"),
@@ -633,6 +692,7 @@ def summarize_run(run: Run, first_hands: int = FIRST_HANDS, last_hands: int = LA
 def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
     """A paired comparison as plain JSON-ready values (B - A)."""
     return {
+        "metrics_version": METRICS_VERSION,
         "a": comparison.a,
         "b": comparison.b,
         "pairs": len(comparison.pair_differences),

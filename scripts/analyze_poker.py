@@ -183,7 +183,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print_comparison(comparison, summaries[args.compare[0]], summaries[args.compare[1]])
 
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "summary.json").write_text(json.dumps({"runs": list(summaries.values())}, indent=2) + "\n")
+    (args.out / "summary.json").write_text(json.dumps({"metrics_version": pm.METRICS_VERSION, "runs": list(summaries.values())}, indent=2) + "\n")
     write_csv(list(summaries.values()), args.out / "summary.csv")
     if comparison is not None:
         (args.out / "comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
