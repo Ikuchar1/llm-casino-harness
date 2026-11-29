@@ -33,7 +33,7 @@ from poker.parser import parse_choice
 from poker.prompt import FORMAT_INSTRUCTION, menu_lines
 from poker.runner import match_seeds
 from poker.engine import (
-    _AUTOMATIONS, _fallback_item, _menu, BIG_BLIND, CALL, CHECK, FOLD, SMALL_BLIND, STARTING_STACK, STREETS,
+    _AUTOMATIONS, _fallback_item, _menu, ALL_IN, BIG_BLIND, CALL, CHECK, FOLD, SMALL_BLIND, STARTING_STACK, STREETS,
     Action, DecisionRecord, DecisionState, HandRecord,
 )
 from poker.memory import OpponentTally, evidence, status_for
@@ -540,6 +540,16 @@ def _transcript_header(names: dict[str, str], n_hands: int, seed: int, memory: b
     )
 
 
+def _whole_stack(decision: DecisionRecord) -> bool:
+    """The applied action put the player's whole stack in: the all-in, a raise to the all-in
+    amount (a bot-only size can land there), or a call of every chip left."""
+    state = decision.state
+    if decision.action == CALL:
+        return decision.amount == state.stack
+    all_in = next((item.amount for item in state.menu if item.action == ALL_IN), None)
+    return decision.action not in (FOLD, CHECK) and decision.amount == all_in
+
+
 # Board cards dealt by the start of each street.
 _BOARD_SIZE = {"preflop": 0, "flop": 3, "turn": 4, "river": 5}
 
@@ -568,6 +578,8 @@ def _transcript_hand(hand: TableHand, names: dict[str, str], details: list[Table
         for decision in decisions:
             action = Action(street, decision.state.seat, decision.action, decision.amount)
             line = f"- {who(decision.player)} {_action_words(action, False, bet_made)}"
+            if _whole_stack(decision):
+                line += " (all-in)"
             bet_made = bet_made or decision.action not in (FOLD, CHECK, CALL)
             if decision.player == MODEL_SEAT:
                 detail = reasoning[id(decision)]

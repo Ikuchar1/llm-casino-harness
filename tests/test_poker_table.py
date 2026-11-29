@@ -238,5 +238,21 @@ def test_a_memory_session_rebuilds_the_per_seat_notes_before_each_hand_and_logs_
     assert "memory on" in (tmp_path / "transcript.md").read_text(encoding="utf-8")
 
 
+def transcript_lines(tmp_path, replies, choices=None):
+    """One hand with the button on Seat 1 (the model): Seat 4 is UTG, Seat 5 CO, Seat 2 SB, Seat 3 BB."""
+    client = FakeChatClient(replies)
+    run_table_session(tmp_path, TableLLMPlayer(client), model_name="fake:1b", n_hands=1, seed=9,
+                      bots={seat: ScriptedPlayer((choices or {}).get(seat, ())) for seat in SEATS[1:]})
+    return (tmp_path / "transcript.md").read_text(encoding="utf-8").splitlines()
+
+
+def test_the_transcript_marks_every_action_that_puts_a_whole_stack_in_as_all_in(tmp_path):
+    lines = transcript_lines(tmp_path, ["Big hand.\nACTION: all_in"])
+
+    assert any(line.startswith("- fake:1b (Seat 1) raises to 200 (all-in)") for line in lines)
+    assert "- Seat 2 (Seat 2) calls 199 (all-in)" in lines
+    assert "- Seat 4 (Seat 4) calls 2" in lines  # a call that leaves chips behind is not marked
+
+
 def _rest(used):
     return [rank + suit for rank in "23456789TJQKA" for suit in "cdhs" if rank + suit not in used]
