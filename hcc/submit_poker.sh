@@ -17,7 +17,8 @@
 # matches. With no setup word only plain and memory are submitted: tools and tools_memory run
 # only when named.
 #
-# First it submits one hcc/pull_model.sbatch job for qwen2.5:7b; every match waits for it
+# First it submits one hcc/pull_model.sbatch job for the model (qwen2.5:7b, or qwen2.5:14b with
+# --14b); every match waits for it
 # (--dependency=afterok), so the model is pulled once, not by eight jobs at the same time.
 # If the pull job fails, the matches waiting on it stay pending with "DependencyNeverSatisfied":
 # `scancel` them, fix the pull, and submit again.

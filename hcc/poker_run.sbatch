@@ -17,10 +17,11 @@
 #   SETUP=memory BOT=rock sbatch hcc/poker_run.sbatch       # same, through the environment
 #   $1 (or SETUP) = harness setup: plain, memory, tools or tools_memory (tools ones: --time=24:00:00)
 #   $2 (or BOT)   = opponent bot: calling_station, maniac, rock or control
-#   $3            = Ollama model tag (default qwen2.5:7b), e.g. qwen2.5:14b:
+#   $3 (or MODEL) = Ollama model tag (default qwen2.5:7b), e.g. qwen2.5:14b:
 #   sbatch --time=24:00:00 hcc/poker_run.sbatch memory rock qwen2.5:14b
-# Output: results/poker_runs/<model>/<setup>/<bot>/ (':' in the model becomes '-', e.g. qwen2.5-7b) (decisions.jsonl, hands.jsonl,
-# metadata.json, and memory.jsonl for the memory setups), and poker_run.<jobid>.out plus ollama_serve.<jobid>.log in the repo root.
+# Output: results/poker_runs/<model>/<setup>/<bot>/, where ':' in the model becomes '-' (e.g. qwen2.5-7b),
+# holding decisions.jsonl, hands.jsonl, metadata.json, and memory.jsonl for the memory setups;
+# plus poker_run.<jobid>.out and ollama_serve.<jobid>.log in the repo root.
 #
 # Resuming is a feature here: scripts/run_poker.py resumes when --out already exists, even
 # halfway through a seed pair. If the job hits the time limit, resubmit the exact same command
@@ -30,7 +31,7 @@ set -eo pipefail
 
 SETUP="${1:-${SETUP:-}}"
 BOT="${2:-${BOT:-}}"
-USAGE="usage: sbatch hcc/poker_run.sbatch <plain|memory|tools|tools_memory> <calling_station|maniac|rock|control> [model] (or SETUP=... BOT=...)"
+USAGE="usage: sbatch hcc/poker_run.sbatch <plain|memory|tools|tools_memory> <calling_station|maniac|rock|control> [model] (or SETUP=... BOT=... MODEL=...)"
 case "$SETUP" in
     plain|memory|tools|tools_memory) ;;
     *) echo "ERROR: unknown setup '$SETUP'. $USAGE" >&2; exit 2 ;;
@@ -39,7 +40,7 @@ case "$BOT" in
     calling_station|maniac|rock|control) ;;
     *) echo "ERROR: unknown bot '$BOT'. $USAGE" >&2; exit 2 ;;
 esac
-MODEL="${3:-qwen2.5:7b}"
+MODEL="${3:-${MODEL:-qwen2.5:7b}}"
 PAIRS=500
 SEED=2026
 OUT="results/poker_runs/${MODEL//:/-}/${SETUP}/${BOT}"

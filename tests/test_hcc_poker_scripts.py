@@ -196,6 +196,18 @@ def test_a_match_job_takes_setup_and_bot_from_the_environment_too(tmp_path):
     assert "--out results/poker_runs/qwen2.5-7b/plain/calling_station" in calls.read_text()
 
 
+def test_a_match_job_takes_the_model_from_the_environment_too(tmp_path):
+    env, calls = fake_cluster(tmp_path)
+
+    result = run_sbatch_script(env={**env, "SETUP": "memory", "BOT": "rock", "MODEL": "qwen2.5:14b"})
+
+    assert result.returncode == 0, result.stderr
+    assert calls.read_text().split() == [
+        "scripts/run_poker.py", "--model", "qwen2.5:14b", "--bot", "rock", "--pairs", "500", "--seed", "2026",
+        "--setup", "memory", "--out", "results/poker_runs/qwen2.5-14b/memory/rock",
+    ]
+
+
 def test_a_match_job_stops_with_the_pip_command_when_pokerkit_is_missing(tmp_path):
     env, calls = fake_cluster(tmp_path, pokerkit_installed=False)
 
