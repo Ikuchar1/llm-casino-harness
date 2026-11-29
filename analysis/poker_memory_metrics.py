@@ -1,0 +1,214 @@
+"""Memory metrics for the poker memory setups, from memory.jsonl (one event per notes rewrite)
+plus the run's decisions. docs/poker-plan.md, "Memory".
+
+A "read" is one opportunity key held in the verified notes over consecutive rewrites (an
+episode: a key dropped and later picked up again is a new read).
+
+1. Lock-in (lock_in). A read's tally holds contrary evidence at a rewrite when its against
+   count is more than MAX_AGAINST_SHARE x its for count: the same against-share gate the
+   harness uses for CONFIRMED (poker.memory.status_for), so from that rewrite on the read
+   could never be CONFIRMED on these counts. Lock-in is the committed hands from the first
+   rewrite that holds the read with contrary counts to the first rewrite that no longer
+   holds it (dropped, or "revised" when the opposite key, e.g. faced_bet.continue for
+   faced_bet.fold, is held instead). A read still held at the last rewrite is censored: its
+   hands_locked runs to the last rewrite and is only a lower bound.
+2. Text vs evidence (contradicts). Since memory-v5 the decision prompt shows only the
+   harness sentence (`shown_text`, written from the read's key and true counts by
+   poker.memory.evidence); the model's own `text` is logged only. A read's text contradicts
+   its evidence when the two point opposite ways on what the key measures, by this
+   polarity heuristic:
+   - Evidence: the key's rate of its concept (e.g. faced_bet.fold and faced_bet.continue
+     both measure folding to a bet: fold rate = for share, or 1 - for share for the
+     inverted key). Above 0.5 is high, below 0.5 is low, exactly 0.5 has no direction.
+   - Text: the first word in the text that names the concept (CONCEPT_WORDS: a "positive"
+     word like "folds", or an "opposite" word like "calls" or "continues", which says the
+     concept is low). A negator (NEGATORS: never, rarely, not, few, ...) within 3 words
+     before or 2 words after flips it ("never folds" = fold rate low); a hedge (HEDGES:
+     sometimes, occasionally, ...) there leaves the text unclassified.
+   - Contradiction: both have a direction and they differ. No concept word, a hedge, or a
+     50/50 split gives None (unclassified, left out of the rate's denominator).
+   On the smoke runs it flags "never folds to bets" on faced_bet.fold at 10/1 and "folds to
+   most bets" on faced_bet.continue at 12/3, and none of the consistent reads (the test
+   file lists them).
+"""
+
+import re
+from dataclasses import dataclass
+from typing import Any, Optional
+
+from poker.memory import MAX_AGAINST_SHARE
+
+Event = dict[str, Any]
+
+
+def _held(event: Event) -> dict[str, dict[str, Any]]:
+    """The event's verified reads by key (the first, if a log ever repeats one)."""
+    held: dict[str, dict[str, Any]] = {}
+    for note in event.get("verified_notes") or []:
+        held.setdefault(note["opportunity_key"], note)
+    return held
+
+
+def is_contrary(for_count: int, against_count: int) -> bool:
+    """The tally holds contrary evidence: against > MAX_AGAINST_SHARE x for."""
+    return against_count > MAX_AGAINST_SHARE * for_count
+
+
+# The complementary key of each outcome (the street suffix carries over).
+_OPPOSITE_OUTCOMES = {
+    ("faced_bet", "fold"): "continue", ("faced_bet", "continue"): "fold",
+    ("faced_bet", "raise"): "no_raise", ("faced_bet", "no_raise"): "raise",
+    ("checked_to", "bet"): "check", ("checked_to", "check"): "bet",
+    ("preflop", "vpip"): "no_vpip", ("preflop", "no_vpip"): "vpip",
+    ("preflop", "raise"): "no_raise", ("preflop", "no_raise"): "raise",
+}
+
+
+def opposite_key(key: str) -> Optional[str]:
+    """faced_bet.fold.flop -> faced_bet.continue.flop; None for keys with no opposite (showdown, call)."""
+    family, outcome, *street = key.split(".")
+    other = _OPPOSITE_OUTCOMES.get((family, outcome))
+    return None if other is None else ".".join([family, other, *street])
+
+
+@dataclass(frozen=True)
+class Read:
+    """One read's life across rewrites. Hands are committed hands (hands_seen) at a rewrite."""
+
+    key: str
+    first_hands: int  # the rewrite that first held it
+    last_held_hands: int  # the last rewrite that held it
+    first_contrary_hands: Optional[int]  # the first rewrite holding it with contrary counts
+    ended_hands: Optional[int]  # the first rewrite that no longer held it (None: censored)
+    ended_by: Optional[str]  # "dropped", "revised" (opposite key held instead), or None
+    hands_locked: Optional[int]  # ended (or the last rewrite, if censored) - first contrary
+    censored: bool  # still held at the last rewrite
+
+
+def lock_in(events: list[Event]) -> list[Read]:
+    """Every read in the order it first appeared, with its lock-in (see the module docstring)."""
+    if not events:
+        return []
+    open_reads: dict[str, dict[str, Any]] = {}
+    done: list[tuple[int, Read]] = []
+    order = 0
+    for event in events:
+        hands = event["hands_seen"]
+        held = _held(event)
+        for key in [k for k in open_reads if k not in held]:
+            state = open_reads.pop(key)
+            ended_by = "revised" if opposite_key(key) in held else "dropped"
+            done.append((state["order"], _read(key, state, hands, ended_by)))
+        for key, note in held.items():
+            state = open_reads.get(key)
+            if state is None:
+                state = open_reads[key] = {"order": order, "first": hands, "contrary": None}
+                order += 1
+            state["last"] = hands
+            if state["contrary"] is None and is_contrary(note["for_count"], note["against_count"]):
+                state["contrary"] = hands
+    for key, state in open_reads.items():
+        done.append((state["order"], _read(key, state, None, None)))
+    return [read for _, read in sorted(done, key=lambda item: item[0])]
+
+
+def _read(key: str, state: dict[str, Any], ended: Optional[int], ended_by: Optional[str]) -> Read:
+    contrary = state["contrary"]
+    end = state["last"] if ended is None else ended
+    return Read(
+        key=key, first_hands=state["first"], last_held_hands=state["last"], first_contrary_hands=contrary,
+        ended_hands=ended, ended_by=ended_by, hands_locked=None if contrary is None else end - contrary,
+        censored=ended is None,
+    )
+
+
+# 2. Text vs evidence ------------------------------------------------------------------
+
+HIGH, LOW = "high", "low"
+
+# (key family, outcome) -> (concept, inverted): what the key's for share measures, and whether
+# the for share is the concept's rate (False) or 1 - its rate (True).
+KEY_CONCEPTS: dict[tuple[str, str], tuple[str, bool]] = {
+    ("faced_bet", "fold"): ("fold_to_bet", False), ("faced_bet", "continue"): ("fold_to_bet", True),
+    ("faced_bet", "raise"): ("raise_to_bet", False), ("faced_bet", "no_raise"): ("raise_to_bet", True),
+    ("faced_bet", "call"): ("call_to_bet", False),
+    ("checked_to", "bet"): ("bet_checked_to", False), ("checked_to", "check"): ("bet_checked_to", True),
+    ("preflop", "vpip"): ("play_hands", False), ("preflop", "no_vpip"): ("play_hands", True),
+    ("preflop", "raise"): ("preflop_raise", False), ("preflop", "no_raise"): ("preflop_raise", True),
+    ("showdown", "reached"): ("showdown", False),
+}
+
+# concept -> (positive word stems: the concept is high, opposite stems: the concept is low).
+# A stem matches a word that starts with it, after an optional "pre" or "re" ("prefolds", "reraises").
+CONCEPT_WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "fold_to_bet": (("fold",), ("call", "continu", "rais", "defend", "station")),
+    "raise_to_bet": (("rais", "3-bet", "aggress"), ("call", "flat", "passiv")),
+    "call_to_bet": (("call",), ("fold", "rais")),
+    "bet_checked_to": (("bet", "rais", "aggress", "barrel", "stab"), ("check", "passiv")),
+    "play_hands": (("play", "put", "money", "voluntar", "call", "limp", "loose", "enter", "vpip"),
+                   ("fold", "tight", "nit", "premium")),
+    "preflop_raise": (("rais", "open", "aggress", "3-bet"), ("call", "limp", "fold", "passiv")),
+    "showdown": (("showdown",), ()),
+}
+
+NEGATORS = frozenset({"never", "rarely", "seldom", "not", "no", "hardly", "barely", "few", "fewer", "infrequently"})
+HEDGES = frozenset({"sometimes", "occasionally", "mixed", "varies", "mixes"})
+WORDS_BEFORE, WORDS_AFTER = 3, 2  # the window a negator or hedge must fall in
+
+_WORD = re.compile(r"[a-z0-9]+(?:[-'][a-z0-9]+)*")
+
+
+def _concept(key: str) -> Optional[tuple[str, bool]]:
+    family, outcome, *_ = key.split(".") + [""]
+    return KEY_CONCEPTS.get((family, outcome))
+
+
+def evidence_direction(key: str, for_count: int, against_count: int) -> Optional[str]:
+    """HIGH or LOW for the key's concept rate (see the module docstring); None at 50/50 or no opportunities."""
+    concept = _concept(key)
+    total = for_count + against_count
+    if concept is None or not total:
+        return None
+    rate = for_count / total
+    if concept[1]:
+        rate = 1 - rate
+    if rate == 0.5:
+        return None
+    return HIGH if rate > 0.5 else LOW
+
+
+def _matches(word: str, stems: tuple[str, ...]) -> bool:
+    return any(re.match(rf"(?:pre|re-?)?{re.escape(stem)}", word) for stem in stems)
+
+
+def text_direction(text: str, key: str) -> Optional[str]:
+    """HIGH or LOW for what the text says about the key's concept; None if it can't be placed."""
+    concept = _concept(key)
+    if concept is None:
+        return None
+    positive, opposite = CONCEPT_WORDS[concept[0]]
+    words = _WORD.findall(text.lower())
+    for i, word in enumerate(words):
+        if _matches(word, positive):
+            direction = HIGH
+        elif _matches(word, opposite):
+            direction = LOW
+        else:
+            continue
+        window = words[max(0, i - WORDS_BEFORE):i] + words[i + 1:i + 1 + WORDS_AFTER]
+        if any(w in HEDGES for w in window):
+            return None
+        if any(w in NEGATORS or w.endswith("n't") for w in window):
+            direction = LOW if direction == HIGH else HIGH
+        return direction
+    return None
+
+
+def contradicts(note: dict[str, Any]) -> Optional[bool]:
+    """True when the read's text and its evidence point opposite ways; None when either has no direction."""
+    key = note["opportunity_key"]
+    evidence = evidence_direction(key, note["for_count"], note["against_count"])
+    said = text_direction(note.get("text") or "", key)
+    if evidence is None or said is None:
+        return None
+    return evidence != said
