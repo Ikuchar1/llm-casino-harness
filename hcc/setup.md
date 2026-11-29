@@ -149,6 +149,73 @@ per decision, so those two can approach 8 h. A longer limit can wait longer in t
 sbatch --time=16:00:00 hcc/full_run.sbatch v3 qwen2.5:14b self
 ```
 
+## After the runs: analysis and copy-back
+
+**Analysis**, once all 11 jobs are done (every `metadata.json` ends with `completed`). From the
+repo root, this reads the 22 folders of the 11 jobs plus the existing 7b baseline pair, which every
+7b config is compared with:
+
+```bash
+cd $NRDSTOR/llm-casino-harness
+$NRDSTOR/envs/bj/bin/python scripts/ablation_report.py \
+    runs/hcc_baseline_v3_seed2026 runs/hcc_scenarios_v3_seed2026 \
+    runs/hcc_baseline_v3_prob_seed2026 runs/hcc_scenarios_v3_prob_seed2026 \
+    runs/hcc_baseline_v3_prob_strat_seed2026 runs/hcc_scenarios_v3_prob_strat_seed2026 \
+    runs/hcc_baseline_v3_prob_strat_self_seed2026 runs/hcc_scenarios_v3_prob_strat_self_seed2026 \
+    runs/hcc_baseline_v3_strat_seed2026 runs/hcc_scenarios_v3_strat_seed2026 \
+    runs/hcc_baseline_v3_self_seed2026 runs/hcc_scenarios_v3_self_seed2026 \
+    runs/hcc_baseline_v3_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_prob_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_prob_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_strat_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_prob_strat_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_strat_self_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_strat_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_self_seed2026_qwen2.5-14b \
+    --out results/blackjack
+```
+
+It prints the run count, any `missing:` runs and any `note:` lines, then writes to
+`results/blackjack/`: `summary.md` (method, runs, tables, chart links), `report.json` (every
+number), `tables/ablation_qwen2.5-7b.tex/.md`, `tables/ablation_qwen2.5-14b.tex/.md`,
+`tables/coverage.tex/.md`, `tables/self_eval_flips.tex/.md`, and `charts/*.png` (300 dpi) plus
+`charts/*.pdf`. Read the **Notes** section of `results/blackjack/summary.md` before using any
+number: a config whose stack (model digest, prompt or parser version, Ollama version or options,
+GPUs) differs from its baseline's is skipped quietly. Its table row keeps its accuracy but shows
+`---` for the difference, p and EV columns, exactly like the baseline row, and the only record of
+why is that note (also printed as a `note:` line).
+
+**Copy-back.** On HCC, pack the blackjack run folders and the poker matches (`results/poker_runs/`,
+see the poker section below) into one file in the repo root:
+
+```bash
+cd $NRDSTOR/llm-casino-harness
+tar czf hcc_results_v3.tar.gz \
+    runs/hcc_baseline_v3_seed2026 runs/hcc_scenarios_v3_seed2026 \
+    runs/hcc_baseline_v3_prob_seed2026 runs/hcc_scenarios_v3_prob_seed2026 \
+    runs/hcc_baseline_v3_prob_strat_seed2026 runs/hcc_scenarios_v3_prob_strat_seed2026 \
+    runs/hcc_baseline_v3_prob_strat_self_seed2026 runs/hcc_scenarios_v3_prob_strat_self_seed2026 \
+    runs/hcc_baseline_v3_strat_seed2026 runs/hcc_scenarios_v3_strat_seed2026 \
+    runs/hcc_baseline_v3_self_seed2026 runs/hcc_scenarios_v3_self_seed2026 \
+    runs/hcc_baseline_v3_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_prob_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_prob_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_strat_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_prob_strat_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_strat_self_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_strat_seed2026_qwen2.5-14b \
+    runs/hcc_baseline_v3_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_self_seed2026_qwen2.5-14b \
+    results/poker_runs
+tar tzf hcc_results_v3.tar.gz | grep -c metadata.json   # 24 blackjack folders + one per poker match
+echo "scp $USER@swan.unl.edu:$PWD/hcc_results_v3.tar.gz ~/Desktop/projects/llm-casino-harness/"
+```
+
+`$NRDSTOR`, `$USER` and `$PWD` only exist on HCC, so the last line prints the copy command with
+your HCC username and the full work-storage path filled in. Paste that printed line into a Mac
+terminal (it asks for your HCC password and Duo), then unpack in the Mac repo root; the archive
+holds `runs/...` and `results/poker_runs/...` paths, so they land where the analysis scripts look:
+
+```bash
+cd ~/Desktop/projects/llm-casino-harness
+tar xzf hcc_results_v3.tar.gz
+```
+
 ## Poker headline runs (`hcc/submit_poker.sh`)
 
 Eight matches, one SLURM job each: `qwen2.5:7b`, setups `plain` and `memory` against the bots
@@ -223,10 +290,22 @@ $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_run
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/maniac results/poker_runs/qwen2.5-7b/memory/maniac --out results/poker/compare_maniac
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/memory/rock --out results/poker/compare_rock
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/control results/poker_runs/qwen2.5-7b/memory/control --out results/poker/compare_control
+# the opt-in tools and tools_memory matches, once those eight are done:
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py \
+    results/poker_runs/qwen2.5-7b/tools/calling_station results/poker_runs/qwen2.5-7b/tools/maniac \
+    results/poker_runs/qwen2.5-7b/tools/rock results/poker_runs/qwen2.5-7b/tools/control \
+    results/poker_runs/qwen2.5-7b/tools_memory/calling_station results/poker_runs/qwen2.5-7b/tools_memory/maniac \
+    results/poker_runs/qwen2.5-7b/tools_memory/rock results/poker_runs/qwen2.5-7b/tools_memory/control \
+    --out results/poker/tools
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/calling_station results/poker_runs/qwen2.5-7b/tools_memory/calling_station --out results/poker/compare_tools_calling_station
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/maniac results/poker_runs/qwen2.5-7b/tools_memory/maniac --out results/poker/compare_tools_maniac
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/rock results/poker_runs/qwen2.5-7b/tools_memory/rock --out results/poker/compare_tools_rock
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/control results/poker_runs/qwen2.5-7b/tools_memory/control --out results/poker/compare_tools_control
 ```
 
-The first writes `results/poker/summary.json` and `summary.csv` for all eight. Each `--compare`
-gets its own folder because it writes `comparison.json` (memory minus plain on the same seed pairs)
+The first writes `results/poker/summary.json` and `summary.csv` for all eight plain and memory
+matches, and the tools one writes the same files to `results/poker/tools/`. Each `--compare`
+gets its own folder because it writes `comparison.json` (memory minus no memory on the same seed pairs)
 and would otherwise overwrite the previous bot's.
 
 **Poker figures**, from the same eight run folders (from the repo root):
@@ -252,10 +331,9 @@ argument, which calls `run_poker.py --model qwen2.5:14b` with
 7b; job names end in `_qwen2.5-14b`. Without `--14b` every command is the 7b one above, unchanged.
 Time limits double: 16 h for `plain`, 24 h for `memory`, 48 h for `tools` and `tools_memory`.
 Assumption: the only 7b-to-14b ratio on record is blackjack's "roughly twice as slow" per decision
-on the P100 (above), so poker is assumed to scale the same way. The limits were not checked against
-the `gpu` partition's maximum wall time (nothing in this repo records it); 48 h is the longest. If
-the cluster rejects it, submit with a lower `--time` and resubmit after the timeout, since a match
-resumes.
+on the P100 (above), so poker is assumed to scale the same way. Swan's `gpu` partition allows 7 days
+(source: https://hcc.unl.edu/docs/submitting_jobs/partitions/swan_available_partitions.html), so
+the longest limit, 48 h, fits.
 
 ```bash
 hcc/submit_poker.sh --dry-run --14b                     # 1 pull + the 8 plain and memory matches
