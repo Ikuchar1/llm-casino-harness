@@ -17,16 +17,21 @@ too. Each decision is also given as a poker.engine.DecisionState so the leak bot
 unchanged; see BotAtTable for how they were adapted to multiway play.
 """
 
+import dataclasses
+import json
 import re
 from dataclasses import dataclass
-from typing import Optional, Protocol
+from pathlib import Path
+from typing import Any, Callable, Optional, Protocol
 
 from pokerkit import NoLimitTexasHoldem
 
 from agent.ollama_client import ChatClient
+from poker.bots import make_bot
 from poker.cards import make_deck
 from poker.parser import parse_choice
 from poker.prompt import FORMAT_INSTRUCTION, menu_lines
+from poker.runner import match_seeds
 from poker.engine import (
     _AUTOMATIONS, _fallback_item, _menu, BIG_BLIND, CALL, CHECK, FOLD, SMALL_BLIND, STARTING_STACK, STREETS,
     Action, DecisionRecord, DecisionState, HandRecord,
@@ -450,3 +455,132 @@ def _view(state, position, seat_of, hole_cards, board, history, menu, dropped, f
     )
     return TableView(seat=seat_of[position], position=position, decision=decision, players=players,
                      seat_of=tuple(seat_of.items()))
+
+
+# ---------- A demo session ----------
+
+MODEL_SEAT = SEATS[0]
+
+
+def run_table_session(
+    out_dir: Path, model: TableLLMPlayer, model_name: str, n_hands: int, seed: int,
+    bots: Optional[dict[str, TablePlayer]] = None, on_hand: Optional[Callable[[TableHand], None]] = None,
+) -> list[TableHand]:
+    """Play n_hands at the table and write <out_dir>/hands.jsonl and transcript.md, one hand at a time.
+
+    The model sits in Seat 1 and the leak bots in BOT_ORDER after it (`bots` maps seats to
+    stand-ins, for tests). Deck seeds are poker.runner.match_seeds(seed, n_hands); the
+    button starts on Seat 1 and moves one seat each hand. With `model.memory`, the notes
+    are rebuilt from the per-seat tallies before every hand. Both files are rewritten
+    from the start, and flushed after every hand so the transcript can be followed live.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    players: dict[str, TablePlayer] = {MODEL_SEAT: model}
+    for seat, name in zip(SEATS[1:], BOT_ORDER):
+        players[seat] = BotAtTable(make_bot(name))
+    players.update(bots or {})
+    names = {seat: model_name if seat == MODEL_SEAT else getattr(player, "name", seat) for seat, player in players.items()}
+    memory = TableMemory(MODEL_SEAT) if model.memory else None
+    hands: list[TableHand] = []
+    model_total = 0
+    with open(out_dir / "hands.jsonl", "w", encoding="utf-8") as log, \
+            open(out_dir / "transcript.md", "w", encoding="utf-8") as transcript:
+        transcript.write(_transcript_header(names, n_hands, seed, model.memory))
+        for hand_number, hand_seed in enumerate(match_seeds(seed, n_hands)):
+            notes = memory.notes_block() if memory else None
+            model.notes = notes
+            hand = play_table_hand(hand_seed, players, button=SEATS[hand_number % len(SEATS)], hand_number=hand_number)
+            details = model.take_hand_details()
+            if memory:
+                memory.observe(hand)
+            model_total += hand.chip_delta[MODEL_SEAT]
+            log.write(json.dumps(_hand_row(hand, names, details, notes)) + "\n")
+            transcript.write(_transcript_hand(hand, names, details, model_total))
+            log.flush()
+            transcript.flush()
+            hands.append(hand)
+            if on_hand is not None:
+                on_hand(hand)
+    return hands
+
+
+def _hand_row(hand: TableHand, names: dict[str, str], details: list[TableDecisionDetail],
+              notes: Optional[str]) -> dict[str, Any]:
+    """One hands.jsonl row: the whole hand, every decision, and the model's prompt and reply for its own."""
+    model_details = iter(details)
+    decisions = []
+    for decision in hand.decisions:
+        row: dict[str, Any] = {
+            "seat": decision.player, "player": names[decision.player], "position": decision.state.seat,
+            "street": decision.state.street, "choice": decision.choice, "action": decision.action,
+            "amount": decision.amount, "fallback": decision.fallback, "clamped": decision.clamped,
+            "menu": [dataclasses.asdict(item) for item in decision.state.menu],
+        }
+        if decision.player == MODEL_SEAT:
+            row.update(dataclasses.asdict(next(model_details)))  # its "seat" is the same seat
+        decisions.append(row)
+    return {
+        "hand_number": hand.hand_number, "seed": hand.seed, "button": hand.button, "players": dict(names),
+        "positions": hand.positions, "hole_cards": hand.hole_cards, "board": hand.board,
+        "actions": [{**dataclasses.asdict(a), "position": a.seat, "seat": hand.positions[a.seat]} for a in hand.actions],
+        "showdown": hand.showdown, "shown": hand.shown, "chip_delta": hand.chip_delta,
+        "notes_shown": notes, "decisions": decisions,
+    }
+
+
+def _transcript_header(names: dict[str, str], n_hands: int, seed: int, memory: bool) -> str:
+    seating = ", ".join(f"{seat} {name}" for seat, name in names.items())
+    return (
+        f"# 5-handed table demo: {names[MODEL_SEAT]} vs the four leak bots\n\n"
+        f"Seed {seed}, {n_hands} hands, memory {'on' if memory else 'off'}. "
+        "A showcase replay only: no stats are claimed from it.\n\n"
+        f"Seats: {seating}. The model sees its opponents by seat only, never by bot name. "
+        "Stacks reset to 200 chips (100 big blinds) every hand; blinds 1/2.\n"
+    )
+
+
+# Board cards dealt by the start of each street.
+_BOARD_SIZE = {"preflop": 0, "flop": 3, "turn": 4, "river": 5}
+
+
+def _transcript_hand(hand: TableHand, names: dict[str, str], details: list[TableDecisionDetail], model_total: int) -> str:
+    """One hand for a slide or a live replay: seats and cards, actions by street with the model's reasoning, result."""
+    by_seat = {position: seat for position, seat in hand.positions.items()}
+
+    def who(seat: str) -> str:
+        return f"{names[seat]} ({seat})"
+
+    model_details = iter(details)
+    reasoning = {id(d): next(model_details) for d in hand.decisions if d.player == MODEL_SEAT}
+    lines = ["", f"## Hand {hand.hand_number + 1} (seed {hand.seed})", "",
+             f"Button: {who(hand.button)}", ""]
+    for position in POSITIONS:
+        seat = by_seat[position]
+        lines.append(f"- {position}: {who(seat)} {' '.join(hand.hole_cards[seat])}")
+    for street in STREETS:
+        decisions = [d for d in hand.decisions if d.state.street == street]
+        if len(hand.board) < _BOARD_SIZE[street]:  # the hand ended before this street
+            continue
+        board_so_far = hand.board[:_BOARD_SIZE[street]]
+        lines += ["", f"**{street.capitalize()}**" + (f" [{' '.join(board_so_far)}]" if board_so_far else "")]
+        bet_made = street == "preflop"
+        for decision in decisions:
+            action = Action(street, decision.state.seat, decision.action, decision.amount)
+            line = f"- {who(decision.player)} {_action_words(action, False, bet_made)}"
+            bet_made = bet_made or decision.action not in (FOLD, CHECK, CALL)
+            if decision.player == MODEL_SEAT:
+                detail = reasoning[id(decision)]
+                if decision.fallback:
+                    line += f" (fallback: the reply named {decision.choice or 'nothing usable'})"
+                if detail.reasoning:
+                    line += f' — "{detail.reasoning}"'
+            lines.append(line)
+    lines.append("")
+    if hand.showdown:
+        shown = "; ".join(f"{who(seat)} {' '.join(cards)}" for seat, cards in hand.shown.items())
+        lines += [f"**Showdown:** {shown}", ""]
+    result = ", ".join(f"{who(seat)} {delta:+d}" for seat, delta in hand.chip_delta.items() if delta)
+    lines += [f"**Result:** {result or 'no chips changed hands'}",
+              f"Model running total: {model_total:+d} chips", ""]
+    return "\n".join(lines)

@@ -4,11 +4,14 @@ Five seats: the model plus the four leak bots. Hands are played through PokerKit
 scripted players or the real bots; the model is played by a fake chat client. No network.
 """
 
+import json
+
 from agent.ollama_client import ChatReply
+from poker.runner import match_seeds
 from poker.bots import make_bot
 from poker.prompt import FORMAT_INSTRUCTION, menu_lines
 from poker.table import (
-    BOT_ORDER, SEATS, TABLE_NOTES_HEADER, BotAtTable, TableLLMPlayer, TableMemory, play_table_hand,
+    BOT_ORDER, SEATS, TABLE_NOTES_HEADER, BotAtTable, TableLLMPlayer, TableMemory, play_table_hand, run_table_session,
 )
 
 
@@ -189,6 +192,50 @@ def test_the_memory_notes_block_shows_harness_written_lines_per_seat_and_only_re
     play_bot_hands(1, model=without)
     assert TABLE_NOTES_HEADER + "\n" + block in with_memory.client.calls[0][1]
     assert TABLE_NOTES_HEADER not in without.client.calls[0][1]
+
+
+# ---------- A demo session: hands.jsonl and the transcript ----------
+
+
+def read_jsonl(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_session_logs_every_hand_and_writes_a_readable_transcript_with_the_model_reasoning(tmp_path):
+    client = FakeChatClient(["I have a playable hand, so I call.\nACTION: call"])
+    hands = run_table_session(tmp_path, TableLLMPlayer(client), model_name="fake:1b", n_hands=3, seed=9)
+
+    rows = read_jsonl(tmp_path / "hands.jsonl")
+    assert [row["hand_number"] for row in rows] == [0, 1, 2]
+    assert [row["button"] for row in rows] == ["Seat 1", "Seat 2", "Seat 3"]
+    assert [row["seed"] for row in rows] == match_seeds(9, 3) == [hand.seed for hand in hands]
+    assert rows[0]["players"] == {"Seat 1": "fake:1b", "Seat 2": "calling_station", "Seat 3": "maniac",
+                                  "Seat 4": "rock", "Seat 5": "control"}
+    assert all(sum(row["chip_delta"].values()) == 0 for row in rows)
+    model_rows = [d for d in rows[0]["decisions"] if d["seat"] == "Seat 1"]
+    assert model_rows and model_rows[0]["reasoning"] == "I have a playable hand, so I call."
+    assert model_rows[0]["raw_response"].endswith("ACTION: call") and "user_prompt" in model_rows[0]
+
+    transcript = (tmp_path / "transcript.md").read_text(encoding="utf-8")
+    assert "## Hand 1" in transcript and "## Hand 3" in transcript
+    assert '"I have a playable hand, so I call."' in transcript
+    assert "**Result:**" in transcript
+    for name in BOT_ORDER:
+        assert name in transcript  # the audience sees who is who
+    if hands[0].board:
+        assert " ".join(hands[0].board[:3]) in transcript
+
+
+def test_a_memory_session_rebuilds_the_per_seat_notes_before_each_hand_and_logs_what_was_shown(tmp_path):
+    client = FakeChatClient(["ACTION: call"])
+    run_table_session(tmp_path, TableLLMPlayer(client, memory=True), model_name="fake:1b", n_hands=4, seed=9)
+
+    rows = read_jsonl(tmp_path / "hands.jsonl")
+    assert rows[0]["notes_shown"] == ""  # nothing counted before the first hand
+    assert all(row["notes_shown"].startswith("Seat 2:") for row in rows[1:])
+    last_prompt = rows[-1]["decisions"][[d["seat"] for d in rows[-1]["decisions"]].index("Seat 1")]["user_prompt"]
+    assert TABLE_NOTES_HEADER + "\n" + rows[-1]["notes_shown"] in last_prompt
+    assert "memory on" in (tmp_path / "transcript.md").read_text(encoding="utf-8")
 
 
 def _rest(used):
