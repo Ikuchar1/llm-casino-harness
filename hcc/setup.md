@@ -229,6 +229,21 @@ The first writes `results/poker/summary.json` and `summary.csv` for all eight. E
 gets its own folder because it writes `comparison.json` (memory minus plain on the same seed pairs)
 and would otherwise overwrite the previous bot's.
 
+**Poker figures**, from the same eight run folders (from the repo root):
+
+```bash
+$NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
+    results/poker_runs/qwen2.5-7b/plain/calling_station results/poker_runs/qwen2.5-7b/plain/maniac \
+    results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/plain/control \
+    results/poker_runs/qwen2.5-7b/memory/calling_station results/poker_runs/qwen2.5-7b/memory/maniac \
+    results/poker_runs/qwen2.5-7b/memory/rock results/poker_runs/qwen2.5-7b/memory/control \
+    --out results/poker/figures
+```
+
+It writes `exploit_by_bot`, `exploit_over_match`, `bb100_by_bot`, `memory_timeline` and
+`fallback_clamp` as `.png` (300 dpi) and `.pdf` to `results/poker/figures/`. Add the tools and
+tools_memory folders to the same command to draw all four setups; give one run per setup and bot.
+
 **qwen2.5:14b (stretch goal, `--14b`).** The same matches on `qwen2.5:14b`, mirroring blackjack's
 14b runs: `--14b` submits one `hcc/pull_model.sbatch qwen2.5:14b` job (~9 GB at q4, fits the P100's
 16 GB) that every match waits for, and passes the model to `hcc/poker_run.sbatch` as a third
