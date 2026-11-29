@@ -39,8 +39,10 @@ episode: a key dropped and later picked up again is a new read).
    replaced (mismatch; the read is kept but TENTATIVE), summed over rewrites.
 """
 
+import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Optional
 
 from analysis.stats import Proportion
@@ -290,4 +292,48 @@ def drop_counts(events: list[Event]) -> dict[str, int]:
         "unlisted": sum(len(event.get("unlisted_keys") or []) for event in events),
         "duplicate": sum(len(event.get("duplicate_keys") or []) for event in events),
         "mismatch": sum(len(event.get("count_mismatches") or []) for event in events),
+    }
+
+
+# Loading and the JSON summary (scripts/analyze_poker.py) ------------------------------
+
+MEMORY_LOG = "memory.jsonl"
+
+
+def load_memory(run_dir: Path) -> Optional[list[Event]]:
+    """The run's rewrite events in log order, or None when the run has no memory.jsonl."""
+    path = Path(run_dir) / MEMORY_LOG
+    if not path.exists():
+        return None
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _proportion(rate: Optional[Proportion]) -> Optional[dict[str, Any]]:
+    if rate is None:
+        return None
+    ratio = None if not rate.n else rate.k / rate.n
+    return {"k": rate.k, "n": rate.n, "rate": ratio,
+            "low": None if not rate.n else rate.low, "high": None if not rate.n else rate.high}
+
+
+def summarize_memory(events: list[Event], decisions: list[dict[str, Any]], bot: str,
+                     memory_version: Optional[str] = None) -> dict[str, Any]:
+    """Every memory metric for one run, as plain JSON-ready values."""
+    reads = lock_in(events)
+    locked = [read for read in reads if read.hands_locked is not None]
+    return {
+        "memory_version": memory_version,
+        "rewrites": len(events),
+        "lock_in": {
+            "reads": [vars(read) for read in reads],
+            "contrary_reads": len(locked),
+            "censored": sum(read.censored for read in locked),
+            "mean_hands_locked": sum(read.hands_locked for read in locked) / len(locked) if locked else None,
+        },
+        "contradiction": _proportion(contradiction_rate(events)),
+        "contradiction_by_rewrite": [
+            {"notes_version": row.notes_version, "hands_seen": row.hands_seen, "reads": row.reads,
+             "contradicted": _proportion(row.contradicted)} for row in contradiction_by_rewrite(events)],
+        "correct_read": _proportion(correct_read_rate(decisions, events, bot)),
+        "drops": drop_counts(events),
     }

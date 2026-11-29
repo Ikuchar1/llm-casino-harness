@@ -160,3 +160,42 @@ def test_a_tools_run_reports_the_self_check_flip_rate_and_the_first_and_final_pa
     rows = list(csv.DictReader((tmp_path / "results" / "summary.csv").open()))
     assert rows[0]["self_check_flip_rate"] == "1.0" and rows[1]["self_check_flip_rate"] == ""
     assert rows[0]["first_pass_fallback_rate"] == "0.0"
+
+
+def write_memory_events(run_dir, events):
+    (run_dir / "memory.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+
+
+def memory_event(hands_seen, notes_version, reads, **lists):
+    return {"notes_version": notes_version, "hands_seen": hands_seen, "hand_number": hands_seen - 1,
+            "verified_notes": reads, "unlisted_keys": lists.get("unlisted", []),
+            "duplicate_keys": lists.get("duplicate", []), "count_mismatches": []}
+
+
+def test_a_memory_run_gets_lock_in_contradictions_correct_reads_and_drops_and_a_plain_run_gets_none(
+        tmp_path, monkeypatch, capsys):
+    memory_dir = play(monkeypatch, tmp_path / "memory", setup="memory", bot="calling_station")
+    plain_dir = play(monkeypatch, tmp_path / "plain", bot="calling_station")
+    fold = {"text": "never folds to bets", "for_count": 10, "against_count": 1, "opportunity_key": "faced_bet.fold",
+            "status": "CONFIRMED", "shown_text": "folded when facing a bet 10 of 11 times — CONFIRMED"}
+    write_memory_events(memory_dir, [memory_event(6, 0, [fold], unlisted=[{"text": "x", "opportunity_key": "y"}]),
+                                     memory_event(10, 1, [])])
+    capsys.readouterr()
+    out = tmp_path / "results"
+
+    assert load_script("analyze_poker").main([str(memory_dir), str(plain_dir), "--out", str(out)]) == 0
+
+    printed = capsys.readouterr().out
+    assert "memory: 2 rewrites" in printed and "contradicted 100.0%" in printed
+    memory, plain = json.loads((out / "summary.json").read_text())["runs"]
+    assert "memory" not in plain
+    notes = memory["memory"]
+    assert notes["rewrites"] == 2
+    assert notes["drops"] == {"unlisted": 1, "duplicate": 0, "mismatch": 0}
+    assert (notes["contradiction"]["k"], notes["contradiction"]["n"]) == (1, 1)
+    assert [r["contradicted"]["n"] for r in notes["contradiction_by_rewrite"]] == [1, 0]
+    (read,) = notes["lock_in"]["reads"]
+    assert (read["key"], read["first_contrary_hands"], read["ended_hands"], read["censored"]) == (
+        "faced_bet.fold", None, 10, False)
+    assert notes["correct_read"]["n"] > 0  # faced_bet.fold is not the station's habit
+    assert notes["correct_read"]["k"] == 0

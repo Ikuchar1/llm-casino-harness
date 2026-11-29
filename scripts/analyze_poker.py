@@ -10,7 +10,9 @@ Prints a compact table per run and writes summary.json and summary.csv to --out
 (default results/poker/). --compare A B also prints the paired comparison B - A on the
 same seed pairs and writes comparison.json; it exits 2 if the runs were dealt
 different seed lists or played different bots, or if either metadata.json lacks the
-seed list or the bot. Metric definitions: analysis/poker_metrics.py.
+seed list or the bot. A run with a memory.jsonl also gets its memory metrics (lock-in,
+text-vs-evidence contradictions, correct-read rate, rewrite drops) under "memory".
+Metric definitions: analysis/poker_metrics.py and analysis/poker_memory_metrics.py.
 """
 
 import argparse
@@ -24,6 +26,7 @@ from typing import Any, Optional
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from analysis import poker_memory_metrics as mm  # noqa: E402
 from analysis import poker_metrics as pm  # noqa: E402
 from analysis.loading import load_run  # noqa: E402
 from analysis.paired import PairingError  # noqa: E402
@@ -71,6 +74,17 @@ def print_run(summary: dict[str, Any]) -> None:
     if checked is not None:
         print(f"  self-check flips {_rate(checked['flips'])}; fallback first pass {_rate(checked['first_pass_fallback'])}, "
               f"after the re-check {_rate(checked['final_fallback'])}")
+    notes = summary.get("memory")
+    if notes is not None:
+        lock = notes["lock_in"]
+        correct = notes["correct_read"]
+        drops = notes["drops"]
+        print(f"  memory: {notes['rewrites']} rewrites ({notes['memory_version'] or 'version n/a'}); "
+              f"contradicted {_rate(notes['contradiction'])}; "
+              f"correct reads {'n/a' if correct is None else _rate(correct)}")
+        print(f"  lock-in: {lock['contrary_reads']} of {len(lock['reads'])} reads held contrary counts "
+              f"({lock['censored']} censored), mean {_num(lock['mean_hands_locked'])} hands; "
+              f"drops unlisted {drops['unlisted']}, duplicate {drops['duplicate']}, mismatch {drops['mismatch']}")
 
 
 def print_comparison(summary: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -> None:
@@ -106,6 +120,14 @@ def csv_row(summary: dict[str, Any]) -> dict[str, Any]:
     row.update({"self_check_flips": checked.get("flips", {}).get("k"),
                 "self_check_flip_rate": checked.get("flips", {}).get("rate"),
                 "first_pass_fallback_rate": checked.get("first_pass_fallback", {}).get("rate")})
+    notes = summary.get("memory")
+    if notes is not None:
+        row.update({"memory_rewrites": notes["rewrites"],
+                    "contradiction_rate": notes["contradiction"]["rate"], "contradiction_n": notes["contradiction"]["n"],
+                    "correct_read_rate": (notes["correct_read"] or {}).get("rate"),
+                    "lock_in_contrary_reads": notes["lock_in"]["contrary_reads"],
+                    "lock_in_mean_hands": notes["lock_in"]["mean_hands_locked"],
+                    **{f"dropped_{kind}": count for kind, count in notes["drops"].items()}})
     return row
 
 
@@ -133,6 +155,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         parser.error("give at least one run directory, or --compare A B")
     runs = {run_dir: load_run(run_dir) for run_dir in run_dirs}
     summaries = {run_dir: pm.summarize_run(run, args.first_hands, args.last_hands) for run_dir, run in runs.items()}
+    for run_dir, run in runs.items():
+        events = mm.load_memory(run_dir)
+        if events is not None:
+            version = (run.metadata.get("memory") or {}).get("memory_version")
+            summaries[run_dir]["memory"] = mm.summarize_memory(events, run.decisions, summaries[run_dir]["bot"], version)
 
     comparison = None
     if args.compare:
