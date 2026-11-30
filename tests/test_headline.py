@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from analysis import poker_metrics as pm
 from analysis.ablation_report import NATURAL, SCENARIO, expected_folder
 from test_ablation_report import write_run
 from test_paired import flags, natural_run, scenario_run
@@ -337,11 +338,54 @@ def test_no_blackjack_report_and_no_poker_family_at_all_exits_2(tmp_path, capsys
     assert not (out / "headline.md").exists()
 
 
+def stale_copy(repo, tmp_path, relative, version):
+    """A copy of the 7b plain/memory poker results with one file's metrics_version replaced (None: removed)."""
+    poker = tmp_path / "poker"
+    shutil.copytree(repo / "results" / "poker", poker)
+    path = poker / relative
+    data = read_json(path)
+    if version is None:
+        del data["metrics_version"]
+    else:
+        data["metrics_version"] = version
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return poker, path
+
+
+def test_a_poker_comparison_json_from_an_older_metrics_version_is_refused_with_exit_1(repo, tmp_path, capsys):
+    poker, path = stale_copy(repo, tmp_path, "compare_maniac/comparison.json", "poker-metrics-v2")
+    out = tmp_path / "headline"
+
+    assert headline(repo, "--poker-dir", poker, "--out", out) == 1
+
+    err = capsys.readouterr().err
+    assert str(path) in err and "poker-metrics-v2" in err and pm.METRICS_VERSION in err and "--compare" in err
+    assert not (out / "headline.md").exists()
+
+
+def test_a_holm_json_from_an_older_metrics_version_is_refused_with_exit_1(repo, tmp_path, capsys):
+    poker, path = stale_copy(repo, tmp_path, "holm.json", "poker-metrics-v2")
+
+    assert headline(repo, "--poker-dir", poker, "--out", tmp_path / "headline") == 1
+
+    err = capsys.readouterr().err
+    assert str(path) in err and "poker-metrics-v2" in err and pm.METRICS_VERSION in err and "--holm" in err
+
+
+def test_a_poker_comparison_json_with_no_recorded_metrics_version_is_refused_with_exit_1(repo, tmp_path, capsys):
+    poker, path = stale_copy(repo, tmp_path, "compare_control/comparison.json", None)
+
+    assert headline(repo, "--poker-dir", poker, "--out", tmp_path / "headline") == 1
+
+    err = capsys.readouterr().err
+    assert str(path) in err and "no recorded metrics version" in err and pm.METRICS_VERSION in err
+
+
 def test_the_pilot_layout_reads_the_7b_summary_and_holm_from_their_own_folders(repo, tmp_path):
-    """results/poker_pilot_mac/v2/: compare_<bot>/ next to analysis/summary.json and holm/holm.json."""
+    """results/poker_pilot_mac/pilot2/v3/: compare_<bot>/ next to analysis/summary.json and holm/holm.json."""
     poker = repo / "results" / "poker"
-    pilot = tmp_path / "v2"
-    for bot in ("calling_station", "rock"):
+    pilot = tmp_path / "v3"
+    for bot in BOTS:
         shutil.copytree(poker / f"compare_{bot}", pilot / f"compare_{bot}")
     (pilot / "analysis").mkdir()
     shutil.copy(poker / "summary.json", pilot / "analysis" / "summary.json")
@@ -353,7 +397,8 @@ def test_the_pilot_layout_reads_the_7b_summary_and_holm_from_their_own_folders(r
                     "--poker-holm-dir", pilot / "holm", "--out", out) == 0
     data = read_json(out / "headline.json")
     [fam] = data["poker"]["families"]
-    assert [r["bot"] for r in fam["rows"]] == ["calling_station", "rock"]
+    assert [r["bot"] for r in fam["rows"]] == list(LEAK_BOTS)
+    assert fam["control"]["source"] == str(pilot / "compare_control" / "comparison.json")
     assert all(r["p_holm"] is not None for r in fam["rows"])
     assert fam["holm"]["source"] == str(pilot / "holm" / "holm.json")
     assert {r["source"] for r in data["memory"]} == {str(pilot / "analysis" / "summary.json")}

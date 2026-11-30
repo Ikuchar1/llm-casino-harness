@@ -14,7 +14,11 @@ Reads:
     --poker-14b-dir (results/poker_qwen2.5-14b)   the same layout for qwen2.5:14b
     --poker-summary-dir, --poker-holm-dir   the 7b plain/memory summary.json and holm.json, when
                                           they are not in --poker-dir (e.g. the Mac pilot's
-                                          analysis/ and holm/ folders)
+                                          results/poker_pilot_mac/pilot2/v3/analysis/ and holm/)
+
+Every poker comparison.json and holm.json must record metrics_version == METRICS_VERSION
+(analysis/poker_metrics.py, now poker-metrics-v3). One from another version, or with none
+recorded, stops it with exit 1 and names the file: re-run analyze_poker.py --compare or --holm.
 
 Writes to --out (default results/headline/):
     headline.md      the tables
@@ -35,6 +39,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from analysis.ablation_report import config_label, model_label  # noqa: E402
+from analysis.poker_metrics import METRICS_VERSION  # noqa: E402
+
+
+class StaleMetrics(Exception):
+    """A poker comparison.json or holm.json scored under another metrics version than METRICS_VERSION."""
+
+
+def _check_metrics_version(path: Path, data: dict[str, Any], rerun: str) -> None:
+    version = data.get("metrics_version")
+    if version != METRICS_VERSION:
+        raise StaleMetrics(f"{path} is from {version or 'no recorded metrics version'}, not {METRICS_VERSION}; "
+                           f"re-run analyze_poker.py {rerun}")
 
 
 def _read_json(path: Path) -> Optional[dict[str, Any]]:
@@ -151,6 +167,7 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
         path = family["root"] / f"{family['prefix']}{bot}" / "comparison.json"
         comparison = _read_json(path)
         if comparison is not None:
+            _check_metrics_version(path, comparison, "--compare")
             compares[bot] = (path, comparison)
     if not any(bot in compares for bot in LEAK_BOTS):
         notes.append(f"poker {name}: no {family['root'] / (family['prefix'] + '<bot>')}/comparison.json, skipped")
@@ -158,6 +175,8 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
 
     holm_path = family["holm_dir"] / "holm.json"
     holm = _read_json(holm_path)
+    if holm is not None:
+        _check_metrics_version(holm_path, holm, "--holm")
     holm_rows = {row["bot"]: row for row in holm["rows"]} if holm else {}
     if holm is None:
         notes.append(f"poker {name}: no {holm_path}, so no p Holm")
@@ -435,7 +454,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     bj = blackjack_numbers(args.blackjack_dir, notes)
     families, memory = [], []
     for spec in poker_families(args.poker_dir, args.poker_14b_dir, args.poker_summary_dir, args.poker_holm_dir):
-        fam = family_numbers(spec, notes)
+        try:
+            fam = family_numbers(spec, notes)
+        except StaleMetrics as error:
+            print(f"refusing to report: {error}", file=sys.stderr)
+            return 1
         if fam:
             families.append(fam)
         memory += memory_numbers(spec, fam is not None, notes)
