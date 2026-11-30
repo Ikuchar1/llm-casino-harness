@@ -293,9 +293,8 @@ def _load_or_new_metadata(out_dir: Path, spec: MatchSpec, seeds: list[int], extr
 
     A resume must match the run's model, setup, bot, base seed, prompt/parser
     versions, memory settings and tool versions, and its model_digest and ollama_version when both
-    runs have one (ValueError otherwise; scripts/run_baseline.py refuses only a digest change, but a
-    poker match is paired across setups, so the Ollama version must hold too). The pair count may
-    grow: the seed list only appends.
+    runs have one (ValueError otherwise; scripts/run_baseline.py and scripts/run_scenarios.py refuse
+    both changes too). The pair count may grow: the seed list only appends.
     """
     path = out_dir / "metadata.json"
     if not path.exists():
