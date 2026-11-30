@@ -254,5 +254,16 @@ def test_the_transcript_marks_every_action_that_puts_a_whole_stack_in_as_all_in(
     assert "- Seat 4 (Seat 4) calls 2" in lines  # a call that leaves chips behind is not marked
 
 
+def test_the_transcript_says_when_the_model_answered_a_raise_not_on_the_menu_and_what_was_applied(tmp_path):
+    collapsed_to_all_in = transcript_lines(tmp_path / "a", ["ACTION: call", "Half the pot.\nACTION: raise_pot"],
+                                           {"Seat 4": ["raise_pot", "raise_pot"], "Seat 5": ["raise_pot"]})
+    collapsed_to_call = transcript_lines(tmp_path / "b", ["Half the pot.\nACTION: raise_pot"], {"Seat 4": ["all_in"]})
+
+    assert ('- fake:1b (Seat 1) raises to 200 (all-in) (answered raise_pot, not on the menu: applied as all-in)'
+            ' — "Half the pot."') in collapsed_to_all_in
+    assert ('- fake:1b (Seat 1) calls 200 (all-in) (answered raise_pot, not on the menu: applied as call)'
+            ' — "Half the pot."') in collapsed_to_call
+
+
 def _rest(used):
     return [rank + suit for rank in "23456789TJQKA" for suit in "cdhs" if rank + suit not in used]

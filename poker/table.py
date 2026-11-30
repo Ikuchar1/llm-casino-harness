@@ -585,6 +585,9 @@ def _transcript_hand(hand: TableHand, names: dict[str, str], details: list[Table
                 detail = reasoning[id(decision)]
                 if decision.fallback:
                     line += f" (fallback: the reply named {decision.choice or 'nothing usable'})"
+                elif decision.choice != decision.action:  # a raise that collapsed into another menu item
+                    applied = "all-in" if decision.action == ALL_IN else decision.action
+                    line += f" (answered {decision.choice}, not on the menu: applied as {applied})"
                 if detail.reasoning:
                     line += f' — "{detail.reasoning}"'
             lines.append(line)
