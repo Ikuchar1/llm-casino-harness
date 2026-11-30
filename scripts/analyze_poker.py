@@ -62,6 +62,9 @@ def print_run(summary: dict[str, Any]) -> None:
     profile = summary["profile"]
     print(f"{summary['run']}: {summary['model']} ({summary['setup']}) vs {summary['bot']}, "
           f"{summary['hands']} hands, {summary['pairs']} pairs")
+    gpus = "; ".join(", ".join(gpu) for gpu in summary.get("gpus") or []) or "not recorded"
+    print(f"  host {', '.join(summary.get('hosts') or []) or 'not recorded'}; GPU {gpus}; "
+          f"Ollama {summary.get('ollama_version') or 'not recorded'}")
     print(f"  {'habit':<18} {'target':<6} {'rate [95% CI] (k/n)':<34} "
           f"trend last {trend['last_hands']} - first {trend['first_hands']} hands")
     for name, habit in summary["habits"].items():

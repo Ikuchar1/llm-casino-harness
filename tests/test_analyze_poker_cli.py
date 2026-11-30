@@ -248,3 +248,22 @@ def test_compare_reports_the_exploit_rate_difference_with_its_bootstrap_ci_and_p
     exploit = json.loads((out / "comparison.json").read_text())["exploit"]
     assert set(exploit) >= {"before", "after", "difference", "low", "high", "p", "pairs"}
     assert exploit["pairs"] > 0
+
+
+def test_each_runs_summary_prints_its_host_gpu_and_ollama_version(tmp_path, monkeypatch, capsys):
+    run_dir = play(monkeypatch, tmp_path / "plain")
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    metadata.update({"ollama_version": "0.15.6", "hostname": "c1201", "gpus": ["Tesla P100-PCIE-12GB"]})
+    metadata["sessions"] = [{"hostname": "c1201", "gpus": ["Tesla P100-PCIE-12GB"]},
+                            {"hostname": "c1202", "gpus": ["Tesla P100-PCIE-12GB"]}]
+    (run_dir / "metadata.json").write_text(json.dumps(metadata))
+    capsys.readouterr()
+    out = tmp_path / "results"
+
+    assert load_script("analyze_poker").main([str(run_dir), "--out", str(out)]) == 0
+
+    printed = capsys.readouterr().out
+    assert "host c1201, c1202; GPU Tesla P100-PCIE-12GB; Ollama 0.15.6" in printed
+    (only,) = json.loads((out / "summary.json").read_text())["runs"]
+    assert (only["hosts"], only["gpus"], only["ollama_version"]) == (
+        ["c1201", "c1202"], [["Tesla P100-PCIE-12GB"]], "0.15.6")

@@ -765,6 +765,15 @@ def _habit_split(name: str, rows: list[Row]) -> dict[str, Any]:
             "fold_to_bet_postflop": _proportion(fold_to_bet_postflop(rows))}
 
 
+def run_stack(run: Run) -> dict[str, Any]:
+    """Where the run played: every host and GPU list (top level and each session, in
+    order of first appearance) and the Ollama version; None for a GPU list never recorded."""
+    sources = [run.metadata] + list(run.metadata.get("sessions") or [])
+    hosts = list(dict.fromkeys(s["hostname"] for s in sources if s.get("hostname")))
+    gpus = [list(g) for g in dict.fromkeys(tuple(s["gpus"]) for s in sources if s.get("gpus"))]
+    return {"hosts": hosts, "gpus": gpus, "ollama_version": run.metadata.get("ollama_version")}
+
+
 def summarize_run(run: Run, first_hands: int = FIRST_HANDS, last_hands: int = LAST_HANDS) -> dict[str, Any]:
     """Every metric for one run, as plain JSON-ready values."""
     bot = run.metadata.get("bot", "")
@@ -781,6 +790,7 @@ def summarize_run(run: Run, first_hands: int = FIRST_HANDS, last_hands: int = LA
         "model": run.metadata.get("model"),
         "setup": run.metadata.get("setup"),
         "bot": bot,
+        **run_stack(run),
         "hands": len(run.hands),
         "pairs": len(bb.pair_bb100),
         "habits": {name: {**_proportion(habit.rate), "target": habit.target, **_habit_split(name, run.decisions)}
