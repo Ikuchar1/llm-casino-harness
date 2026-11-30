@@ -232,8 +232,17 @@ def test_a_resume_after_the_model_digest_changed_exits_2_and_plays_nothing(tmp_p
 def test_each_session_records_where_it_ran_and_a_resume_keeps_the_first_digest_and_ollama_version(tmp_path, monkeypatch):
     out = tmp_path / "run"
     assert run_llm_cli(monkeypatch, out, "sha256:abc", "0.9.0", "mac") == 0
-    assert run_llm_cli(monkeypatch, out, "sha256:abc", "0.9.1", "hcc-node") == 0
+    assert run_llm_cli(monkeypatch, out, "sha256:abc", "0.9.0", "hcc-node") == 0
 
     metadata = json.loads((out / "metadata.json").read_text())
     assert (metadata["model_digest"], metadata["ollama_version"]) == ("sha256:abc", "0.9.0")
     assert [session["hostname"] for session in metadata["sessions"]] == ["mac", "hcc-node"]
+
+
+def test_a_resume_on_another_ollama_version_exits_2_and_names_it(tmp_path, monkeypatch, capsys):
+    out = tmp_path / "run"
+    assert run_llm_cli(monkeypatch, out, "sha256:abc", "0.9.0", "mac") == 0
+    assert run_llm_cli(monkeypatch, out, "sha256:abc", "0.9.1", "hcc-node") == 2
+
+    assert "ollama_version changed" in capsys.readouterr().err
+    assert len(json.loads((out / "metadata.json").read_text())["sessions"]) == 1

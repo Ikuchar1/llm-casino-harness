@@ -10,8 +10,8 @@ Usage (from the repo root):
 Each seed is dealt twice (model on the button, then the bot), so --pairs N plays 2N
 hands. --player random|station swaps the LLM for a scripted player (no Ollama needed),
 for testing. Re-running with the same --out resumes the same run, even halfway
-through a pair; model, setup, bot, seed and the model's digest must match (exit 2
-otherwise). Each session records the platform it ran on.
+through a pair; model, setup, bot, seed, the model's digest and the Ollama version
+must match (exit 2 otherwise). Each session records the platform it ran on.
 
 --setup memory keeps opponent notes that the model rewrites every 5 committed hands
 (with a scripted player the rewrites get no reply and log empty notes). --setup tools
@@ -145,7 +145,7 @@ def main() -> int:
     try:
         run_match(out_dir, spec, player, bots=BOT_REGISTRY, extra_metadata=extra, on_hand=print_progress,
                   session_metadata=where)
-    except ValueError as error:  # unknown bot, or a resume that doesn't match the run (incl. a new model digest)
+    except ValueError as error:  # unknown bot, or a resume that doesn't match the run (new digest or Ollama version too)
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     except OllamaUnavailableError as error:
