@@ -16,7 +16,7 @@ set of plain runs only, memory runs only, or all four setups works.
   Wilson 95% intervals.
 
 A figure with nothing to draw (no memory runs, or only the control for the exploit rate)
-is skipped.
+is skipped, and its file from an earlier plot into the same folder removed.
 """
 
 import math
@@ -385,6 +385,15 @@ FIGURES = (exploit_by_bot, exploit_over_match, bb100_by_bot, memory_timeline, fa
 
 
 def plot_all(runs: list[PokerRun], out: Path) -> list[Path]:
-    """Every figure with something to draw, written to out; the paths written."""
+    """Every figure with something to draw, written to out; the paths written. A skipped
+    figure's PNG and PDF from an earlier plot into the same out are removed."""
     indexed = index_runs(runs)
-    return [path for figure in FIGURES for path in figure(indexed, Path(out))]
+    out = Path(out)
+    paths = []
+    for figure in FIGURES:
+        written = figure(indexed, out)
+        if not written:
+            for ext in ("png", "pdf"):
+                (out / f"{figure.__name__}.{ext}").unlink(missing_ok=True)
+        paths += written
+    return paths

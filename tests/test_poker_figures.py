@@ -73,6 +73,17 @@ def test_memory_runs_only_and_all_four_setups_each_get_their_figures(tmp_path, m
     assert len(written(all_out)) == 10
 
 
+def test_a_replot_that_skips_a_figure_removes_its_stale_png_and_pdf_from_out(tmp_path, monkeypatch):
+    out = tmp_path / "figures"
+    pf.plot_all([pf.load_poker_run(d) for d in runs_for(monkeypatch, tmp_path / "m", ("memory",), bots=("maniac",))], out)
+    (out / "notes.txt").write_text("kept")
+
+    pf.plot_all([pf.load_poker_run(d) for d in runs_for(monkeypatch, tmp_path / "p", ("plain",), bots=("maniac",))], out)
+
+    assert "memory_timeline.png" not in written(out) and "memory_timeline.pdf" not in written(out)
+    assert "notes.txt" in written(out)
+
+
 def test_a_control_only_set_has_no_exploit_figures(tmp_path, monkeypatch):
     dirs = runs_for(monkeypatch, tmp_path, ("plain",), bots=("control",))
     out = tmp_path / "figures"
