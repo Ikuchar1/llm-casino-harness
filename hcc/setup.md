@@ -447,13 +447,14 @@ tar xzf hcc_poker_qwen2.5-14b.tar.gz
 ```
 
 **Presentation numbers**, on the Mac, once everything above is unpacked. `headline.py` only reads
-the outputs already there: `results/blackjack/report.json` (the blackjack tar holds the run
-folders, not the report, so first run the `ablation_report.py` command from "After the runs" on
-the Mac with `.venv/bin/python`) and the summary, compare and Holm outputs in `results/poker`,
-`results/poker/tools`, `results/poker_qwen2.5-14b` and its `tools/`:
+the outputs already there: `results/blackjack/report.json` and the summary, compare and Holm
+outputs in `results/poker`, `results/poker/tools`, `results/poker_qwen2.5-14b` and its `tools/`.
+The blackjack tar holds the run folders, not the report, so the first line below makes the report
+on the Mac (it finds the same 24 `runs/hcc_*_v3_*_seed2026*` folders on its own):
 
 ```bash
 cd ~/Desktop/projects/llm-casino-harness
+.venv/bin/python scripts/ablation_report.py --label v3 --out results/blackjack
 .venv/bin/python scripts/headline.py --out results/headline
 ```
 

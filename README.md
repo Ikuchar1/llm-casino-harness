@@ -107,7 +107,7 @@ The full list of analysis commands for all eight matches, and for 14b, is in [hc
 Presentation numbers and slide charts, read from the blackjack report and the poker outputs above (no statistics recomputed):
 
 ```
-.venv/bin/python scripts/headline.py --out results/headline
+.venv/bin/python scripts/headline.py --blackjack-dir results --out results/headline   # report.json from the command above
 ```
 
 ### Where outputs land
