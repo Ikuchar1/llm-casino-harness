@@ -159,3 +159,26 @@ def test_the_7b_plain_vs_memory_family_has_one_row_per_leak_bot_with_both_rates_
                     f"{100 * rock['difference']:+.1f} [{100 * rock['low']:+.1f}, {100 * rock['high']:+.1f}] | "
                     f"{rock['p']:.3f} | {rock['p_holm']:.3f} |")
     assert "poker/compare_rock/comparison.json" in section and "poker/holm.json" in section
+
+
+def test_the_tools_and_14b_families_get_their_own_tables_and_a_partial_holm_or_missing_bot_is_noted(
+        repo, written, tmp_path, capsys):
+    names = [f["name"] for f in written["json"]["poker"]["families"]]
+    assert names == ["qwen2.5:7b, plain vs memory", "qwen2.5:7b, tools vs tools_memory",
+                     "qwen2.5:14b, plain vs memory"]
+    tools = family(written, SMALL, ["tools", "tools_memory"])
+    assert [r["bot"] for r in tools["rows"]] == list(LEAK_BOTS)
+    assert all(r["source"].endswith(f"poker/compare_tools_{r['bot']}/comparison.json") for r in tools["rows"])
+    assert tools["holm"]["source"].endswith("poker/tools/holm.json")
+    big = family(written, BIG, ["plain", "memory"])
+    assert [r["bot"] for r in big["rows"]] == ["calling_station", "rock"]
+    assert (big["holm"]["partial"], big["holm"]["m"]) == (True, 2)
+    section = written["md"].split("## Poker: qwen2.5:14b, plain vs memory")[1].split("\n## ")[0]
+    assert "Holm is partial (m = 2)" in section
+    assert "| Tools exploit rate | Tools + memory exploit rate |" in written["md"]
+
+    assert headline(repo, "--out", tmp_path) == 0
+    printed = capsys.readouterr().out
+    assert "note: poker qwen2.5:14b, plain vs memory: no compare for maniac" in printed
+    assert "note: poker qwen2.5:14b, tools vs tools_memory: no " in printed
+    assert any("no compare for maniac" in note for note in read_json(tmp_path / "headline.json")["notes"])

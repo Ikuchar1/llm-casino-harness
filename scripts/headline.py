@@ -146,10 +146,14 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
     holm_path = family["holm_dir"] / "holm.json"
     holm = _read_json(holm_path)
     holm_rows = {row["bot"]: row for row in holm["rows"]} if holm else {}
+    if holm is None:
+        notes.append(f"poker {name}: no {holm_path}, so no p Holm")
 
     rows = []
     for bot in LEAK_BOTS:
         if bot not in compares:
+            notes.append(f"poker {name}: no compare for {bot} "
+                         f"({family['root'] / (family['prefix'] + bot)}/comparison.json), left out")
             continue
         path, comparison = compares[bot]
         exploit = comparison["exploit"]
@@ -180,7 +184,10 @@ def family_markdown(fam: dict[str, Any]) -> list[str]:
     sources = [f"`{r['source']}`" for r in fam["rows"]]
     if fam["holm"]:
         sources.append(f"`{fam['holm']['source']}` (p Holm)")
-    lines += ["", f"Diff = {b} minus {a} on the same seed pairs. Sources: {', '.join(sources)}.", ""]
+    lines += ["", f"Diff = {b} minus {a} on the same seed pairs. Sources: {', '.join(sources)}."]
+    if fam["holm"] and fam["holm"]["partial"]:
+        lines.append(f"Holm is partial (m = {fam['holm']['m']}): only the bots listed, not all three.")
+    lines.append("")
     return lines
 
 
