@@ -396,3 +396,17 @@ def test_every_poker_time_limit_on_either_model_is_within_hcc_s_7_day_maximum():
     hours = [int(word.split("=")[1].split(":")[0]) for line in lines for word in line.split() if word.startswith("--time=")]
 
     assert len(hours) == 16 and max(hours) <= 7 * 24
+
+
+def setup_md_commands():
+    """Every shell command in setup.md, one per entry, backslash continuations joined."""
+    blocks = re.findall(r"```bash\n(.*?)```", SETUP_MD.read_text(), re.S)
+    return [line.split("#", 1)[0].split() for block in blocks for line in block.replace("\\\n", " ").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")]
+
+
+def test_the_blackjack_copy_back_packs_no_poker_folder_so_it_works_before_poker_has_run():
+    tar = next(c for c in setup_md_commands() if c[:3] == ["tar", "czf", "hcc_results_v3.tar.gz"])
+
+    assert [path for path in tar[3:] if path.startswith("results/")] == []
+    assert len(tar[3:]) == 24

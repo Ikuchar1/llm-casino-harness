@@ -190,8 +190,8 @@ GPUs) differs from its baseline's is skipped quietly. Its table row keeps its ac
 `---` for the difference, p and EV columns, exactly like the baseline row, and the only record of
 why is that note (also printed as a `note:` line).
 
-**Copy-back.** On HCC, pack the blackjack run folders and the poker matches (`results/poker_runs/`,
-see the poker section below) into one file in the repo root:
+**Copy-back.** On HCC, pack the 24 blackjack run folders into one file in the repo root (the poker
+matches have their own copy-back, at the end of the poker section):
 
 ```bash
 cd $NRDSTOR/llm-casino-harness
@@ -207,16 +207,15 @@ tar czf hcc_results_v3.tar.gz \
     runs/hcc_baseline_v3_prob_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_strat_seed2026_qwen2.5-14b \
     runs/hcc_baseline_v3_prob_strat_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_prob_strat_self_seed2026_qwen2.5-14b \
     runs/hcc_baseline_v3_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_strat_seed2026_qwen2.5-14b \
-    runs/hcc_baseline_v3_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_self_seed2026_qwen2.5-14b \
-    results/poker_runs
-tar tzf hcc_results_v3.tar.gz | grep -c metadata.json   # 24 blackjack folders + one per poker match
+    runs/hcc_baseline_v3_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_self_seed2026_qwen2.5-14b
+tar tzf hcc_results_v3.tar.gz | grep -c metadata.json   # 24
 echo "scp $USER@swan.unl.edu:$PWD/hcc_results_v3.tar.gz ~/Desktop/projects/llm-casino-harness/"
 ```
 
 `$NRDSTOR`, `$USER` and `$PWD` only exist on HCC, so the last line prints the copy command with
 your HCC username and the full work-storage path filled in. Paste that printed line into a Mac
 terminal (it asks for your HCC password and Duo), then unpack in the Mac repo root; the archive
-holds `runs/...` and `results/poker_runs/...` paths, so they land where the analysis scripts look:
+holds `runs/...` paths, so they land where the analysis scripts look:
 
 ```bash
 cd ~/Desktop/projects/llm-casino-harness
@@ -424,8 +423,7 @@ $NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
     --out results/poker_qwen2.5-14b/tools/figures
 ```
 
-**Poker copy-back.** The blackjack copy-back above already packs `results/poker_runs/` if the poker
-matches were done by then. Once the poker analysis has run on HCC, pack the 7b matches with their
+**Poker copy-back.** Once the poker analysis has run on HCC, pack the 7b matches with their
 analysis (summaries, compares, `holm.json`, figures) into one file in the repo root:
 
 ```bash
