@@ -104,6 +104,12 @@ Poker, a summary of several matches, then one paired comparison per bot (memory 
 
 The full list of analysis commands for all eight matches, and for 14b, is in [hcc/setup.md](hcc/setup.md) ("Poker headline runs").
 
+Presentation numbers and slide charts, read from the blackjack report and the poker outputs above (no statistics recomputed):
+
+```
+.venv/bin/python scripts/headline.py --out results/headline
+```
+
 ### Where outputs land
 
 | Output | Folder |
@@ -114,6 +120,7 @@ The full list of analysis commands for all eight matches, and for 14b, is in [hc
 | Run files | `hands.jsonl`, `decisions.jsonl`, `metadata.json` (plus `memory.jsonl` in memory setups) |
 | Blackjack report | `results/`: `summary.md`, `report.json`, `tables/`, `charts/` |
 | Poker analysis | `results/poker/` (7b), `results/poker_qwen2.5-14b/` (14b): `summary.json`, `summary.csv`, `comparison.json` per `--compare` |
+| Presentation numbers | `results/headline/`: `headline.md`, `headline.json`, `blackjack_ev_loss.png/.pdf`, `poker_exploit_diff.png/.pdf` |
 | SLURM logs | repo root: `bj_full.<jobid>.out`, `bj_smoke_cfg.<jobid>.out`, `poker_run.<jobid>.out`, `ollama_serve.<jobid>.log` |
 
 `runs/` and `results/` are git-ignored. Without `--out`, run scripts write to `runs/<run_id>` (poker: `runs/poker_<...>`).

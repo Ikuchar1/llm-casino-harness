@@ -445,3 +445,20 @@ cd ~/Desktop/projects/llm-casino-harness
 tar xzf hcc_poker_qwen2.5-7b.tar.gz
 tar xzf hcc_poker_qwen2.5-14b.tar.gz
 ```
+
+**Presentation numbers**, on the Mac, once everything above is unpacked. `headline.py` only reads
+the outputs already there: `results/blackjack/report.json` (the blackjack tar holds the run
+folders, not the report, so first run the `ablation_report.py` command from "After the runs" on
+the Mac with `.venv/bin/python`) and the summary, compare and Holm outputs in `results/poker`,
+`results/poker/tools`, `results/poker_qwen2.5-14b` and its `tools/`:
+
+```bash
+cd ~/Desktop/projects/llm-casino-harness
+.venv/bin/python scripts/headline.py --out results/headline
+```
+
+It writes `results/headline/headline.md` (blackjack EV loss per config, one poker table per family
+with Holm p and the control line, the memory reads; every number names its source file),
+`headline.json` (the same numbers) and two 16:9 slide charts, `blackjack_ev_loss.png/.pdf` and
+`poker_exploit_diff.png/.pdf`. A missing report or family is skipped with a printed `note:`;
+with no blackjack report and no poker family at all it exits 2.
