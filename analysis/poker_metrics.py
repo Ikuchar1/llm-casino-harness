@@ -9,9 +9,13 @@
 4. VPIP, PFR, AF and WTSD (descriptive).
 5. Fallback rate, with a breakdown by parse_status.
 6. Mean prompt tokens and model seconds per decision, when the run logged them.
-7. The exploit rate: of the model's decisions in any targeted habit's subset, the share
-   that moved every such habit the target's way, with a seed-pair bootstrap interval,
-   overall and per block of hands (the figures' headline number; none for the control).
+7. The exploit rate, the primary metric (docs/poker-plan.md, "Analysis"): of the model's
+   decisions in any targeted habit's subset, the share that moved every such habit the
+   target's way (EXPLOIT_JUDGES overrides a habit's judge for the station's weak hands and
+   the rock's bets), with a seed-pair bootstrap interval, overall and per block of hands
+   (none for the control). compare_runs gives its paired difference B - A with a seed-pair
+   bootstrap CI and p; holm_table Holm-adjusts those p across bots. The habit differences
+   use the same bootstrap and are uncorrected.
 
 Every metric counts only the model's decisions (player == "model"). Equity is
 Monte Carlo vs one random hand (poker.hands.equity_vs_random), seeded from a hash of

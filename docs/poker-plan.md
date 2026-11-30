@@ -15,7 +15,7 @@ The model plays heads-up no-limit Hold'em in PokerKit against scripted leak bots
 | 1 | Purpose | Poker tests memory: does it help the model exploit a leak bot? |
 | 2 | Memory design | Evidence-gated opponent notes (option C, made safe). See "Memory" below. |
 | 3 | Opponents | 4 bots: calling station (never folds), maniac (always bets and raises), rock (premium hands only), and a no-leak control bot that checks whether memory invents a habit that isn't there. Heads-up: the model plays a separate match against each bot, one bot per match, and the bots never play each other. |
-| 4 | Main metric | Exploit rate: per decision, did the model make the habit-specific right move against this bot (e.g. value-bet and stop bluffing vs the calling station; fold weak hands to the rock's raises). bb/100 is reported as a secondary number, because raw heads-up variance is about ±80 bb/100 at 1,000 hands. See docs/research/poker-eval-methods.md. |
+| 4 | Main metric | Exploit rate: per decision, did the model make the habit-specific right move against this bot (e.g. value-bet and stop bluffing vs the calling station; fold weak hands to the rock's raises). bb/100 is reported as a secondary number, because raw heads-up variance is about ±80 bb/100 at 1,000 hands. See docs/research/poker-eval-methods.md, and "Analysis" below for how each bot's exploit spots are scored and tested. |
 | 5 | Luck reduction | Duplicate dealing: every seeded deck is dealt twice with the model and bot swapping seats. The same seeds are reused across memory-on and memory-off (and across models), so differences come from the harness, not the cards. No AIVAT. |
 | 6 | Stacks | Both players start every hand with 100 big blinds (reset each hand); the button alternates. Nobody busts, and every hand is scored on its own. |
 | 7 | Setups and models | 2x2: {plain model, full tools} x {memory off, memory on}. Full tools = poker versions of probability (equity), strategy (e.g. preflop hand chart), and self-check, all of which must be built. Run all 4 setups x 4 bots on qwen2.5:7b first (16 matches); qwen2.5:14b is the stretch goal (another 16). This revises decision 1: poker's main question is still memory, measured with and without the other tools. |
@@ -39,3 +39,24 @@ Research: `docs/research/poker-memory.md`. The risk it addresses is the model lo
 - Cost: about one extra model call every 5 hands.
 - Every version of the notes and the tally is logged, so lock-in can be measured, e.g. how many hands pass between the first contrary evidence and the revision.
 - Decided against (decision 14): scoring each hypothesis's predictions against the opponent's actual actions and dropping failing ones (the Hypothetical Minds approach). The tally plus threshold gating already guards against forcing a persona.
+
+## Analysis (decided 2026-11-29)
+
+Chosen by Ian. Code: `analysis/poker_metrics.py` (METRICS_VERSION `poker-metrics-v2`) and `scripts/analyze_poker.py`.
+
+- **Primary metric.** The exploit rate is the primary metric for every leak bot. The habit metrics (bluff rate, fold-to-bet rate, and so on) are secondary and descriptive. The control bot has no exploit rate.
+- **Calling station.** A weak-hand spot (postflop, equity < 0.30, a bet allowed) counts both ways: a bet is wrong, a check or decline is right. Medium hands are not spots. The value side is unchanged.
+- **Rock.** When the model faces the rock's bet, only a weak-hand fold is right. A fold at or above equity 0.60 is wrong, and continuing with a hand at or above 0.60 is right. The research doc gives no cutoff, so 0.60 is our choice from the pilot. The preflop open/steal part is unchanged.
+- **Paired test.** `--compare` reports the exploit rate difference (memory − plain) over the seed pairs both runs completed. It uses a seed-pair bootstrap (10,000 resamples, seed 480), with the difference, a 95% CI and a two-sided p.
+- **Multiple testing.** Holm across the 4 bots applies to the primary test only: plain vs memory, and separately tools vs tools+memory. Each family is adjusted on its own, and the control is left out because it has no exploit rate. The habit-metric differences use the same seed-pair bootstrap and are reported uncorrected.
+- **Pairing guards.** As `analysis/paired.py` does for blackjack, `--compare` refuses runs whose model, model digest, prompt/parser version, Ollama version or options, GPUs, memory version, or equity/chart/self-check versions differ. A field missing on either side is skipped. Each run prints its hosts, GPUs and Ollama version. The git commit and host are not guards.
+- **Resume guard.** `poker/runner.py` refuses to resume a match after the model digest or the Ollama version changed. (`scripts/run_baseline.py` refuses only a digest change.)
+
+Commands, one compare per leak bot, then Holm per family:
+
+```
+.venv/bin/python scripts/analyze_poker.py --compare runs/<plain_bot> runs/<memory_bot> --out results/poker/compare_<bot>
+.venv/bin/python scripts/analyze_poker.py --holm results/poker/compare_calling_station results/poker/compare_maniac results/poker/compare_rock --out results/poker/holm_memory
+```
+
+`--holm` writes `holm.json` and exits 2 if it is given the control, the same bot twice, comparisons of different setups, or a comparison from another metrics version.
