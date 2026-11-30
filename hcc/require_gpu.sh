@@ -1,4 +1,4 @@
-# Sourced (not run) by hcc/full_run.sbatch, hcc/poker_run.sbatch and hcc/smoke_configs.sbatch,
+# Sourced (not run) by hcc/smoke.sbatch, hcc/full_run.sbatch, hcc/poker_run.sbatch and hcc/smoke_configs.sbatch,
 # after `ollama serve` is up on $OLLAMA_HOST and the model is pulled, before any Python starts.
 #
 # require_model_on_gpu <model>: loads the model with one empty /api/generate call, then stops the

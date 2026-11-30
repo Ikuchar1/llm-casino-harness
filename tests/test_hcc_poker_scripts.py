@@ -362,7 +362,9 @@ def test_a_match_job_on_a_node_where_nvidia_smi_fails_stops_before_starting_olla
 
 
 # The blackjack jobs that run a model get the same GPU guard as the poker match job.
-BLACKJACK_JOBS = [("full_run.sbatch", ("v3", "qwen2.5:14b", "prob")), ("smoke_configs.sbatch", ("qwen2.5:14b", "self"))]
+BLACKJACK_JOBS = [("full_run.sbatch", ("v3", "qwen2.5:14b", "prob"), "qwen2.5:14b"),
+                  ("smoke_configs.sbatch", ("qwen2.5:14b", "self"), "qwen2.5:14b"),
+                  ("smoke.sbatch", (), "qwen2.5:7b")]
 
 
 def run_hcc_script(name, *args, env):
@@ -370,20 +372,21 @@ def run_hcc_script(name, *args, env):
                           cwd=REPO_ROOT, env={"PATH": "/usr/bin:/bin", **env})
 
 
-@pytest.mark.parametrize("script, args", BLACKJACK_JOBS)
-def test_a_blackjack_job_whose_model_is_not_fully_on_the_gpu_stops_before_python_runs(tmp_path, script, args):
-    ps = "\n".join([PS_HEADER, ps_line("qwen2.5:7b", "100% GPU"), ps_line("qwen2.5:14b", "21%/79% CPU/GPU")])
+@pytest.mark.parametrize("script, args, model", BLACKJACK_JOBS)
+def test_a_blackjack_job_whose_model_is_not_fully_on_the_gpu_stops_before_python_runs(tmp_path, script, args, model):
+    other = "qwen2.5:7b" if model == "qwen2.5:14b" else "qwen2.5:14b"
+    ps = "\n".join([PS_HEADER, ps_line(other, "100% GPU"), ps_line(model, "21%/79% CPU/GPU")])
     env, calls = fake_cluster(tmp_path, ollama_ps=ps)
 
     result = run_hcc_script(script, *args, env=env)
 
     assert result.returncode == 1, result.stderr
-    assert "qwen2.5:14b is not fully on the GPU" in result.stderr
+    assert f"{model} is not fully on the GPU" in result.stderr
     assert not calls.exists()
 
 
-@pytest.mark.parametrize("script, args", BLACKJACK_JOBS)
-def test_a_blackjack_job_with_its_model_fully_on_the_gpu_warms_it_on_its_port_and_runs(tmp_path, script, args):
+@pytest.mark.parametrize("script, args, model", BLACKJACK_JOBS)
+def test_a_blackjack_job_with_its_model_fully_on_the_gpu_warms_it_on_its_port_and_runs(tmp_path, script, args, model):
     env, calls = fake_cluster(tmp_path)
 
     result = run_hcc_script(script, *args, env=env)
@@ -391,7 +394,7 @@ def test_a_blackjack_job_with_its_model_fully_on_the_gpu_warms_it_on_its_port_an
     assert result.returncode == 0, result.stderr
     warms = [line for line in (tmp_path / "curl_calls.txt").read_text().splitlines() if "/api/generate" in line]
     assert warms == ['-sf http://127.0.0.1:24242/api/generate '
-                     '-d {"model": "qwen2.5:14b", "prompt": "", "keep_alive": "30m"}']
+                     f'-d {{"model": "{model}", "prompt": "", "keep_alive": "30m"}}']
     assert "scripts/run_baseline.py" in calls.read_text()
 
 

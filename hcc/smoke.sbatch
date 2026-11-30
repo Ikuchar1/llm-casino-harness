@@ -64,6 +64,9 @@ echo "ollama serve is up"
 if ! ollama show qwen2.5:7b > /dev/null 2>&1; then  # pull only if missing (see full_run.sbatch)
     ollama pull qwen2.5:7b
 fi
+# Stop now if the model doesn't load fully on the GPU (see hcc/require_gpu.sh).
+source hcc/require_gpu.sh
+require_model_on_gpu qwen2.5:7b
 
 # Call the env's python by absolute path instead of `conda activate`. sbatch copies
 # the submitting shell's environment, so if bj was active at submit time conda sees
