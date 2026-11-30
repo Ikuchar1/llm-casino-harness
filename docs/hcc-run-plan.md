@@ -25,11 +25,11 @@ Two tracks run side by side, blackjack (B) and poker (P). That keeps about 8 job
 
 | Wave | What | Jobs | Est. time per job | Submit when |
 |---|---|---|---|---|
-| B1 | Blackjack smoke (both models) | 2 + 2 model pulls | 15–40 min | Day 1, first thing |
-| P1 | Poker trial: plain + memory vs calling_station | 2 + 1 pull | ~8 h | Day 1, with B1 |
+| B1 | Blackjack smoke (both models) | 2 + 2 model pulls | 15–40 min (+ ~75 min for a first 14b download) | Day 1, first thing |
+| P1 | Poker trial: plain + memory vs calling_station | 2 + 1 pull | ~2.5 h (measured 9.3 s/hand on Nov 30) | Day 1, with B1 |
 | B2 | Blackjack 7b, 5 configs | 5 | 1.5–3 h | B1 checked |
 | B3 | Blackjack 14b, 6 configs | 6 | 3–7 h | B2 done |
-| P2 | Poker 7b, the other 3 bots | 6 + 1 pull | ~8 h | P1's first 20 min look right |
+| P2 | Poker 7b, the other 3 bots | 6 + 1 pull | ~2.5 h | P1's first 20 min look right |
 | P3 | Poker 7b tools + tools_memory | 8 + 1 pull | ~16 h | P1 and P2 done |
 | P4 | Poker 14b plain + memory (if time) | 8 + 1 pull | ~16 h | P3 running smoothly, and a free day before Dec 6 |
 
@@ -121,7 +121,7 @@ for f in ['runs/hcc_baseline_v3_seed2026/metadata.json', 'runs/hcc_cfgsmoke_base
 
 **B2, blackjack 7b:**
 ```bash
-rm -rf runs/hcc_cfgsmoke_*
+rm -rf runs/hcc_cfgsmoke_*_qwen2.5-7b
 sbatch --job-name=bj_prob_qwen2.5-7b hcc/full_run.sbatch v3 qwen2.5:7b prob
 sbatch --job-name=bj_prob_strat_qwen2.5-7b hcc/full_run.sbatch v3 qwen2.5:7b prob_strat
 sbatch --job-name=bj_prob_strat_self_qwen2.5-7b hcc/full_run.sbatch v3 qwen2.5:7b prob_strat_self
