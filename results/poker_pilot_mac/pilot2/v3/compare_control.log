@@ -1,0 +1,35 @@
+plain_control: qwen2.5:7b (plain) vs control, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.40.19
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  bluff_rate         -      17.6% [13.0%, 23.5%] (36/204)      +0.2% [-16.4%, +11.5%]
+  value_bet_rate     -      92.0% [84.3%, 96.0%] (80/87)       -9.5% [-18.3%, +16.9%]
+  fold_to_bet_rate   -      21.3% [14.1%, 31.0%] (19/89)       +4.5% [-26.1%, +21.3%]
+  call_down_rate     -      n/a [n/a, n/a] (0/0)               n/a
+  preflop_open_rate  -      89.6% [81.9%, 94.2%] (86/96)       -5.1% [-15.4%, +17.6%]
+  bb/100 -1369.0 [-2039.3, -698.7] over 50 seed pairs
+  VPIP 95.0%  PFR 89.0%  AF 17.00 (204/12)  WTSD 50.0%
+  fallback 0.0% [0.0%, 1.1%] (0/354); parse status: ok 343, off_menu 9, clamped 2; prompt tokens/decision 510; s/decision 7.00
+
+memory_control: qwen2.5:7b (memory) vs control, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.40.19
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  bluff_rate         -      19.6% [14.9%, 25.4%] (43/219)      -3.6% [-20.6%, +8.9%]
+  value_bet_rate     -      96.5% [90.1%, 98.8%] (82/85)       -4.1% [-11.4%, +23.8%]
+  fold_to_bet_rate   -      12.4% [7.4%, 20.0%] (13/105)       -6.1% [-36.1%, +9.4%]
+  call_down_rate     -      n/a [n/a, n/a] (0/0)               n/a
+  preflop_open_rate  -      96.9% [91.2%, 98.9%] (93/96)       +3.7% [-4.4%, +25.9%]
+  bb/100 -1429.5 [-2205.4, -653.6] over 50 seed pairs
+  VPIP 99.0%  PFR 98.0%  AF 10.95 (219/20)  WTSD 55.6%
+  fallback 0.0% [0.0%, 1.0%] (0/375); parse status: ok 362, off_menu 13; prompt tokens/decision 619; s/decision 8.35
+  memory: 20 rewrites (memory-v5); contradicted 16.9% [9.5%, 28.5%] (10/59); correct reads n/a
+  lock-in: 0 of 7 reads held contrary counts (mean n/a hands over the ended ones; 0 censored, n/a hands so far); drops unlisted 0, duplicate 0, mismatch 0
+
+memory - plain (memory_control - plain_control), vs control, 50 seed pairs
+  bb/100 difference -60.5 [-944.5, 823.5] (mean ± 1.96 SE); paired bootstrap [-922.5, 819.0], p = 0.868
+  habit metrics (secondary, descriptive; seed-pair bootstrap, p uncorrected):
+  bluff_rate         17.6% -> 19.6%  +2.0% [-1.7%, +6.4%]  p = 0.329
+  value_bet_rate     92.0% -> 96.5%  +4.5% [-0.1%, +9.9%]  p = 0.086
+  fold_to_bet_rate   21.3% -> 12.4%  -9.0% [-17.3%, -0.6%]  p = 0.037
+  call_down_rate     n/a -> n/a  n/a  p = n/a
+  preflop_open_rate  89.6% -> 96.9%  +7.3% [+1.1%, +13.8%]  p = 0.033
+-> results/poker_pilot_mac/pilot2/v3/compare_control
