@@ -346,3 +346,11 @@ def test_holm_over_fewer_than_the_three_leak_bots_needs_partial_and_then_says_it
     assert "partial" in capsys.readouterr().out.lower()
     holm = json.loads((tmp_path / "holm" / "holm.json").read_text())
     assert (holm["partial"], holm["m"]) == (True, 2)
+
+
+def test_a_bootstrap_p_of_zero_prints_as_below_one_in_ten_thousand_not_zero():
+    script = load_script("analyze_poker")
+
+    assert script._p(0.0) == "p < 1e-4"
+    assert script._p(0.1854) == "p = 0.185"
+    assert script._p(None) == "p = n/a"

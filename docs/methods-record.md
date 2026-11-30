@@ -270,7 +270,7 @@ There are two scorings of the same pilot runs. Use the re-score; the original is
   - The paired exploit differences (−0.014, +0.080) and the "nobluff", "foldweak" and "steal" splits come from the scratch exploit.py (exploit_station.txt, exploit_rock.txt), not from the official `--compare`, which was added later (646f928, 17:15).
   - The memory metrics and habit differences predate 5a98a1e (station habit keys include preflop.no_raise and preflop.vpip), 4f2b084 (polarity heuristic), ba36d1d and caaa7ed (lock-in), and b6e4481 (seed-pair bootstrap instead of Newcombe).
 - **Re-score (poker-metrics-v2).** Files: results/poker_pilot_mac/v2/.
-  - compare_calling_station/, compare_rock/ and holm/holm.json were written at 19:21 on 2026-11-29, after 53d54e6 (19:20), the last analysis commit then. Each records `metrics_version: poker-metrics-v2`.
+  - compare_calling_station/, compare_rock/ and holm/holm.json were written at 19:21 on 2026-11-29, after 53d54e6 (19:20), the last analysis commit then. Each records `metrics_version: poker-metrics-v2`. The two comparison.json files and holm.json were rewritten after a809e2b to add `model`, `model_digest`, `partial` and `m`; the numbers are unchanged.
   - v2/analysis/summary.json and summary.csv (the four runs together; source of the re-scored memory metrics) were written at 19:23, after e3e2a2e (19:21), the last analysis commit then.
   - The run files and code were not rerun; only the analysis changed.
 
@@ -290,7 +290,7 @@ Exploit rate, the primary metric (memory − plain; seed-pair bootstrap, 10,000 
 - The station's rates fell because v2 drops medium-equity bets (0.30–0.60) as spots and adds weak-hand checks as spots (section 6).
 - The rock's numbers are unchanged: every facing-bet spot in the pilot had equity below 0.60, so the v2 fold rule (fold below 0.60) agreed with v1 (any fold is right) on every spot (coordinator's note; the identical counts are in holm.json).
 - The 48 station pairs are what holm.json and comparison.json report as `pairs` for the exploit difference; the match itself has 50.
-- Holm here adjusts across the 2 bots the pilot ran, not the 3 of the full design.
+- Holm here adjusts across the 2 bots the pilot ran, not the 3 of the full design (`--holm ... --partial`; holm.json records `partial: true`, `m: 2`).
 
 Memory metrics (memory runs only):
 
@@ -363,7 +363,7 @@ Recorded in docs/poker-plan.md, "Analysis (decided 2026-11-29)" (219274a). Imple
 ### Tests
 
 - **Paired test** (`--compare`, 646f928): the exploit-rate difference (memory − plain) over the seed pairs both runs completed. It uses a seed-pair bootstrap (10,000 resamples, seed 480), with the difference, a 95% CI and a two-sided p.
-- **Holm** (`--holm`, 53d54e6; `holm_table`): Holm's correction covers the primary test only, across the 3 bots that have an exploit rate (station, maniac, rock). Each family is adjusted on its own: plain vs memory, and separately tools vs tools+memory. `--holm` refuses the control, a repeated bot, comparisons of different setups, or a different metrics version. (docs/poker-plan.md says "the 4 bots" with the control left out, which comes to the same 3.)
+- **Holm** (`--holm`, 53d54e6; `holm_table`): Holm's correction covers the primary test only, across the 3 bots that have an exploit rate (station, maniac, rock). Each family is adjusted on its own: plain vs memory, and separately tools vs tools+memory. `--holm` refuses the control, a repeated bot, comparisons of different setups, models or model digests (comparison.json records both; an older one without them must be re-run with `--compare`), or a different metrics version. It also refuses a family missing one of the 3 bots unless `--partial` is given; holm.json then records `partial: true` and `m`, the number of bots corrected over.
 - **Habit metrics** (bluff rate, fold-to-bet rate and so on) are secondary and descriptive. Their differences use the same seed-pair bootstrap and are reported uncorrected (b6e4481).
 - **Pairing guards:** `--compare` refuses runs whose model, model digest, prompt or parser version, Ollama version or options, GPUs, memory version, or equity, chart or self-check versions differ. A field missing on either side is skipped. The git commit and host are not guards (docs/poker-plan.md).
 

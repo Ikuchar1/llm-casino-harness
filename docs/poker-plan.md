@@ -48,7 +48,7 @@ Chosen by Ian. Code: `analysis/poker_metrics.py` (METRICS_VERSION `poker-metrics
 - **Calling station.** A weak-hand spot (postflop, equity < 0.30, a bet allowed) counts both ways: a bet is wrong, a check or decline is right. Medium hands are not spots. The value side is unchanged.
 - **Rock.** When the model faces the rock's bet, only a weak-hand fold is right. A fold at or above equity 0.60 is wrong, and continuing with a hand at or above 0.60 is right. The research doc gives no cutoff, so 0.60 is our choice from the pilot. The preflop open/steal part is unchanged.
 - **Paired test.** `--compare` reports the exploit rate difference (memory − plain) over the seed pairs both runs completed. It uses a seed-pair bootstrap (10,000 resamples, seed 480), with the difference, a 95% CI and a two-sided p.
-- **Multiple testing.** Holm across the 4 bots applies to the primary test only: plain vs memory, and separately tools vs tools+memory. Each family is adjusted on its own, and the control is left out because it has no exploit rate. The habit-metric differences use the same seed-pair bootstrap and are reported uncorrected.
+- **Multiple testing.** Holm across the 3 bots with an exploit rate (station, maniac, rock; the control has none) applies to the primary test only: plain vs memory, and separately tools vs tools+memory, each family adjusted on its own and per model. `--holm` refuses a family missing one of the 3 unless `--partial` is given, and then says the correction is partial. The habit-metric differences use the same seed-pair bootstrap and are reported uncorrected.
 - **Pairing guards.** As `analysis/paired.py` does for blackjack, `--compare` refuses runs whose model, model digest, prompt/parser version, Ollama version or options, GPUs, memory version, or equity/chart/self-check versions differ. A field missing on either side is skipped. Each run prints its hosts, GPUs and Ollama version. The git commit and host are not guards.
 - **Resume guard.** `poker/runner.py` refuses to resume a match after the model digest or the Ollama version changed. (`scripts/run_baseline.py` refuses only a digest change.)
 
@@ -59,4 +59,4 @@ Commands, one compare per leak bot, then Holm per family:
 .venv/bin/python scripts/analyze_poker.py --holm results/poker/compare_calling_station results/poker/compare_maniac results/poker/compare_rock --out results/poker/holm_memory
 ```
 
-`--holm` writes `holm.json` and exits 2 if it is given the control, the same bot twice, comparisons of different setups, or a comparison from another metrics version.
+`--holm` writes `holm.json` and exits 2 if it is given the control, the same bot twice, fewer than the 3 leak bots without `--partial`, comparisons of different setups, models or model digests, or a comparison from another metrics version (or without a recorded model: re-run `--compare`).

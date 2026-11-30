@@ -62,6 +62,15 @@ def _num(value: Optional[float], spec: str = ".1f") -> str:
     return "n/a" if value is None else format(value, spec)
 
 
+def _p_value(value: Optional[float]) -> str:
+    """A bootstrap p; 0 means no resample of 10,000 crossed zero, so it prints as < 1e-4."""
+    return "< 1e-4" if value == 0 else _num(value, ".3f")
+
+
+def _p(value: Optional[float]) -> str:
+    return f"p {_p_value(value)}" if value == 0 else f"p = {_p_value(value)}"
+
+
 def print_run(summary: dict[str, Any]) -> None:
     trend = summary["trend"]
     bb = summary["bb_per_100"]
@@ -110,15 +119,15 @@ def print_comparison(summary: dict[str, Any], a: dict[str, Any], b: dict[str, An
           f"{summary['pairs']} seed pairs" + (f" ({summary['unmatched_pairs']} unmatched)" if summary["unmatched_pairs"] else ""))
     print(f"  bb/100 difference {_num(diff['mean'])} [{_num(diff['low'])}, {_num(diff['high'])}] (mean ± 1.96 SE); "
           f"paired bootstrap [{_num(summary['bootstrap_low'])}, {_num(summary['bootstrap_high'])}], "
-          f"p = {_num(summary['bootstrap_p'], '.3f')}")
+          f"{_p(summary['bootstrap_p'])}")
     exploit = summary.get("exploit")
     if exploit is not None:
         print(f"  exploit rate difference {_pct(exploit['before']['rate'])} -> {_pct(exploit['after']['rate'])}  "
-              f"{_diff(exploit)} (seed-pair bootstrap over {exploit['pairs']} pairs), p = {_num(exploit['p'], '.3f')}")
+              f"{_diff(exploit)} (seed-pair bootstrap over {exploit['pairs']} pairs), {_p(exploit['p'])}")
     print("  habit metrics (secondary, descriptive; seed-pair bootstrap, p uncorrected):")
     for name, habit in summary["habits"].items():
         print(f"  {name:<18} {_pct(habit['before']['rate'])} -> {_pct(habit['after']['rate'])}  {_diff(habit)}"
-              f"  p = {_num(habit['p'], '.3f')}")
+              f"  {_p(habit['p'])}")
 
 
 def print_holm(table: dict[str, Any]) -> None:
@@ -129,7 +138,7 @@ def print_holm(table: dict[str, Any]) -> None:
     print(f"  {'bot':<16} {a:>8} {b:>8}  {'difference [95% CI]':<26} {'p':>6} {'p Holm':>7}")
     for row in table["rows"]:
         print(f"  {row['bot']:<16} {_pct(row['before']['rate']):>8} {_pct(row['after']['rate']):>8}  "
-              f"{_diff(row):<26} {_num(row['p'], '.3f'):>6} {_num(row['p_holm'], '.3f'):>7}")
+              f"{_diff(row):<26} {_p_value(row['p']):>6} {_p_value(row['p_holm']):>7}")
 
 
 def holm_main(paths: list[Path], out: Path, partial: bool = False) -> int:

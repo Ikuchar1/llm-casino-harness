@@ -488,7 +488,8 @@ class RunComparison:
     the seed-pair bootstrap (paired_rate_bootstrap): secondary and descriptive, so its
     p-values are not corrected for multiple comparisons.
     exploit: the exploit rate B - A on the same bootstrap, the primary test (Holm across
-    the 4 bots is applied by scripts/analyze_poker.py --holm); None for the control.
+    the 3 bots with an exploit rate is applied by scripts/analyze_poker.py --holm); None
+    for the control.
     """
 
     a: str
