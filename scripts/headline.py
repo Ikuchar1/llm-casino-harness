@@ -191,8 +191,13 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
         notes.append(f"poker {name}: no compare for the control, no control line")
     return {
         "name": name, "model": family["model"], "setups": family["setups"], "rows": rows, "control": control,
-        "holm": {"source": str(holm_path), "partial": holm.get("partial", False), "m": holm.get("m")} if holm else None,
+        "holm": {"source": str(holm_path), "partial": holm.get("partial", False), "m": holm.get("m"),
+                 "bots": [row["bot"] for row in holm["rows"]]} if holm else None,
     }
+
+
+def _and(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def _rate(rate: Optional[dict[str, Any]]) -> str:
@@ -212,7 +217,15 @@ def family_markdown(fam: dict[str, Any]) -> list[str]:
         sources.append(f"`{fam['holm']['source']}` (p Holm)")
     lines += ["", f"Diff = {b} minus {a} on the same seed pairs. Sources: {', '.join(sources)}."]
     if fam["holm"] and fam["holm"]["partial"]:
-        lines.append(f"Holm is partial (m = {fam['holm']['m']}): only the bots listed, not all three.")
+        holm_bots = fam["holm"]["bots"]
+        left_out = [r["bot"] for r in fam["rows"] if r["bot"] not in holm_bots]
+        sentence = (f"Holm is partial (m = {fam['holm']['m']}): corrected over "
+                    f"{_and([BOT_LABELS.get(bot, bot) for bot in holm_bots])} only")
+        if left_out:
+            sentence += (f"; {_and([BOT_LABELS.get(bot, bot) for bot in left_out])} "
+                         f"{'was' if len(left_out) == 1 else 'were'} not in the Holm set, so "
+                         f"{'it has' if len(left_out) == 1 else 'they have'} no p Holm")
+        lines.append(sentence + ".")
     control = fam["control"]
     if control:
         bb = control["bb_per_100_difference"]

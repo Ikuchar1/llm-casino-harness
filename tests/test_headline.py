@@ -188,6 +188,23 @@ def test_the_tools_and_14b_families_get_their_own_tables_and_a_partial_holm_or_m
     assert any("no compare for maniac" in note for note in read_json(tmp_path / "headline.json")["notes"])
 
 
+def test_a_partial_holm_names_the_bots_it_corrected_over_and_the_listed_bot_it_left_out(repo, tmp_path):
+    poker = repo / "results" / "poker"
+    holm_dir = tmp_path / "holm"
+    analyze("--holm", poker / "compare_calling_station", poker / "compare_rock", "--partial", "--out", holm_dir)
+    out = tmp_path / "headline"
+    assert headline(repo, "--poker-holm-dir", holm_dir, "--out", out) == 0
+    md = (out / "headline.md").read_text(encoding="utf-8")
+    section = md.split("## Poker: qwen2.5:7b, plain vs memory")[1].split("\n## ")[0]
+    assert ("Holm is partial (m = 2): corrected over Calling station and Rock only; "
+            "Maniac was not in the Holm set, so it has no p Holm.") in section
+    maniac = next(line for line in section.splitlines() if line.startswith("| Maniac |"))
+    assert maniac.endswith("| n/a |")
+    big = md.split("## Poker: qwen2.5:14b, plain vs memory")[1].split("\n## ")[0]
+    assert "Holm is partial (m = 2): corrected over Calling station and Rock only." in big
+    assert "not in the Holm set" not in big
+
+
 def test_each_family_has_one_line_on_the_control_from_its_compare(repo, written):
     path = repo / "results" / "poker" / "compare_control" / "comparison.json"
     comparison = read_json(path)
