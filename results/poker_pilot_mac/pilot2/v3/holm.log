@@ -1,0 +1,6 @@
+exploit rate, memory - plain, Holm-adjusted across all 3 leak bots (primary test)
+  bot                 plain   memory  difference [95% CI]             p  p Holm
+  calling_station     66.9%    64.0%  -2.9% [-8.7%, +2.2%]        0.285   0.570
+  maniac              92.8%    93.2%  +0.4% [-3.2%, +3.9%]        0.820   0.820
+  rock                66.7%    74.6%  +8.0% [-4.0%, +20.9%]       0.185   0.555
+-> results/poker_pilot_mac/pilot2/v3/holm/holm.json
