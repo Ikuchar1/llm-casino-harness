@@ -1,0 +1,133 @@
+"""scripts/headline.py: the presentation numbers and charts, read from the analysis outputs.
+
+The fixture inputs are made by the real tools, the way hcc/setup.md runs them: the blackjack
+ablation report (scripts/ablation_report.py) on small fake run folders, and the poker summary,
+--compare and --holm (scripts/analyze_poker.py) on tiny matches played by scripts/run_poker.py
+with the fake Ollama of tests/test_poker_pipeline_e2e.py. Nothing here hand-writes an output file.
+"""
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from analysis.ablation_report import NATURAL, SCENARIO, expected_folder
+from test_ablation_report import write_run
+from test_paired import flags, natural_run, scenario_run
+from test_poker_pipeline_e2e import HashedMenuOllama, load_script
+
+SMALL = "qwen2.5:7b"
+BIG = "qwen2.5:14b"
+LEAK_BOTS = ("calling_station", "maniac", "rock")
+BOTS = (*LEAK_BOTS, "control")
+PAIRS = 4
+
+
+def run_poker(monkeypatch, out, model, setup, bot):
+    module = load_script("run_poker")
+    monkeypatch.setattr(module, "OllamaClient", HashedMenuOllama)
+    monkeypatch.setattr(module, "get_model_digest", lambda model: f"sha256:fake-{model}")
+    monkeypatch.setattr(module, "get_ollama_version", lambda: "0.9.0")
+    monkeypatch.setattr(module, "platform_info", lambda: {"hostname": "node", "gpus": ["Tesla P100"]})
+    monkeypatch.setattr(sys, "argv", ["run_poker.py", "--model", model, "--bot", bot, "--pairs", str(PAIRS),
+                                      "--seed", "2026", "--setup", setup, "--out", str(out)])
+    assert module.main() == 0
+
+
+def analyze(*argv):
+    assert load_script("analyze_poker").main([str(arg) for arg in argv]) == 0
+
+
+def poker_family(monkeypatch, runs, out, model, a, b, bots, prefix, summary_out, holm_partial=False):
+    """Play a and b against the bots, then the summary, one --compare per bot and the --holm."""
+    for setup in (a, b):
+        for bot in bots:
+            run_poker(monkeypatch, runs / setup / bot, model, setup, bot)
+    analyze(*(runs / setup / bot for setup in (a, b) for bot in bots), "--out", summary_out)
+    for bot in bots:
+        analyze("--compare", runs / a / bot, runs / b / bot, "--out", out / f"{prefix}{bot}")
+    leak = [out / f"{prefix}{bot}" for bot in bots if bot != "control"]
+    analyze("--holm", *leak, *(["--partial"] if holm_partial else []), "--out", summary_out)
+
+
+@pytest.fixture(scope="module")
+def repo(tmp_path_factory):
+    """A repo-like root with results/blackjack, results/poker (+ tools) and results/poker_qwen2.5-14b.
+
+    Blackjack: 7b baseline, prob_strat_self and strat (natural + scenario); 14b baseline and prob
+    (natural only). Poker 7b: plain/memory and tools/tools_memory against all four bots. Poker 14b:
+    plain/memory against calling_station and rock only (a partial Holm, no control)."""
+    root = tmp_path_factory.mktemp("repo")
+    runs = root / "runs"
+    base, conf = flags(a=10, b=1, c=9, d=4)
+    scen_base = {f"s{i}": i % 2 == 0 for i in range(12)}
+    scen_conf = {f"s{i}": i % 2 == 0 or i < 7 for i in range(12)}
+    paths = []
+    for config, nat, scn in (("baseline", base, scen_base), ("prob_strat_self", conf, scen_conf),
+                             ("strat", base[::-1], scen_base)):
+        paths.append(write_run(runs / expected_folder(NATURAL, config, SMALL), natural_run(nat, config=config)))
+        paths.append(write_run(runs / expected_folder(SCENARIO, config, SMALL), scenario_run(scn, config=config)))
+    for config, nat in (("baseline", base), ("prob", conf)):
+        paths.append(write_run(runs / expected_folder(NATURAL, config, BIG), natural_run(nat, config=config, model=BIG)))
+    assert load_script("ablation_report").main(
+        [*map(str, paths), "--out", str(root / "results" / "blackjack"), "--no-charts", "--no-coverage"]) == 0
+
+    poker_runs = root / "results" / "poker_runs"
+    poker = root / "results" / "poker"
+    poker14 = root / "results" / "poker_qwen2.5-14b"
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        poker_family(monkeypatch, poker_runs / "qwen2.5-7b", poker, SMALL, "plain", "memory", BOTS,
+                     "compare_", poker)
+        poker_family(monkeypatch, poker_runs / "qwen2.5-7b", poker, SMALL, "tools", "tools_memory", BOTS,
+                     "compare_tools_", poker / "tools")
+        poker_family(monkeypatch, poker_runs / "qwen2.5-14b", poker14, BIG, "plain", "memory",
+                     ("calling_station", "rock"), "compare_", poker14, holm_partial=True)
+    return root
+
+
+def headline(root, *argv):
+    """`python scripts/headline.py` from the repo root, with the default input and output folders."""
+    module = load_script("headline")
+    args = ["--blackjack-dir", root / "results" / "blackjack", "--poker-dir", root / "results" / "poker",
+            "--poker-14b-dir", root / "results" / "poker_qwen2.5-14b", "--out", root / "results" / "headline",
+            *argv]
+    return module.main([str(arg) for arg in args])
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def written(repo):
+    code = headline(repo)
+    out = repo / "results" / "headline"
+    return {"code": code, "md": (out / "headline.md").read_text(encoding="utf-8"),
+            "json": read_json(out / "headline.json"), "out": out}
+
+
+def test_the_blackjack_table_gives_each_configs_ev_loss_change_and_comparison_as_the_report_does(repo, written):
+    assert written["code"] == 0
+    report = read_json(repo / "results" / "blackjack" / "report.json")
+    c = report["results"][SMALL]["prob_strat_self"]["natural"]["comparison"]
+    rows = [r for r in written["json"]["blackjack"]["rows"]
+            if (r["model"], r["config"], r["kind"]) == (SMALL, "prob_strat_self", "natural")]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["config_ev_loss"] == c["config_ev_loss"]
+    assert row["baseline_ev_loss"] == c["baseline_ev_loss"]
+    assert (row["ev_loss_change"], row["ev_loss_change_ci"]) == (c["ev_loss_change"], c["ev_loss_change_ci"])
+    assert (row["accuracy_difference"], row["accuracy_difference_ci"]) == (c["difference"], c["difference_ci"])
+    assert row["p_holm"] == c["p_holm"]
+    assert row["source"].endswith("blackjack/report.json")
+    low, high = c["ev_loss_change_ci"]
+    line = next(line for line in written["md"].splitlines()
+                if line.startswith("| Qwen2.5-7B | Prob + Strat + Self | natural |"))
+    assert f"{c['ev_loss_change']:+.3f} [{low:+.3f}, {high:+.3f}]" in line
+    assert f"{c['config_ev_loss']:.3f}" in line
+    assert "blackjack/report.json" in written["md"]
+    configs = {(r["model"], r["config"], r["kind"]) for r in written["json"]["blackjack"]["rows"]}
+    assert configs == {(SMALL, "prob_strat_self", NATURAL), (SMALL, "prob_strat_self", SCENARIO),
+                       (SMALL, "strat", NATURAL), (SMALL, "strat", SCENARIO), (BIG, "prob", NATURAL)}
