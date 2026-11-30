@@ -258,3 +258,25 @@ def test_no_blackjack_report_and_no_poker_family_at_all_exits_2(tmp_path, capsys
     assert headline(tmp_path, "--out", out) == 2
     assert "nothing to report" in capsys.readouterr().err
     assert not (out / "headline.md").exists()
+
+
+def test_the_pilot_layout_reads_the_7b_summary_and_holm_from_their_own_folders(repo, tmp_path):
+    """results/poker_pilot_mac/v2/: compare_<bot>/ next to analysis/summary.json and holm/holm.json."""
+    poker = repo / "results" / "poker"
+    pilot = tmp_path / "v2"
+    for bot in ("calling_station", "rock"):
+        shutil.copytree(poker / f"compare_{bot}", pilot / f"compare_{bot}")
+    (pilot / "analysis").mkdir()
+    shutil.copy(poker / "summary.json", pilot / "analysis" / "summary.json")
+    (pilot / "holm").mkdir()
+    shutil.copy(poker / "holm.json", pilot / "holm" / "holm.json")
+    out = tmp_path / "headline"
+    assert headline(repo, "--blackjack-dir", tmp_path / "none", "--poker-dir", pilot,
+                    "--poker-14b-dir", tmp_path / "none14", "--poker-summary-dir", pilot / "analysis",
+                    "--poker-holm-dir", pilot / "holm", "--out", out) == 0
+    data = read_json(out / "headline.json")
+    [fam] = data["poker"]["families"]
+    assert [r["bot"] for r in fam["rows"]] == ["calling_station", "rock"]
+    assert all(r["p_holm"] is not None for r in fam["rows"])
+    assert fam["holm"]["source"] == str(pilot / "holm" / "holm.json")
+    assert {r["source"] for r in data["memory"]} == {str(pilot / "analysis" / "summary.json")}

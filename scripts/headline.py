@@ -12,10 +12,17 @@ Reads:
                                           holm.json (plain vs memory), tools/summary.json and
                                           tools/holm.json (tools vs tools_memory)
     --poker-14b-dir (results/poker_qwen2.5-14b)   the same layout for qwen2.5:14b
+    --poker-summary-dir, --poker-holm-dir   the 7b plain/memory summary.json and holm.json, when
+                                          they are not in --poker-dir (e.g. the Mac pilot's
+                                          analysis/ and holm/ folders)
 
 Writes to --out (default results/headline/):
     headline.md      the tables
     headline.json    the same numbers, machine-readable
+    blackjack_ev_loss.png/.pdf, poker_exploit_diff.png/.pdf   16:9 slide charts
+
+A missing report, family or file is skipped with a printed note; with no blackjack report and no
+poker family at all it exits 2.
 """
 
 import argparse
@@ -381,16 +388,24 @@ def poker_chart(families: list[dict[str, Any]], out: Path) -> dict[str, Any]:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--blackjack-dir", type=Path, default=Path("results/blackjack"))
-    parser.add_argument("--poker-dir", type=Path, default=Path("results/poker"))
-    parser.add_argument("--poker-14b-dir", type=Path, default=Path("results/poker_qwen2.5-14b"))
-    parser.add_argument("--out", type=Path, default=Path("results/headline"))
+    parser.add_argument("--blackjack-dir", type=Path, default=Path("results/blackjack"),
+                        help="the ablation report's folder, with report.json (default: %(default)s)")
+    parser.add_argument("--poker-dir", type=Path, default=Path("results/poker"),
+                        help="7b poker analysis root (default: %(default)s)")
+    parser.add_argument("--poker-14b-dir", type=Path, default=Path("results/poker_qwen2.5-14b"),
+                        help="14b poker analysis root (default: %(default)s)")
+    parser.add_argument("--poker-summary-dir", type=Path, default=None,
+                        help="where the 7b plain/memory summary.json is, if not in --poker-dir")
+    parser.add_argument("--poker-holm-dir", type=Path, default=None,
+                        help="where the 7b plain/memory holm.json is, if not in --poker-dir")
+    parser.add_argument("--out", type=Path, default=Path("results/headline"),
+                        help="output folder (default: %(default)s)")
     args = parser.parse_args(argv)
 
     notes: list[str] = []
     bj = blackjack_numbers(args.blackjack_dir, notes)
     families, memory = [], []
-    for spec in poker_families(args.poker_dir, args.poker_14b_dir):
+    for spec in poker_families(args.poker_dir, args.poker_14b_dir, args.poker_summary_dir, args.poker_holm_dir):
         fam = family_numbers(spec, notes)
         if fam:
             families.append(fam)
