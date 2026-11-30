@@ -536,7 +536,8 @@ def _transcript_header(names: dict[str, str], n_hands: int, seed: int, memory: b
         f"Seed {seed}, {n_hands} hands, memory {'on' if memory else 'off'}. "
         "A showcase replay only: no stats are claimed from it.\n\n"
         f"Seats: {seating}. The model sees its opponents by seat only, never by bot name. "
-        "Stacks reset to 200 chips (100 big blinds) every hand; blinds 1/2.\n"
+        f"Stacks reset to {STARTING_STACK} chips ({STARTING_STACK // BIG_BLIND} big blinds) every hand; "
+        f"blinds {SMALL_BLIND}/{BIG_BLIND}.\n"
     )
 
 

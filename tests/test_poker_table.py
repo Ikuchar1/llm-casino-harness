@@ -277,5 +277,15 @@ def test_when_everyone_left_is_all_in_the_transcript_prints_one_board_run_out_li
     assert flop_shove.count("(all-in, board run out) [Ks 4c 9s Js 6h]") == 1
 
 
+def test_the_transcript_header_states_the_stacks_and_blinds_from_the_engine_settings(tmp_path, monkeypatch):
+    import poker.table as table
+    monkeypatch.setattr(table, "STARTING_STACK", 400)
+    monkeypatch.setattr(table, "SMALL_BLIND", 2)
+    monkeypatch.setattr(table, "BIG_BLIND", 4)
+    header = table._transcript_header({"Seat 1": "fake:1b"}, n_hands=1, seed=9, memory=False)
+
+    assert "Stacks reset to 400 chips (100 big blinds) every hand; blinds 2/4." in header
+
+
 def _rest(used):
     return [rank + suit for rank in "23456789TJQKA" for suit in "cdhs" if rank + suit not in used]
