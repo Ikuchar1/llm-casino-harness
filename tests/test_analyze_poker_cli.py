@@ -203,6 +203,21 @@ def test_a_memory_run_gets_lock_in_contradictions_correct_reads_and_drops_and_a_
     assert notes["correct_read"]["k"] == 0
 
 
+def test_summary_csv_reports_censored_lock_in_reads_apart_from_the_ended_mean(tmp_path, monkeypatch, capsys):
+    memory_dir = play(monkeypatch, tmp_path / "memory", setup="memory", bot="rock")
+    held = {"text": "folds to bets", "for_count": 3, "against_count": 5, "opportunity_key": "faced_bet.fold",
+            "status": "TENTATIVE", "shown_text": "folded when facing a bet 3 of 8 times — TENTATIVE"}
+    write_memory_events(memory_dir, [memory_event(6, 0, [held]), memory_event(10, 1, [held])])
+    out = tmp_path / "results"
+
+    assert load_script("analyze_poker").main([str(memory_dir), "--out", str(out)]) == 0
+
+    assert "1 censored, 4.0 hands so far" in capsys.readouterr().out
+    (row,) = list(csv.DictReader((out / "summary.csv").open()))
+    assert (row["lock_in_contrary_reads"], row["lock_in_censored"], row["lock_in_mean_hands"]) == ("1", "1", "")
+    assert row["lock_in_censored_mean_hands"] == "4.0"
+
+
 def test_a_run_against_a_leak_bot_reports_its_exploit_rate_and_the_control_reports_none(
         tmp_path, monkeypatch, capsys):
     maniac = play(monkeypatch, tmp_path / "maniac")

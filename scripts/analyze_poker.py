@@ -98,7 +98,8 @@ def print_run(summary: dict[str, Any]) -> None:
               f"contradicted {_rate(notes['contradiction'])}; "
               f"correct reads {'n/a' if correct is None else _rate(correct)}")
         print(f"  lock-in: {lock['contrary_reads']} of {len(lock['reads'])} reads held contrary counts "
-              f"({lock['censored']} censored), mean {_num(lock['mean_hands_locked'])} hands; "
+              f"(mean {_num(lock['mean_hands_locked'])} hands over the ended ones; {lock['censored']} censored, "
+              f"{_num(lock['censored_mean_hands_locked'])} hands so far); "
               f"drops unlisted {drops['unlisted']}, duplicate {drops['duplicate']}, mismatch {drops['mismatch']}")
 
 
@@ -175,6 +176,8 @@ def csv_row(summary: dict[str, Any]) -> dict[str, Any]:
                     "correct_read_rate": (notes["correct_read"] or {}).get("rate"),
                     "lock_in_contrary_reads": notes["lock_in"]["contrary_reads"],
                     "lock_in_mean_hands": notes["lock_in"]["mean_hands_locked"],
+                    "lock_in_censored": notes["lock_in"]["censored"],
+                    "lock_in_censored_mean_hands": notes["lock_in"]["censored_mean_hands_locked"],
                     **{f"dropped_{kind}": count for kind, count in notes["drops"].items()}})
     return row
 
