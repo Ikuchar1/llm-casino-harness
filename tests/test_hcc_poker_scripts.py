@@ -242,6 +242,10 @@ def test_a_match_job_stops_with_the_pip_command_when_pokerkit_is_missing(tmp_pat
 
 
 SETUP_MD = REPO_ROOT / "hcc" / "setup.md"
+# The Mac side runs in the worktree that holds this branch (the main checkout is on main, without the
+# analysis scripts), with the main checkout's venv (the worktree has none).
+MAC_REPO = "~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase"
+MAC_PY = "~/Desktop/projects/llm-casino-harness/.venv/bin/python"
 RUN_DIR = re.compile(r"results/poker_runs/qwen2\.5-\d+b/[a-z_]+/[a-z_]+")
 
 
@@ -311,7 +315,7 @@ def test_the_poker_copy_back_packs_every_run_folder_and_analysis_output_and_prin
     assert all(is_packed(path) for path in submitted_run_dirs() | outs)
     scp_lines = [" ".join(c) for c in commands if c[:2] == ["echo", '"scp']]
     for tar in tars:
-        assert any(f"$PWD/{tar[2]} ~/Desktop/projects/llm-casino-harness/" in line for line in scp_lines), tar[2]
+        assert any(f"$PWD/{tar[2]} {MAC_REPO}/" in line for line in scp_lines), tar[2]
 
 
 def test_the_poker_commands_in_setup_md_have_no_placeholders_to_fill_in():
@@ -410,3 +414,14 @@ def test_the_blackjack_copy_back_packs_no_poker_folder_so_it_works_before_poker_
 
     assert [path for path in tar[3:] if path.startswith("results/")] == []
     assert len(tar[3:]) == 24
+
+
+def test_every_mac_step_in_setup_md_copies_to_and_runs_in_the_worktree_with_the_main_checkouts_venv():
+    commands = setup_md_commands()
+    mac_cds = [c for c in commands if c[0] == "cd" and c[1].startswith("~")]
+    scp_targets = [c[-1].rstrip('"') for c in commands if c[:2] == ["echo", '"scp']]
+    pythons = [c[0] for c in commands if ".venv" in c[0]]  # HCC steps use $NRDSTOR/envs/bj or the conda env
+
+    assert len(mac_cds) == 3 and all(c == ["cd", MAC_REPO] for c in mac_cds)
+    assert len(scp_targets) == 3 and all(target == MAC_REPO + "/" for target in scp_targets)
+    assert len(pythons) == 2 and all(py == MAC_PY for py in pythons)

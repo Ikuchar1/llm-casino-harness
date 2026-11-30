@@ -89,6 +89,8 @@ A setup or bot word filters what is submitted, e.g. `hcc/submit_poker.sh memory 
 
 ### Analysis
 
+These run from a checkout that has this branch and a `.venv`. Until the branch is merged into `main`, run them in the worktree `~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase` with `~/Desktop/projects/llm-casino-harness/.venv/bin/python` in place of `.venv/bin/python` (the worktree has no `.venv`; see the Mac steps in [hcc/setup.md](hcc/setup.md)).
+
 Blackjack (finds `runs/hcc_*_v3_*_seed2026*` on its own):
 
 ```

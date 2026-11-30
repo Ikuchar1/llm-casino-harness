@@ -209,16 +209,21 @@ tar czf hcc_results_v3.tar.gz \
     runs/hcc_baseline_v3_strat_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_strat_seed2026_qwen2.5-14b \
     runs/hcc_baseline_v3_self_seed2026_qwen2.5-14b runs/hcc_scenarios_v3_self_seed2026_qwen2.5-14b
 tar tzf hcc_results_v3.tar.gz | grep -c metadata.json   # 24
-echo "scp $USER@swan.unl.edu:$PWD/hcc_results_v3.tar.gz ~/Desktop/projects/llm-casino-harness/"
+echo "scp $USER@swan.unl.edu:$PWD/hcc_results_v3.tar.gz ~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase/"
 ```
 
 `$NRDSTOR`, `$USER` and `$PWD` only exist on HCC, so the last line prints the copy command with
 your HCC username and the full work-storage path filled in. Paste that printed line into a Mac
-terminal (it asks for your HCC password and Duo), then unpack in the Mac repo root; the archive
-holds `runs/...` paths, so they land where the analysis scripts look:
+terminal (it asks for your HCC password and Duo). It copies into the Mac worktree that holds this
+branch, `~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase`, not the main checkout
+`~/Desktop/projects/llm-casino-harness`: that one is on `main`, which has no
+`scripts/ablation_report.py`, `headline.py` or `analyze_poker.py` (merging the branch into `main`
+first works too). The worktree has no `.venv` of its own, so the Mac steps call the main
+checkout's `~/Desktop/projects/llm-casino-harness/.venv/bin/python`. Unpack in the worktree; the
+archive holds `runs/...` paths, so they land where the analysis scripts look:
 
 ```bash
-cd ~/Desktop/projects/llm-casino-harness
+cd ~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase
 tar xzf hcc_results_v3.tar.gz
 ```
 
@@ -430,7 +435,7 @@ analysis (summaries, compares, `holm.json`, figures) into one file in the repo r
 cd $NRDSTOR/llm-casino-harness
 tar czf hcc_poker_qwen2.5-7b.tar.gz results/poker_runs/qwen2.5-7b results/poker
 tar tzf hcc_poker_qwen2.5-7b.tar.gz | grep -c metadata.json   # 8 matches, or 16 with the tools ones
-echo "scp $USER@swan.unl.edu:$PWD/hcc_poker_qwen2.5-7b.tar.gz ~/Desktop/projects/llm-casino-harness/"
+echo "scp $USER@swan.unl.edu:$PWD/hcc_poker_qwen2.5-7b.tar.gz ~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase/"
 ```
 
 and, if the 14b ran, the 14b ones:
@@ -439,15 +444,15 @@ and, if the 14b ran, the 14b ones:
 cd $NRDSTOR/llm-casino-harness
 tar czf hcc_poker_qwen2.5-14b.tar.gz results/poker_runs/qwen2.5-14b results/poker_qwen2.5-14b
 tar tzf hcc_poker_qwen2.5-14b.tar.gz | grep -c metadata.json   # 8 matches, or 16 with the tools ones
-echo "scp $USER@swan.unl.edu:$PWD/hcc_poker_qwen2.5-14b.tar.gz ~/Desktop/projects/llm-casino-harness/"
+echo "scp $USER@swan.unl.edu:$PWD/hcc_poker_qwen2.5-14b.tar.gz ~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase/"
 ```
 
 As with blackjack, paste each printed `scp` line into a Mac terminal (HCC password and Duo), then
-unpack in the Mac repo root; the archives hold `results/...` paths, so they land where the analysis
+unpack in the Mac worktree; the archives hold `results/...` paths, so they land where the analysis
 scripts look:
 
 ```bash
-cd ~/Desktop/projects/llm-casino-harness
+cd ~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase
 tar xzf hcc_poker_qwen2.5-7b.tar.gz
 tar xzf hcc_poker_qwen2.5-14b.tar.gz
 ```
@@ -459,9 +464,9 @@ The blackjack tar holds the run folders, not the report, so the first line below
 on the Mac (it finds the same 24 `runs/hcc_*_v3_*_seed2026*` folders on its own):
 
 ```bash
-cd ~/Desktop/projects/llm-casino-harness
-.venv/bin/python scripts/ablation_report.py --label v3 --out results/blackjack
-.venv/bin/python scripts/headline.py --out results/headline
+cd ~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase
+~/Desktop/projects/llm-casino-harness/.venv/bin/python scripts/ablation_report.py --label v3 --out results/blackjack
+~/Desktop/projects/llm-casino-harness/.venv/bin/python scripts/headline.py --out results/headline
 ```
 
 It writes `results/headline/headline.md` (blackjack EV loss per config, one poker table per family
