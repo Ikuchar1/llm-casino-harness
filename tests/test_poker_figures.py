@@ -122,3 +122,16 @@ def test_plot_poker_exits_2_on_two_runs_of_one_setup_against_one_bot(tmp_path, m
     assert load_script("plot_poker").main([str(first), str(second), "--out", str(tmp_path / "f")]) == 2
     assert "plain vs rock" in capsys.readouterr().err
 
+
+
+def test_an_all_right_block_still_gets_a_band_from_the_wilson_floor_and_its_spot_count():
+    # pilot memory_rock, last block: 10 of 10 spots right, bootstrap interval [100%, 100%]
+    from analysis import poker_metrics as pm
+    from analysis.stats import Proportion
+
+    block = pm.ExploitBlock(900, 999, pm.ExploitRate(Proportion(10, 10), 1.0, 1.0, pairs=5))
+
+    rate, low, high, spots = pf.block_band(block)
+
+    assert (rate, high, spots) == (1.0, 1.0, 10)
+    assert 0.6 < low < 0.8  # Wilson 95% low for 10/10 is about 0.72

@@ -6,7 +6,8 @@ set of plain runs only, memory runs only, or all four setups works.
 - exploit_by_bot: the exploit rate (poker_metrics.exploit_rate_ci) per leak bot and setup,
   with its seed-pair bootstrap 95% interval.
 - exploit_over_match: the exploit rate per block of hands (poker_metrics.block_size), one
-  panel per leak bot, a line and 95% band per setup.
+  panel per leak bot, a line and 95% band per setup (block_band), each point labelled with
+  its block's spot count.
 - bb100_by_bot: bb/100 per bot and setup, mean ± 1.96 SE over seed pairs.
 - memory_timeline: per memory run, each read's key across the rewrites: CONFIRMED (filled)
   or TENTATIVE (hollow), a red cross where the model's text contradicts the read's evidence
@@ -184,6 +185,16 @@ def exploit_by_bot(runs: dict[tuple[str, str], PokerRun], out: Path) -> list[Pat
 # (b) exploit rate over the match --------------------------------------------------------
 
 
+def block_band(block: pm.ExploitBlock) -> tuple[float, float, float, int]:
+    """(rate, low, high, spots) for one block. The band is the seed-pair bootstrap interval
+    widened to at least the Wilson 95% interval, so a block of all-right (or all-wrong) spots,
+    whose bootstrap interval has zero width, still shows how few spots it rests on."""
+    rate = block.exploit.rate
+    if not rate.n:
+        return math.nan, math.nan, math.nan, 0
+    return rate.k / rate.n, min(block.exploit.low, rate.low), max(block.exploit.high, rate.high), rate.n
+
+
 def exploit_over_match(runs: dict[tuple[str, str], PokerRun], out: Path) -> list[Path]:
     bots = _leak_bots(_order({bot for _, bot in runs}, BOT_ORDER))
     if not bots:
@@ -201,11 +212,13 @@ def exploit_over_match(runs: dict[tuple[str, str], PokerRun], out: Path) -> list
                 sizes.add(size)
                 blocks = pm.exploit_rate_by_block(run.run.decisions, bot, run.n_hands, size)
                 xs = [(b.first_hand + b.last_hand + 1) / 2 for b in blocks]
-                ys = [b.exploit.rate.k / b.exploit.rate.n if b.exploit.rate.n else math.nan for b in blocks]
-                lows = [b.exploit.low for b in blocks]
-                highs = [b.exploit.high for b in blocks]
+                ys, lows, highs, spots = zip(*[block_band(b) for b in blocks]) if blocks else ((), (), (), ())
                 ax.fill_between(xs, lows, highs, color=_color(setup), alpha=0.14, linewidth=0)
                 ax.plot(xs, ys, color=_color(setup), linewidth=1.3, marker="o", markersize=2.5)
+                for x, y, n in zip(xs, ys, spots):
+                    if n:
+                        ax.annotate(str(n), (x, y), xytext=(0, 3), textcoords="offset points", ha="center",
+                                    va="bottom", fontsize=5, color=_color(setup))
             ax.set_title(_label(BOT_LABELS, bot), loc="left")
             ax.set_xlabel("Hand")
             _percent_axis(ax)
@@ -215,7 +228,8 @@ def exploit_over_match(runs: dict[tuple[str, str], PokerRun], out: Path) -> list
         block = (f"{max(sizes)} hands" if len(sizes) == 1
                  else f"{max(sizes)} hands ({', '.join(str(s) for s in sorted(sizes)[:-1])} in shorter runs)")
         _header(fig, "Exploit rate over the match",
-                f"Per block of {block}; band = 95% bootstrap interval over the block's seed pairs",
+                f"Per block of {block}, labelled with its spot count; band = 95% bootstrap interval over "
+                "the block's seed pairs, at least the Wilson interval",
                 _setup_handles(setups), panel_titles=True)
         fig.subplots_adjust(wspace=0.12)
         return _save(fig, out / "exploit_over_match")
