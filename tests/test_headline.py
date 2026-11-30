@@ -182,3 +182,20 @@ def test_the_tools_and_14b_families_get_their_own_tables_and_a_partial_holm_or_m
     assert "note: poker qwen2.5:14b, plain vs memory: no compare for maniac" in printed
     assert "note: poker qwen2.5:14b, tools vs tools_memory: no " in printed
     assert any("no compare for maniac" in note for note in read_json(tmp_path / "headline.json")["notes"])
+
+
+def test_each_family_has_one_line_on_the_control_from_its_compare(repo, written):
+    path = repo / "results" / "poker" / "compare_control" / "comparison.json"
+    comparison = read_json(path)
+    control = family(written, SMALL, ["plain", "memory"])["control"]
+    assert control["source"] == str(path)
+    assert control["bb_per_100_difference"] == comparison["bb_per_100_difference"]
+    assert control["bootstrap_p"] == comparison["bootstrap_p"]
+    assert control["habits"]["bluff_rate"]["difference"] == comparison["habits"]["bluff_rate"]["difference"]
+    assert "call_down_rate" not in control["habits"]  # no spots, no difference
+    bb = comparison["bb_per_100_difference"]
+    section = written["md"].split("## Poker: qwen2.5:7b, plain vs memory")[1].split("\n## ")[0]
+    line = next(line for line in section.splitlines() if line.startswith("Control"))
+    assert f"bb/100 {bb['mean']:+.1f} [{bb['low']:+.1f}, {bb['high']:+.1f}]" in line
+    assert "bluff_rate" in line and "uncorrected" in line and "poker/compare_control/comparison.json" in line
+    assert family(written, BIG, ["plain", "memory"])["control"] is None

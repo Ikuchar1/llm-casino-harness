@@ -163,8 +163,20 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
             "p": exploit["p"], "pairs": exploit["pairs"], "p_holm": holm_rows.get(bot, {}).get("p_holm"),
             "source": str(path),
         })
+    control = None
+    if CONTROL in compares:
+        path, comparison = compares[CONTROL]
+        control = {
+            "bb_per_100_difference": comparison["bb_per_100_difference"],
+            "bootstrap_p": comparison.get("bootstrap_p"), "pairs": comparison["pairs"],
+            "habits": {habit: {key: diff[key] for key in ("difference", "low", "high", "p", "pairs")}
+                       for habit, diff in comparison.get("habits", {}).items() if diff.get("difference") is not None},
+            "habits_correction": comparison.get("habits_correction"), "source": str(path),
+        }
+    else:
+        notes.append(f"poker {name}: no compare for the control, no control line")
     return {
-        "name": name, "model": family["model"], "setups": family["setups"], "rows": rows,
+        "name": name, "model": family["model"], "setups": family["setups"], "rows": rows, "control": control,
         "holm": {"source": str(holm_path), "partial": holm.get("partial", False), "m": holm.get("m")} if holm else None,
     }
 
@@ -187,6 +199,15 @@ def family_markdown(fam: dict[str, Any]) -> list[str]:
     lines += ["", f"Diff = {b} minus {a} on the same seed pairs. Sources: {', '.join(sources)}."]
     if fam["holm"] and fam["holm"]["partial"]:
         lines.append(f"Holm is partial (m = {fam['holm']['m']}): only the bots listed, not all three.")
+    control = fam["control"]
+    if control:
+        bb = control["bb_per_100_difference"]
+        habits = "; ".join(f"{habit} {_ci(d['difference'], [d['low'], d['high']], _pp)} pp (p {_p(d['p'])})"
+                           for habit, d in control["habits"].items())
+        lines += ["", f"Control (no habit to exploit), {b} minus {a} over {control['pairs']} seed pairs: "
+                      f"bb/100 {bb['mean']:+.1f} [{bb['low']:+.1f}, {bb['high']:+.1f}] "
+                      f"(bootstrap p {_p(control['bootstrap_p'])}); habits, {control['habits_correction']}: "
+                      f"{habits or 'none measured'}. Source: `{control['source']}`."]
     lines.append("")
     return lines
 
