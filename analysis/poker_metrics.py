@@ -503,6 +503,8 @@ class RunComparison:
     exploit: Optional[PairedRateDifference]
     bot: str = ""
     setups: tuple[Optional[str], Optional[str]] = (None, None)  # A's and B's
+    model: Optional[str] = None  # the same in both runs (check_pairable)
+    model_digest: Optional[str] = None  # A's, else B's; never two different ones
 
 
 # Versions inside metadata["memory"] and metadata["tools"] that must match when both runs
@@ -560,7 +562,8 @@ def compare_runs(a: Run, b: Run) -> RunComparison:
                                             _counts_by_pair(b.decisions, HABIT_FUNCTIONS[name], common))
                 for name in _targets(bot)},
         exploit=paired_exploit_difference(a.decisions, b.decisions, bot, common),
-        bot=bot, setups=(a.metadata.get("setup"), b.metadata.get("setup")),
+        bot=bot, setups=(a.metadata.get("setup"), b.metadata.get("setup")), model=a.metadata.get("model"),
+        model_digest=a.metadata.get("model_digest") or b.metadata.get("model_digest"),
     )
 
 
@@ -828,6 +831,8 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
         "b": comparison.b,
         "bot": comparison.bot,
         "setups": list(comparison.setups),
+        "model": comparison.model,
+        "model_digest": comparison.model_digest,
         "pairs": len(comparison.pair_differences),
         "unmatched_pairs": comparison.unmatched_pairs,
         "bb_per_100_difference": _mean(comparison.difference),
@@ -844,12 +849,19 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
 def holm_table(comparisons: list[dict[str, Any]]) -> dict[str, Any]:
     """Holm-adjust the primary test (the exploit difference's p) across bots, from
     summarize_comparison outputs of one family (e.g. memory - plain, one per leak bot).
-    ValueError unless every comparison has this METRICS_VERSION, the same two setups,
-    an exploit difference (not the control), and a bot of its own."""
+    ValueError unless every comparison has this METRICS_VERSION, the same model, model
+    digest and two setups, an exploit difference (not the control), and a bot of its own."""
     versions = {c.get("metrics_version") for c in comparisons}
     if versions != {METRICS_VERSION}:
         raise ValueError(f"every comparison must be from {METRICS_VERSION} (got {sorted(map(str, versions))}); "
                          "re-run --compare")
+    if any("model" not in c or "model_digest" not in c for c in comparisons):
+        raise ValueError("a comparison.json does not record its model and model digest; re-run --compare")
+    for key, label in (("model", "models"), ("model_digest", "model digests")):
+        values = {c[key] for c in comparisons if c[key] is not None}
+        if len(values) > 1:
+            raise ValueError(f"the comparisons are of different {label} ({', '.join(sorted(values))}); "
+                             "Holm is per model and family")
     setups = {tuple(c["setups"]) for c in comparisons}
     if len(setups) != 1:
         raise ValueError(f"the comparisons are of different setups {sorted(setups)}; Holm is per family")

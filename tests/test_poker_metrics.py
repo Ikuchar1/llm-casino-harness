@@ -211,9 +211,9 @@ def test_bb_per_100_is_the_mean_over_seed_pairs_with_a_ci_from_the_pairs_spread(
     assert result.mean.half_width == pytest.approx(1.96 * sd / 3 ** 0.5)
 
 
-def run(name, hands, decisions=(), seeds=(11, 22, 33), bot="calling_station", setup="plain"):
+def run(name, hands, decisions=(), seeds=(11, 22, 33), bot="calling_station", setup="plain", **extra):
     metadata = {"run_id": name, "model": "qwen2.5:7b", "setup": setup, "bot": bot, "seeds": list(seeds),
-                "n_hands": 2 * len(seeds)}
+                "n_hands": 2 * len(seeds), **extra}
     return pm.Run(name=name, metadata=metadata, decisions=list(decisions), hands=list(hands))
 
 
@@ -289,6 +289,52 @@ def test_summarized_habit_differences_are_marked_uncorrected_and_the_exploit_dif
     assert summary["habits_correction"] == "uncorrected"
     assert summary["exploit"]["primary"] is True
     assert "p" in summary["habits"]["value_bet_rate"]
+
+
+def station_summary(**extra):
+    full = [hand(h, 0) for h in range(6)]
+    plain_actions = ["raise_pot", "check", "check", "check", "raise_pot", "raise_pot"]
+    plain = run("plain", full, [decision(NUTS, action, hand_number=h) for h, action in enumerate(plain_actions)],
+                **extra)
+    memory = run("memory", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(6)], setup="memory",
+                 **extra)
+    return pm.summarize_comparison(pm.compare_runs(plain, memory))
+
+
+def family(**extra):
+    """One summarized comparison per leak bot (the station's numbers relabelled, as holm_table reads only the dict)."""
+    summary = station_summary(**extra)
+    return [{**summary, "bot": bot} for bot in ("calling_station", "maniac", "rock")]
+
+
+def test_a_summarized_comparison_records_the_model_and_its_digest():
+    summary = station_summary(model_digest="845dbda0")
+
+    assert (summary["model"], summary["model_digest"]) == ("qwen2.5:7b", "845dbda0")
+
+
+def test_holm_refuses_comparisons_of_different_models():
+    mixed = family()
+    mixed[2] = {**mixed[2], "model": "qwen2.5:14b"}
+
+    with pytest.raises(ValueError, match="qwen2.5:14b"):
+        pm.holm_table(mixed)
+
+
+def test_holm_refuses_comparisons_of_different_model_digests():
+    mixed = family(model_digest="845dbda0")
+    mixed[1] = {**mixed[1], "model_digest": "aaaa1111"}
+
+    with pytest.raises(ValueError, match="digest"):
+        pm.holm_table(mixed)
+
+
+def test_holm_refuses_a_comparison_json_without_the_model_and_asks_for_a_rerun_of_compare():
+    old = family()
+    del old[0]["model"]
+
+    with pytest.raises(ValueError, match="re-run --compare"):
+        pm.holm_table(old)
 
 
 def test_the_paired_comparison_has_no_exploit_difference_against_the_control():
