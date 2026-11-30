@@ -170,10 +170,16 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
             continue
         path, comparison = compares[bot]
         exploit = comparison["exploit"]
+        p_holm = holm_rows.get(bot, {}).get("p_holm")
+        if bot in holm_rows and holm_rows[bot].get("difference") != exploit["difference"]:
+            # holm.json was made from another compare than this one: its p is not this diff's
+            p_holm = None
+            notes.append(f"poker {name}: {holm_path} has a different {bot} exploit difference than {path}, "
+                         f"so no p Holm for {bot}; re-run analyze_poker.py --holm on the current compares")
         rows.append({
             "bot": bot, "a_rate": exploit["before"], "b_rate": exploit["after"],
             "difference": exploit["difference"], "low": exploit["low"], "high": exploit["high"],
-            "p": exploit["p"], "pairs": exploit["pairs"], "p_holm": holm_rows.get(bot, {}).get("p_holm"),
+            "p": exploit["p"], "pairs": exploit["pairs"], "p_holm": p_holm,
             "source": str(path),
         })
     control = None

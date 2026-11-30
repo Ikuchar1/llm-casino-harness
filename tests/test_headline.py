@@ -205,6 +205,34 @@ def test_a_partial_holm_names_the_bots_it_corrected_over_and_the_listed_bot_it_l
     assert "not in the Holm set" not in big
 
 
+def test_a_holm_json_made_from_other_compares_than_the_tables_gives_no_p_holm_and_a_note_to_rerun_it(
+        repo, tmp_path, capsys):
+    """The rock compare was redone (here: against another run) after results/poker/holm.json was made."""
+    poker = repo / "results" / "poker"
+    runs = repo / "results" / "poker_runs" / "qwen2.5-7b"
+    redone = tmp_path / "poker"
+    for bot in ("calling_station", "maniac"):
+        shutil.copytree(poker / f"compare_{bot}", redone / f"compare_{bot}")
+    analyze("--compare", runs / "plain" / "rock", runs / "tools" / "rock", "--out", redone / "compare_rock")
+    holm = {row["bot"]: row for row in read_json(poker / "holm.json")["rows"]}
+    rock = read_json(redone / "compare_rock" / "comparison.json")["exploit"]
+    assert rock["difference"] != holm["rock"]["difference"]
+
+    out = tmp_path / "headline"
+    assert headline(repo, "--poker-dir", redone, "--poker-holm-dir", poker, "--out", out) == 0
+    printed = capsys.readouterr().out
+    fam = family({"json": read_json(out / "headline.json")}, SMALL, ["plain", "memory"])
+    assert {r["bot"]: r["p_holm"] for r in fam["rows"]} == {
+        "calling_station": holm["calling_station"]["p_holm"], "maniac": holm["maniac"]["p_holm"], "rock": None}
+    note = (f"poker qwen2.5:7b, plain vs memory: {poker / 'holm.json'} has a different rock exploit difference "
+            f"than {redone / 'compare_rock' / 'comparison.json'}, so no p Holm for rock; re-run "
+            f"analyze_poker.py --holm on the current compares")
+    assert f"note: {note}" in printed
+    md = (out / "headline.md").read_text(encoding="utf-8")
+    assert next(line for line in md.splitlines() if line.startswith("| Rock |")).endswith("| n/a |")
+    assert f"- {note}" in md
+
+
 def test_each_family_has_one_line_on_the_control_from_its_compare(repo, written):
     path = repo / "results" / "poker" / "compare_control" / "comparison.json"
     comparison = read_json(path)
