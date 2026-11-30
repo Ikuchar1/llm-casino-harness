@@ -1,5 +1,6 @@
 """Tests for the HCC poker submission scripts (hcc/submit_poker.sh, hcc/poker_run.sbatch), run with bash."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -217,3 +218,50 @@ def test_a_match_job_stops_with_the_pip_command_when_pokerkit_is_missing(tmp_pat
     assert "pokerkit is not installed" in result.stderr
     assert f"{tmp_path}/nrdstor/envs/bj/bin/python -m pip install -r requirements.txt" in result.stderr
     assert not calls.exists()
+
+
+SETUP_MD = REPO_ROOT / "hcc" / "setup.md"
+RUN_DIR = re.compile(r"results/poker_runs/qwen2\.5-\d+b/[a-z_]+/[a-z_]+")
+
+
+def poker_commands():
+    """The shell commands in setup.md's poker section, one per entry, backslash continuations joined."""
+    section = SETUP_MD.read_text().split("## Poker headline runs", 1)[1]
+    blocks = re.findall(r"```bash\n(.*?)```", section, re.S)
+    return [line.split("#", 1)[0].split() for block in blocks for line in block.replace("\\\n", " ").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")]
+
+
+def submitted_run_dirs():
+    """Every run folder submit_poker.sh writes, for every setup, on the 7b and with --14b."""
+    dirs = set()
+    for extra in ((), ("--14b",)):
+        result, _ = dry_run(*extra, "plain", "memory", "tools", "tools_memory")
+        dirs |= set(RUN_DIR.findall(result.stdout))
+    return dirs
+
+
+def test_the_run_folders_setup_md_analyzes_are_exactly_the_ones_submit_poker_writes():
+    named = {word for command in poker_commands() if "scripts/analyze_poker.py" in command
+             for word in command if RUN_DIR.fullmatch(word)}
+
+    assert len(submitted_run_dirs()) == 32
+    assert named == submitted_run_dirs()
+
+
+def flag_args(command, flag):
+    """The words after flag up to the next --option."""
+    at = command.index(flag) + 1
+    end = next((i for i in range(at, len(command)) if command[i].startswith("--")), len(command))
+    return command[at:end]
+
+
+def test_each_setup_family_gets_one_holm_over_its_three_leak_bot_compares_and_never_the_control():
+    compares = {flag_args(c, "--out")[0]: tuple(flag_args(c, "--compare")) for c in poker_commands()
+                if "--compare" in c}
+    holms = [[compares[out] for out in flag_args(c, "--holm")] for c in poker_commands() if "--holm" in c]
+
+    expected = [sorted((f"results/poker_runs/{model}/{a}/{bot}", f"results/poker_runs/{model}/{b}/{bot}")
+                       for bot in ("calling_station", "maniac", "rock"))
+                for model in ("qwen2.5-7b", "qwen2.5-14b") for a, b in (("plain", "memory"), ("tools", "tools_memory"))]
+    assert sorted(sorted(pairs) for pairs in holms) == sorted(expected)

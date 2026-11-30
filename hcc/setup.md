@@ -290,6 +290,7 @@ $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_run
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/maniac results/poker_runs/qwen2.5-7b/memory/maniac --out results/poker/compare_maniac
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/memory/rock --out results/poker/compare_rock
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/control results/poker_runs/qwen2.5-7b/memory/control --out results/poker/compare_control
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --holm results/poker/compare_calling_station results/poker/compare_maniac results/poker/compare_rock --out results/poker
 # the opt-in tools and tools_memory matches, once those eight are done:
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py \
     results/poker_runs/qwen2.5-7b/tools/calling_station results/poker_runs/qwen2.5-7b/tools/maniac \
@@ -301,12 +302,17 @@ $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_run
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/maniac results/poker_runs/qwen2.5-7b/tools_memory/maniac --out results/poker/compare_tools_maniac
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/rock results/poker_runs/qwen2.5-7b/tools_memory/rock --out results/poker/compare_tools_rock
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/tools/control results/poker_runs/qwen2.5-7b/tools_memory/control --out results/poker/compare_tools_control
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --holm results/poker/compare_tools_calling_station results/poker/compare_tools_maniac results/poker/compare_tools_rock --out results/poker/tools
 ```
 
 The first writes `results/poker/summary.json` and `summary.csv` for all eight plain and memory
 matches, and the tools one writes the same files to `results/poker/tools/`. Each `--compare`
 gets its own folder because it writes `comparison.json` (memory minus no memory on the same seed pairs)
-and would otherwise overwrite the previous bot's.
+and would otherwise overwrite the previous bot's. The control's `--compare` has no exploit rate (the
+control has no habit to exploit), only the habit differences. Each `--holm` Holm-adjusts the
+exploit rate p-values of one family's three leak-bot compares and writes `holm.json` next to that
+family's summary (`results/poker/holm.json`, `results/poker/tools/holm.json`); it leaves out the
+control because it exits 2 on the control or on the same bot twice.
 
 **Poker figures**, from the same eight run folders (from the repo root):
 
@@ -358,6 +364,7 @@ $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_run
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/maniac results/poker_runs/qwen2.5-14b/memory/maniac --out results/poker_qwen2.5-14b/compare_maniac
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/rock results/poker_runs/qwen2.5-14b/memory/rock --out results/poker_qwen2.5-14b/compare_rock
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/plain/control results/poker_runs/qwen2.5-14b/memory/control --out results/poker_qwen2.5-14b/compare_control
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --holm results/poker_qwen2.5-14b/compare_calling_station results/poker_qwen2.5-14b/compare_maniac results/poker_qwen2.5-14b/compare_rock --out results/poker_qwen2.5-14b
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py \
     results/poker_runs/qwen2.5-14b/tools/calling_station results/poker_runs/qwen2.5-14b/tools/maniac \
     results/poker_runs/qwen2.5-14b/tools/rock results/poker_runs/qwen2.5-14b/tools/control \
@@ -368,8 +375,10 @@ $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_run
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/maniac results/poker_runs/qwen2.5-14b/tools_memory/maniac --out results/poker_qwen2.5-14b/compare_tools_maniac
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/rock results/poker_runs/qwen2.5-14b/tools_memory/rock --out results/poker_qwen2.5-14b/compare_tools_rock
 $NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-14b/tools/control results/poker_runs/qwen2.5-14b/tools_memory/control --out results/poker_qwen2.5-14b/compare_tools_control
+$NRDSTOR/envs/bj/bin/python scripts/analyze_poker.py --holm results/poker_qwen2.5-14b/compare_tools_calling_station results/poker_qwen2.5-14b/compare_tools_maniac results/poker_qwen2.5-14b/compare_tools_rock --out results/poker_qwen2.5-14b/tools
 ```
 
 The 14b summaries go to `results/poker_qwen2.5-14b/` (plain and memory) and
 `results/poker_qwen2.5-14b/tools/` (tools and tools_memory), so they never overwrite the 7b
-`results/poker/`. Each `--compare` is memory minus no memory on the same seed pairs.
+`results/poker/`. Each `--compare` is memory minus no memory on the same seed pairs, and the two
+`holm.json` files land in `results/poker_qwen2.5-14b/` and `results/poker_qwen2.5-14b/tools/`.
