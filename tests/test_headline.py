@@ -199,3 +199,27 @@ def test_each_family_has_one_line_on_the_control_from_its_compare(repo, written)
     assert f"bb/100 {bb['mean']:+.1f} [{bb['low']:+.1f}, {bb['high']:+.1f}]" in line
     assert "bluff_rate" in line and "uncorrected" in line and "poker/compare_control/comparison.json" in line
     assert family(written, BIG, ["plain", "memory"])["control"] is None
+
+
+def test_the_memory_table_gives_each_memory_runs_correct_read_contradicted_and_lock_in_from_the_summary(
+        repo, written):
+    path = repo / "results" / "poker" / "summary.json"
+    runs = {run["bot"]: run for run in read_json(path)["runs"] if run["setup"] == "memory"}
+    rows = [r for r in written["json"]["memory"] if (r["model"], r["setup"]) == (SMALL, "memory")]
+    assert [r["bot"] for r in rows] == list(BOTS)
+    for r in rows:
+        memory = runs[r["bot"]]["memory"]
+        assert r["correct_read"] == memory["correct_read"]
+        assert r["contradiction"] == memory["contradiction"]
+        lock_in = memory["lock_in"]
+        assert r["lock_in"] == {key: lock_in[key] for key in
+                                ("contrary_reads", "mean_hands_locked", "censored", "censored_mean_hands_locked")}
+        assert r["source"] == str(path)
+    assert {(r["model"], r["setup"]) for r in written["json"]["memory"]} == {
+        (SMALL, "memory"), (SMALL, "tools_memory"), (BIG, "memory")}
+    section = written["md"].split("## Memory")[1].split("\n## ")[0]
+    rock = runs["rock"]["memory"]
+    line = next(line for line in section.splitlines() if line.startswith("| qwen2.5:7b | memory | Rock |"))
+    assert f"{100 * rock['correct_read']['rate']:.1f}% ({rock['correct_read']['k']}/{rock['correct_read']['n']})" in line
+    assert f"{rock['contradiction']['k']}/{rock['contradiction']['n']}" in line
+    assert "poker/summary.json" in section and "poker/tools/summary.json" in section

@@ -212,6 +212,58 @@ def family_markdown(fam: dict[str, Any]) -> list[str]:
     return lines
 
 
+LOCK_IN_KEYS = ("contrary_reads", "mean_hands_locked", "censored", "censored_mean_hands_locked")
+BOT_ORDER = (*LEAK_BOTS, CONTROL)
+
+
+def memory_numbers(family: dict[str, Any], present: bool, notes: list[str]) -> list[dict[str, Any]]:
+    """The memory metrics of the family's memory setup (memory, tools_memory), one row per bot."""
+    path = family["summary_dir"] / "summary.json"
+    summary = _read_json(path)
+    if summary is None:
+        if present:
+            notes.append(f"poker {family_name(family)}: no {path}, no memory rows")
+        return []
+    setup = family["setups"][1]
+    runs = [run for run in summary["runs"] if run.get("setup") == setup and run.get("memory")]
+    runs.sort(key=lambda run: BOT_ORDER.index(run["bot"]) if run["bot"] in BOT_ORDER else len(BOT_ORDER))
+    return [{"model": run["model"], "setup": setup, "bot": run["bot"],
+             "correct_read": run["memory"]["correct_read"], "contradiction": run["memory"]["contradiction"],
+             "lock_in": {key: run["memory"]["lock_in"].get(key) for key in LOCK_IN_KEYS},
+             "rewrites": run["memory"].get("rewrites"), "source": str(path)} for run in runs]
+
+
+def _count(rate: Optional[dict[str, Any]]) -> str:
+    if not rate:
+        return "n/a"
+    if rate.get("rate") is None:
+        return f"n/a ({rate['k']}/{rate['n']})"
+    return f"{100 * rate['rate']:.1f}% ({rate['k']}/{rate['n']})"
+
+
+def _hands(value: Optional[float]) -> str:
+    return "n/a" if value is None else f"{value:.1f}"
+
+
+def memory_markdown(rows: list[dict[str, Any]]) -> list[str]:
+    lines = ["## Memory: the notes' reads", "",
+             "| Model | Setup | Bot | Correct read | Contradicted | Lock-in: contrary reads | "
+             "Mean hands locked | Censored |",
+             "|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lock = r["lock_in"]
+        lines.append(f"| {r['model']} | {r['setup']} | {BOT_LABELS.get(r['bot'], r['bot'])} | "
+                     f"{_count(r['correct_read'])} | {_count(r['contradiction'])} | {lock['contrary_reads']} | "
+                     f"{_hands(lock['mean_hands_locked'])} | {lock['censored']} |")
+    sources = sorted({r["source"] for r in rows})
+    lines += ["", "Correct read: share of the model's decisions whose notes held a CONFIRMED read of the bot's "
+                  "true habit (n/a for the control). Contradicted: share of reads whose own text points the other "
+                  "way from their evidence. Lock-in: reads held while their evidence pointed the other way; mean "
+                  "hands locked over those that ended; censored: still held at the last rewrite. "
+                  f"Sources: {', '.join(f'`{s}`' for s in sources)}.", ""]
+    return lines
+
+
 # --- main --------------------------------------------------------------------------
 
 
@@ -225,17 +277,24 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     notes: list[str] = []
     bj = blackjack_numbers(args.blackjack_dir, notes)
-    families = [fam for fam in (family_numbers(f, notes) for f in poker_families(args.poker_dir, args.poker_14b_dir))
-                if fam]
+    families, memory = [], []
+    for spec in poker_families(args.poker_dir, args.poker_14b_dir):
+        fam = family_numbers(spec, notes)
+        if fam:
+            families.append(fam)
+        memory += memory_numbers(spec, fam is not None, notes)
 
     lines = ["# Headline numbers", ""]
     if bj:
         lines += blackjack_markdown(bj)
     for fam in families:
         lines += family_markdown(fam)
+    if memory:
+        lines += memory_markdown(memory)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "headline.md").write_text("\n".join(lines), encoding="utf-8")
-    data = {"blackjack": bj, "poker": {"families": families} if families else None, "notes": notes}
+    data = {"blackjack": bj, "poker": {"families": families} if families else None, "memory": memory,
+            "notes": notes}
     (args.out / "headline.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for note in notes:
         print(f"note: {note}")
