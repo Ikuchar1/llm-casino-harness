@@ -83,6 +83,20 @@ def test_a_read_the_model_still_cites_after_the_tally_stops_listing_its_key_is_e
     assert summary["lock_in"]["ended_by"] == {"dropped": 1, "revised": 0, "harness": 1}
 
 
+def test_the_mean_hands_locked_covers_only_ended_reads_and_censored_ones_are_reported_apart():
+    events = [
+        event(6, 0, [read("faced_bet.fold", 3, 4), read("preflop.vpip", 5, 6)]),
+        event(10, 1, [read("preflop.vpip", 8, 9)]),  # faced_bet.fold dropped after 4 hands locked
+        event(40, 2, [read("preflop.vpip", 13, 14)]),  # preflop.vpip still held: 34 hands, censored
+    ]
+
+    lock = mm.summarize_memory(events, [], "control")["lock_in"]
+
+    assert (lock["contrary_reads"], lock["censored"]) == (2, 1)
+    assert lock["mean_hands_locked"] == 4
+    assert lock["censored_mean_hands_locked"] == 34
+
+
 # Reads qwen2.5:7b wrote in the memory-v4 and memory-v5 smoke runs: (text, key, for, against, contradicts).
 SMOKE_READS = [
     ("never folds to bets", "faced_bet.fold", 10, 1, True),  # v4 rock, the case that motivated memory-v5

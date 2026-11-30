@@ -335,6 +335,8 @@ def summarize_memory(events: list[Event], decisions: list[dict[str, Any]], bot: 
     """Every memory metric for one run, as plain JSON-ready values."""
     reads = lock_in(events)
     locked = [read for read in reads if read.hands_locked is not None]
+    ended = [read.hands_locked for read in locked if not read.censored]
+    censored = [read.hands_locked for read in locked if read.censored]
     return {
         "memory_version": memory_version,
         "rewrites": len(events),
@@ -342,8 +344,10 @@ def summarize_memory(events: list[Event], decisions: list[dict[str, Any]], bot: 
             "reads": [vars(read) for read in reads],
             "contrary_reads": len(locked),
             "ended_by": {how: sum(read.ended_by == how for read in reads) for how in ("dropped", "revised", "harness")},
-            "censored": sum(read.censored for read in locked),
-            "mean_hands_locked": sum(read.hands_locked for read in locked) / len(locked) if locked else None,
+            "censored": len(censored),
+            # over the reads whose lock-in ended; a censored read's hands are only a lower bound
+            "mean_hands_locked": sum(ended) / len(ended) if ended else None,
+            "censored_mean_hands_locked": sum(censored) / len(censored) if censored else None,
         },
         "contradiction": _proportion(contradiction_rate(events)),
         "contradiction_by_rewrite": [
