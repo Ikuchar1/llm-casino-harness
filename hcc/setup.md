@@ -121,6 +121,9 @@ for its model's pull job (`--dependency=afterok`). The run jobs also pull only i
 because an unconditional pull can fetch new weights behind the same tag (a changed digest stops
 a resume). If a pull job fails, the jobs waiting on it stay pending with `DependencyNeverSatisfied`:
 `scancel` them, fix the pull, and submit again.
+A pull that reaches 100% then fails with `rename .../blobs/sha256-...-partial ...: no such file or
+directory` means another job's `ollama serve` pruned the in-progress download at startup; the scripts
+now export `OLLAMA_NOPRUNE=1` to prevent this, so just resubmit the pull.
 
 **Smoke** (`--smoke`): one `hcc/smoke_configs.sbatch` job per model (1.5 h limit) that runs every
 config for 20 natural hands and the first 10 scenarios, seed 2026, into

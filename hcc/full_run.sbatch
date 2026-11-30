@@ -69,6 +69,8 @@ ollama --version || true  # warns that no server is running yet; the client vers
 
 # Keep model weights on $NRDSTOR ($HOME is small).
 export OLLAMA_MODELS=$NRDSTOR/OLLAMA_MODELS
+# Shared model dir: without this, other jobs' `ollama serve` startup prune deletes in-progress (-partial) pulls.
+export OLLAMA_NOPRUNE=1
 mkdir -p "$OLLAMA_MODELS"
 
 # Per-job port so two jobs on one node don't collide. The ollama CLI and the

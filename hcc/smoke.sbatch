@@ -29,6 +29,8 @@ ollama --version || true  # warns that no server is running yet; the client vers
 # Alternative: `module load mldata/1.0` for HCC's pre-downloaded models (it sets the models path itself;
 # then drop this export and the `ollama pull` below if qwen2.5:7b is already there).
 export OLLAMA_MODELS=$NRDSTOR/OLLAMA_MODELS
+# Shared model dir: without this, other jobs' `ollama serve` startup prune deletes in-progress (-partial) pulls.
+export OLLAMA_NOPRUNE=1
 mkdir -p "$OLLAMA_MODELS"
 
 # Per-job port so two jobs on one node don't collide. The ollama CLI and the
