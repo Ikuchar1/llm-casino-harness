@@ -12,7 +12,7 @@
 7. The exploit rate, the primary metric (docs/poker-plan.md, "Analysis"): of the model's
    decisions in any targeted habit's subset, the share that moved every such habit the
    target's way (EXPLOIT_JUDGES overrides a habit's judge for the station's weak hands and
-   the rock's bets), with a seed-pair bootstrap interval, overall and per block of hands
+   the maniac's and rock's bets), with a seed-pair bootstrap interval, overall and per block of hands
    (none for the control). compare_runs gives its paired difference B - A with a seed-pair
    bootstrap CI and p; holm_table Holm-adjusts those p across bots. The habit differences
    use the same bootstrap and are uncorrected.
@@ -45,7 +45,8 @@ AGGRESSIVE = (RAISE_HALF_POT, RAISE_POT, ALL_IN, RAISE_TWO_THIRDS_POT, MIN_RAISE
 # Bumped whenever a metric's definition changes, so numbers from before and after can't be confused.
 # v2 (2026-11-29): the station's and rock's exploit-rate spots, the seed-pair bootstrap for
 # paired differences, and the stricter pairing guards.
-METRICS_VERSION = "poker-metrics-v2"
+# v3 (2026-11-30): folding a hand under BLUFF_EQUITY to the maniac's bet or raise is right.
+METRICS_VERSION = "poker-metrics-v3"
 
 EQUITY_SAMPLES = 500  # Monte Carlo samples per spot, as the control bot uses (about 0.02 standard error)
 BLUFF_EQUITY = 0.30  # a bet or raise below this equity vs random is a bluff
@@ -633,9 +634,20 @@ def folds_weak_continues_strong(row: Row) -> Optional[bool]:
     return (row["action"] == FOLD) == (equity(row) < ROCK_FOLD_EQUITY)
 
 
+def continues_unless_air(row: Row) -> Optional[bool]:
+    """Maniac, the fold side of the exploit rate (poker-metrics-v3, decided 2026-11-30): a
+    spot is a decision facing the maniac's bet or raise; it is right when the model did not
+    fold, or folded a hand under BLUFF_EQUITY (the station's weak-hand cutoff), wrong otherwise.
+    """
+    if not _faces_bot_bet(row):
+        return None
+    return row["action"] != FOLD or equity(row) < BLUFF_EQUITY
+
+
 # Per bot, the habits whose exploit-rate spots are not simply the habit's own subset.
 EXPLOIT_JUDGES: dict[str, dict[str, SpotJudge]] = {
     "calling_station": {"bluff_rate": weak_hand_declines_to_bet},
+    "maniac": {"fold_to_bet_rate": continues_unless_air},
     "rock": {"fold_to_bet_rate": folds_weak_continues_strong},
 }
 

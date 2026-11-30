@@ -246,9 +246,9 @@ def test_summary_and_comparison_json_carry_the_metrics_version_so_old_and_new_nu
     assert load_script("analyze_poker").main(["--compare", str(plain), str(memory), "--out", str(out)]) == 0
 
     summary = json.loads((out / "summary.json").read_text())
-    assert summary["metrics_version"] == "poker-metrics-v2"
-    assert all(run["metrics_version"] == "poker-metrics-v2" for run in summary["runs"])
-    assert json.loads((out / "comparison.json").read_text())["metrics_version"] == "poker-metrics-v2"
+    assert summary["metrics_version"] == "poker-metrics-v3"
+    assert all(run["metrics_version"] == "poker-metrics-v3" for run in summary["runs"])
+    assert json.loads((out / "comparison.json").read_text())["metrics_version"] == "poker-metrics-v3"
 
 
 def test_compare_reports_the_exploit_rate_difference_with_its_bootstrap_ci_and_p_value(
@@ -305,7 +305,7 @@ def test_holm_adjusts_the_exploit_p_values_of_several_bots_comparisons_and_write
     printed = capsys.readouterr().out
     assert "Holm" in printed and "maniac" in printed and "rock" in printed
     holm = json.loads((out / "holm.json").read_text())
-    assert holm["metrics_version"] == "poker-metrics-v2"
+    assert holm["metrics_version"] == "poker-metrics-v3"
     assert holm["setups"] == ["plain", "memory"]
     rows = {row["bot"]: row for row in holm["rows"]}
     assert set(rows) == {"maniac", "rock", "calling_station"}

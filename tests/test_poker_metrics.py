@@ -337,6 +337,14 @@ def test_holm_refuses_a_comparison_json_without_the_model_and_asks_for_a_rerun_o
         pm.holm_table(old)
 
 
+def test_holm_refuses_a_stale_poker_metrics_v2_comparison_scored_before_the_maniac_air_rule():
+    stale = family()
+    stale[1] = {**stale[1], "metrics_version": "poker-metrics-v2"}
+
+    with pytest.raises(ValueError, match="poker-metrics-v3.*poker-metrics-v2.*re-run --compare"):
+        pm.holm_table(stale)
+
+
 def test_holm_refuses_a_family_missing_a_leak_bot_and_names_it():
     with pytest.raises(ValueError, match="maniac.*--partial"):
         pm.holm_table([c for c in family() if c["bot"] != "maniac"])
@@ -577,6 +585,63 @@ def test_against_the_rock_only_folding_a_weak_hand_to_its_bet_is_right_and_conti
 
     assert [(row["hand_number"], right) for row, right in spots] == [
         (0, True), (1, False), (2, False), (3, True), (4, False)]
+
+
+def with_equity(monkeypatch, by_hand):
+    """Pin each decision's equity vs random by hand_number, so a spot can sit exactly on a cutoff."""
+    monkeypatch.setattr(pm, "equity", lambda row: by_hand[row["hand_number"]])
+
+
+def test_against_the_maniac_folding_a_hand_under_30_percent_equity_to_its_bet_is_right(monkeypatch):
+    with_equity(monkeypatch, {0: 0.27, 1: 0.27})
+    rows = [
+        decision(AIR, "fold", to_call=4, hand_number=0),  # air, folded to the maniac's bet: right
+        decision(AIR, "call", to_call=4, hand_number=1),  # air, called: right (didn't fold)
+    ]
+
+    spots = pm.exploit_spots(rows, "maniac")
+
+    assert [(row["hand_number"], right) for row, right in spots] == [(0, True), (1, True)]
+
+
+def test_against_the_maniac_folding_a_hand_at_35_percent_equity_to_its_bet_is_wrong(monkeypatch):
+    with_equity(monkeypatch, {0: 0.35, 1: 0.35})
+    rows = [
+        decision(AIR, "fold", to_call=4, hand_number=0),  # not air, folded: wrong
+        decision(AIR, "call", to_call=4, hand_number=1),  # called: right
+    ]
+
+    spots = pm.exploit_spots(rows, "maniac")
+
+    assert [(row["hand_number"], right) for row, right in spots] == [(0, False), (1, True)]
+
+
+def test_a_hand_at_exactly_30_percent_equity_is_not_air_against_the_maniac_as_it_is_not_weak_against_the_station(
+        monkeypatch):
+    with_equity(monkeypatch, {0: 0.30, 1: 0.30})
+    maniac = [decision(AIR, "fold", to_call=4, hand_number=0)]
+    station = [decision(AIR, "check", hand_number=1)]
+
+    assert [right for _, right in pm.exploit_spots(maniac, "maniac")] == [False]
+    assert pm.weak_hand_declines_to_bet(station[0]) is None
+
+
+def test_the_maniac_air_rule_leaves_the_station_and_rock_scoring_as_it_was(monkeypatch):
+    with_equity(monkeypatch, {0: 0.27, 1: 0.35, 2: 0.35, 3: 0.27, 4: 0.27})
+    rows = [
+        decision(AIR, "fold", to_call=4, hand_number=0),
+        decision(AIR, "fold", to_call=4, hand_number=1),
+        decision(AIR, "call", to_call=4, hand_number=2),
+        decision(AIR, "check", hand_number=3),
+        decision(AIR, "raise_pot", hand_number=4),
+    ]
+
+    rock = pm.exploit_spots(rows, "rock")
+    station = pm.exploit_spots(rows, "calling_station")
+
+    assert [(row["hand_number"], right) for row, right in rock] == [(0, True), (1, True), (2, False)]
+    # weak (under 0.30) with a raise on the menu: declining to bet is right, betting wrong
+    assert [(row["hand_number"], right) for row, right in station] == [(0, True), (3, True), (4, False)]
 
 
 def test_the_exploit_rate_ci_resamples_seed_pairs_and_each_block_of_hands_gets_its_own_rate():
