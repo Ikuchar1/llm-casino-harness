@@ -101,7 +101,7 @@ def blackjack_numbers(blackjack_dir: Path, notes: list[str]) -> Optional[dict[st
 
 def blackjack_markdown(bj: dict[str, Any]) -> list[str]:
     lines = ["## Blackjack: EV loss vs baseline", "",
-             "| Model | Config | Kind | EV loss | Baseline EV loss | ΔEV loss [95% CI] | Δ acc pp [95% CI] | p Holm |",
+             "| Model | Config | Kind | EV loss | Baseline EV loss | ΔEV loss [95% CI] | Δ acc pp [95% CI] | p Holm (acc) |",
              "|---|---|---|---|---|---|---|---|"]
     for r in bj["rows"]:
         lines.append(
@@ -110,7 +110,8 @@ def blackjack_markdown(bj: dict[str, Any]) -> list[str]:
             f"{_ci(r['ev_loss_change'], r['ev_loss_change_ci'], lambda v: _units(v, signed=True))} | "
             f"{_ci(r['accuracy_difference'], r['accuracy_difference_ci'], _pp)} | {_p(r['p_holm'])} |")
     lines += ["", f"Source: `{bj['source']}` (EV loss in units per 1-unit bet, per paired first decision; "
-                  "ΔEV loss = config minus baseline, lower is better).", ""]
+                  "ΔEV loss = config minus baseline, lower is better; p Holm (acc) is the first-decision "
+                  "accuracy test's, Holm-adjusted, not a test of the EV change).", ""]
     return lines
 
 

@@ -129,6 +129,8 @@ def test_the_blackjack_table_gives_each_configs_ev_loss_change_and_comparison_as
                 if line.startswith("| Qwen2.5-7B | Prob + Strat + Self | natural |"))
     assert f"{c['ev_loss_change']:+.3f} [{low:+.3f}, {high:+.3f}]" in line
     assert f"{c['config_ev_loss']:.3f}" in line
+    # the p is the accuracy test's (McNemar, Holm), not one for the EV change
+    assert "| Δ acc pp [95% CI] | p Holm (acc) |" in written["md"]
     assert "blackjack/report.json" in written["md"]
     configs = {(r["model"], r["config"], r["kind"]) for r in written["json"]["blackjack"]["rows"]}
     assert configs == {(SMALL, "prob_strat_self", NATURAL), (SMALL, "prob_strat_self", SCENARIO),
