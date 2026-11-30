@@ -27,7 +27,7 @@ from functools import lru_cache
 from typing import Any, Callable, Optional
 
 from analysis.loading import NOT_LOGGED, Run
-from analysis.paired import STACK_FIELDS, PairingError, _check_same, _check_same_gpus
+from analysis.paired import STACK_FIELDS, PairingError, _check_same, _check_same_gpus, holm_adjust
 from analysis.stats import MeanCI, Proportion, mean_with_ci
 from poker.engine import ALL_IN, BIG_BLIND, CALL, FOLD, MIN_RAISE, RAISE_HALF_POT, RAISE_POT, RAISE_TWO_THIRDS_POT
 from poker.hands import equity_vs_random
@@ -497,6 +497,8 @@ class RunComparison:
     bootstrap_p: float
     habits: dict[str, PairedRateDifference]
     exploit: Optional[PairedRateDifference]
+    bot: str = ""
+    setups: tuple[Optional[str], Optional[str]] = (None, None)  # A's and B's
 
 
 # Versions inside metadata["memory"] and metadata["tools"] that must match when both runs
@@ -554,6 +556,7 @@ def compare_runs(a: Run, b: Run) -> RunComparison:
                                             _counts_by_pair(b.decisions, HABIT_FUNCTIONS[name], common))
                 for name in _targets(bot)},
         exploit=paired_exploit_difference(a.decisions, b.decisions, bot, common),
+        bot=bot, setups=(a.metadata.get("setup"), b.metadata.get("setup")),
     )
 
 
@@ -819,6 +822,8 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
         "metrics_version": METRICS_VERSION,
         "a": comparison.a,
         "b": comparison.b,
+        "bot": comparison.bot,
+        "setups": list(comparison.setups),
         "pairs": len(comparison.pair_differences),
         "unmatched_pairs": comparison.unmatched_pairs,
         "bb_per_100_difference": _mean(comparison.difference),
@@ -829,4 +834,33 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
         "habits_correction": "uncorrected",
         "habits": {name: _paired(diff) for name, diff in comparison.habits.items()},
         "pair_differences": {str(pair): value for pair, value in comparison.pair_differences.items()},
+    }
+
+
+def holm_table(comparisons: list[dict[str, Any]]) -> dict[str, Any]:
+    """Holm-adjust the primary test (the exploit difference's p) across bots, from
+    summarize_comparison outputs of one family (e.g. memory - plain, one per leak bot).
+    ValueError unless every comparison has this METRICS_VERSION, the same two setups,
+    an exploit difference (not the control), and a bot of its own."""
+    versions = {c.get("metrics_version") for c in comparisons}
+    if versions != {METRICS_VERSION}:
+        raise ValueError(f"every comparison must be from {METRICS_VERSION} (got {sorted(map(str, versions))}); "
+                         "re-run --compare")
+    setups = {tuple(c["setups"]) for c in comparisons}
+    if len(setups) != 1:
+        raise ValueError(f"the comparisons are of different setups {sorted(setups)}; Holm is per family")
+    bots = [c["bot"] for c in comparisons]
+    repeated = sorted({bot for bot in bots if bots.count(bot) > 1})
+    if repeated:
+        raise ValueError(f"more than one comparison against {', '.join(repeated)}")
+    missing = [c["bot"] for c in comparisons if c.get("exploit") is None or c["exploit"]["p"] is None]
+    if missing:
+        raise ValueError(f"no exploit rate p-value for {', '.join(missing)} (the control has no exploit rate)")
+    adjusted = holm_adjust([c["exploit"]["p"] for c in comparisons])
+    return {
+        "metrics_version": METRICS_VERSION,
+        "setups": list(setups.pop()),
+        "test": "exploit rate difference (B - A), seed-pair bootstrap; Holm across the bots listed",
+        "rows": [{"bot": c["bot"], "a": c["a"], "b": c["b"], **{k: v for k, v in c["exploit"].items() if k != "primary"},
+                  "p_holm": p_holm} for c, p_holm in zip(comparisons, adjusted)],
     }

@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
 
@@ -267,3 +269,50 @@ def test_each_runs_summary_prints_its_host_gpu_and_ollama_version(tmp_path, monk
     (only,) = json.loads((out / "summary.json").read_text())["runs"]
     assert (only["hosts"], only["gpus"], only["ollama_version"]) == (
         ["c1201", "c1202"], [["Tesla P100-PCIE-12GB"]], "0.15.6")
+
+
+def compare(monkeypatch, tmp_path, bot):
+    plain = play(monkeypatch, tmp_path / f"plain_{bot}", bot=bot)
+    memory = play(monkeypatch, tmp_path / f"memory_{bot}", setup="memory", bot=bot)
+    out = tmp_path / f"compare_{bot}"
+    assert load_script("analyze_poker").main(["--compare", str(plain), str(memory), "--out", str(out)]) == 0
+    return out
+
+
+def test_holm_adjusts_the_exploit_p_values_of_several_bots_comparisons_and_writes_holm_json(
+        tmp_path, monkeypatch, capsys):
+    dirs = [compare(monkeypatch, tmp_path, bot) for bot in ("maniac", "rock", "calling_station")]
+    capsys.readouterr()
+    out = tmp_path / "holm"
+
+    assert load_script("analyze_poker").main(["--holm", *map(str, dirs), "--out", str(out)]) == 0
+
+    printed = capsys.readouterr().out
+    assert "Holm" in printed and "maniac" in printed and "rock" in printed
+    holm = json.loads((out / "holm.json").read_text())
+    assert holm["metrics_version"] == "poker-metrics-v2"
+    assert holm["setups"] == ["plain", "memory"]
+    rows = {row["bot"]: row for row in holm["rows"]}
+    assert set(rows) == {"maniac", "rock", "calling_station"}
+    raw = [rows[bot]["p"] for bot in ("maniac", "rock", "calling_station")]
+    for bot in rows:
+        assert rows[bot]["p_holm"] >= rows[bot]["p"]
+        assert rows[bot]["p_holm"] == pytest.approx(holm_reference(raw)[list(rows).index(bot)])
+        assert {"difference", "low", "high", "before", "after", "pairs"} <= set(rows[bot])
+
+
+def holm_reference(p_values):
+    from analysis.paired import holm_adjust
+
+    return holm_adjust(p_values)
+
+
+def test_holm_refuses_two_comparisons_against_the_same_bot(tmp_path, monkeypatch, capsys):
+    first = compare(monkeypatch, tmp_path / "a", "maniac")
+    second = compare(monkeypatch, tmp_path / "b", "maniac")
+    capsys.readouterr()
+
+    code = load_script("analyze_poker").main(["--holm", str(first), str(second), "--out", str(tmp_path / "h")])
+
+    assert code == 2
+    assert "maniac" in capsys.readouterr().err
