@@ -292,8 +292,10 @@ def _load_or_new_metadata(out_dir: Path, spec: MatchSpec, seeds: list[int], extr
     """The existing run's metadata (same run_id) when resuming, else a new run's.
 
     A resume must match the run's model, setup, bot, base seed, prompt/parser
-    versions, memory settings and tool versions, and its model_digest when both runs have one (ValueError otherwise, as
-    scripts/run_baseline.py refuses). The pair count may grow: the seed list only appends.
+    versions, memory settings and tool versions, and its model_digest and ollama_version when both
+    runs have one (ValueError otherwise; scripts/run_baseline.py refuses only a digest change, but a
+    poker match is paired across setups, so the Ollama version must hold too). The pair count may
+    grow: the seed list only appends.
     """
     path = out_dir / "metadata.json"
     if not path.exists():
@@ -312,9 +314,10 @@ def _load_or_new_metadata(out_dir: Path, spec: MatchSpec, seeds: list[int], extr
     for key, value in expected.items():
         if metadata.get(key) != value:
             raise ValueError(f"cannot resume {out_dir}: it was run with {key}={metadata.get(key)!r}, not {value!r}")
-    stored, digest = metadata.get("model_digest"), extra.get("model_digest")
-    if stored is not None and digest is not None and stored != digest:
-        raise ValueError(f"cannot resume {out_dir}: model_digest changed since this run started ({stored} -> {digest})")
+    for key in ("model_digest", "ollama_version"):
+        stored, current = metadata.get(key), extra.get(key)
+        if stored is not None and current is not None and stored != current:
+            raise ValueError(f"cannot resume {out_dir}: {key} changed since this run started ({stored} -> {current})")
     metadata.update({"n_pairs": spec.n_pairs, "n_hands": 2 * spec.n_pairs, "seeds": seeds,
                      "git_commit": git_commit()})
     return metadata
