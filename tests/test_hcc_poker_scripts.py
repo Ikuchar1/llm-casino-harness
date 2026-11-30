@@ -47,7 +47,7 @@ def test_a_dry_run_lists_all_eight_matches_after_one_model_pull():
 def test_the_default_7b_dry_run_prints_exactly_the_commands_it_always_has():
     expected_sbatch = ["sbatch --job-name=pk_pull_qwen2.5-7b hcc/pull_model.sbatch qwen2.5:7b"]
     expected_stdout = ["pull   qwen2.5:7b -> job DRYRUN"]
-    for setup, time in (("plain", "08:00:00"), ("memory", "12:00:00")):
+    for setup, time in (("plain", "12:00:00"), ("memory", "16:00:00")):
         for bot in BOTS:
             expected_sbatch.append(f"sbatch --dependency=afterok:DRYRUN --time={time} --job-name=pk_{setup}_{bot} "
                                    f"hcc/poker_run.sbatch {setup} {bot}")
@@ -67,13 +67,13 @@ def test_the_14b_flag_pulls_qwen2_5_14b_and_passes_it_to_every_match_with_twice_
 
     assert result.returncode == 0, result.stderr
     assert lines[0] == "sbatch --job-name=pk_pull_qwen2.5-14b hcc/pull_model.sbatch qwen2.5:14b"
-    times = {"plain": "16:00:00", "memory": "24:00:00", "tools": "48:00:00", "tools_memory": "48:00:00"}
+    times = {"plain": "24:00:00", "memory": "32:00:00", "tools": "64:00:00", "tools_memory": "64:00:00"}
     assert lines[1:] == [
         f"sbatch --dependency=afterok:DRYRUN --time={times[setup]} --job-name=pk_{setup}_{bot}_qwen2.5-14b "
         f"hcc/poker_run.sbatch {setup} {bot} qwen2.5:14b"
         for setup in ("plain", "memory", "tools", "tools_memory") for bot in BOTS
     ]
-    assert "poker  qwen2.5:14b memory vs rock (time 24:00:00) -> job DRYRUN  " \
+    assert "poker  qwen2.5:14b memory vs rock (time 32:00:00) -> job DRYRUN  " \
            "(results/poker_runs/qwen2.5-14b/memory/rock)" in result.stdout.splitlines()
 
 
@@ -86,8 +86,8 @@ def test_memory_matches_get_a_longer_time_limit_than_plain_ones():
     _, lines = dry_run()
 
     run_lines = [line for line in lines if "hcc/poker_run.sbatch" in line]
-    assert all("--time=08:00:00" in line for line in run_lines if "poker_run.sbatch plain" in line)
-    assert all("--time=12:00:00" in line for line in run_lines if "poker_run.sbatch memory" in line)
+    assert all("--time=12:00:00" in line for line in run_lines if "poker_run.sbatch plain" in line)
+    assert all("--time=16:00:00" in line for line in run_lines if "poker_run.sbatch memory" in line)
 
 
 def test_a_filter_submits_only_the_matching_setups_and_bots():
@@ -96,12 +96,12 @@ def test_a_filter_submits_only_the_matching_setups_and_bots():
     assert run_jobs(dry_run("rock", "memory")[1]) == [("memory", "rock")]
 
 
-def test_the_tools_setups_are_opt_in_with_a_24_hour_limit_and_never_in_the_default_submit():
+def test_the_tools_setups_are_opt_in_with_a_32_hour_limit_and_never_in_the_default_submit():
     assert all(setup in ("plain", "memory") for setup, _ in run_jobs(dry_run()[1]))
     _, lines = dry_run("tools", "tools_memory")
 
     assert run_jobs(lines) == [(setup, bot) for setup in ("tools", "tools_memory") for bot in BOTS]
-    assert all("--time=24:00:00" in line for line in lines if "hcc/poker_run.sbatch" in line)
+    assert all("--time=32:00:00" in line for line in lines if "hcc/poker_run.sbatch" in line)
     assert run_jobs(dry_run("tools", "rock")[1]) == [("tools", "rock")]
 
 
@@ -389,3 +389,10 @@ def test_a_blackjack_job_with_its_model_fully_on_the_gpu_warms_it_on_its_port_an
     assert warms == ['-sf http://127.0.0.1:24242/api/generate '
                      '-d {"model": "qwen2.5:14b", "prompt": "", "keep_alive": "30m"}']
     assert "scripts/run_baseline.py" in calls.read_text()
+
+
+def test_every_poker_time_limit_on_either_model_is_within_hcc_s_7_day_maximum():
+    result, lines = dry_run("--14b", "plain", "memory", "tools", "tools_memory")
+    hours = [int(word.split("=")[1].split(":")[0]) for line in lines for word in line.split() if word.startswith("--time=")]
+
+    assert len(hours) == 16 and max(hours) <= 7 * 24

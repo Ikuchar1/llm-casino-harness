@@ -13,12 +13,12 @@
 # pairs (1000 hands) at seed 2026. hcc/submit_poker.sh submits the 8 plain and memory matches,
 # and the tools ones when named. Submit from the repo root:
 #   sbatch hcc/poker_run.sbatch plain calling_station
-#   sbatch --time=12:00:00 hcc/poker_run.sbatch memory rock
+#   sbatch --time=16:00:00 hcc/poker_run.sbatch memory rock
 #   SETUP=memory BOT=rock sbatch hcc/poker_run.sbatch       # same, through the environment
-#   $1 (or SETUP) = harness setup: plain, memory, tools or tools_memory (tools ones: --time=24:00:00)
+#   $1 (or SETUP) = harness setup: plain, memory, tools or tools_memory (memory: --time=16:00:00, tools ones: --time=32:00:00)
 #   $2 (or BOT)   = opponent bot: calling_station, maniac, rock or control
 #   $3 (or MODEL) = Ollama model tag (default qwen2.5:7b), e.g. qwen2.5:14b:
-#   sbatch --time=24:00:00 hcc/poker_run.sbatch memory rock qwen2.5:14b
+#   sbatch --time=32:00:00 hcc/poker_run.sbatch memory rock qwen2.5:14b
 # Output: results/poker_runs/<model>/<setup>/<bot>/, where ':' in the model becomes '-' (e.g. qwen2.5-7b),
 # holding decisions.jsonl, hands.jsonl, metadata.json, and memory.jsonl for the memory setups;
 # plus poker_run.<jobid>.out and ollama_serve.<jobid>.log in the repo root.

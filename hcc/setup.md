@@ -261,12 +261,13 @@ hcc/submit_poker.sh tools                          # the 4 full-tools matches
 hcc/submit_poker.sh tools_memory rock              # one match
 ```
 
-Time limits: 8 h for `plain`, 12 h for `memory`, 24 h for `tools` and `tools_memory` (every
-decision makes two calls, the answer and the re-check, with a longer prompt: about twice memory's
-time). The Mac smoke run took ~20 s/hand (~4 decisions at
-~5 s), so 1000 hands is ~5.6 h even at Mac speed; blackjack ran ~2.3 s/decision on the P100 against
-~3.7 s on the Mac, which puts a plain match nearer 3.5 h. Memory adds a rewrite call every 5 hands
-(~200 longer calls) and a longer prompt, hence 12 h.
+Time limits: 12 h for `plain`, 16 h for `memory`, 32 h for `tools` and `tools_memory`. The Mac
+pilot measured 41.8 s/hand for plain vs calling_station and 47.2 s/hand for memory vs
+calling_station (`results/poker_pilot_mac/*_calling_station.log`; the station matches are the
+slowest). Blackjack ran ~2.3 s/decision on the P100 against ~3.7 s on the Mac (x0.62), so 1000
+hands is ~7.2 h for plain and ~8.2 h for memory on the P100; 12 h and 16 h leave 66% and 96%
+headroom. The tools setups make two calls per decision (the answer and the re-check) with a longer
+prompt, about twice memory's time (~16.3 h), hence 32 h.
 
 **After a timeout**, resubmit just that match with the same command; `run_poker.py` resumes from
 its folder, even halfway through a seed pair (a finished match plays 0 hands):
@@ -274,7 +275,7 @@ its folder, even halfway through a seed pair (a finished match plays 0 hands):
 ```bash
 hcc/submit_poker.sh memory rock
 # or, without the pull job:
-sbatch --time=12:00:00 hcc/poker_run.sbatch memory rock
+sbatch --time=16:00:00 hcc/poker_run.sbatch memory rock
 ```
 
 A match is done when its `hands.jsonl` has 1000 lines and the last session's `status` in
@@ -354,11 +355,11 @@ as they are (`plot_poker.py` takes one run per setup and bot).
 argument, which calls `run_poker.py --model qwen2.5:14b` with
 `--out results/poker_runs/qwen2.5-14b/<setup>/<bot>`. Same GPU (P100), `--mem=16G` and seeds as the
 7b; job names end in `_qwen2.5-14b`. Without `--14b` every command is the 7b one above, unchanged.
-Time limits double: 16 h for `plain`, 24 h for `memory`, 48 h for `tools` and `tools_memory`.
+Time limits double: 24 h for `plain`, 32 h for `memory`, 64 h for `tools` and `tools_memory`.
 Assumption: the only 7b-to-14b ratio on record is blackjack's "roughly twice as slow" per decision
 on the P100 (above), so poker is assumed to scale the same way. Swan's `gpu` partition allows 7 days
 (source: https://hcc.unl.edu/docs/submitting_jobs/partitions/swan_available_partitions.html), so
-the longest limit, 48 h, fits.
+the longest limit, 64 h, fits.
 
 ```bash
 hcc/submit_poker.sh --dry-run --14b                     # 1 pull + the 8 plain and memory matches
@@ -366,7 +367,7 @@ hcc/submit_poker.sh --14b                               # submit them
 hcc/submit_poker.sh --dry-run --14b tools tools_memory  # 1 pull + the 8 tools matches
 hcc/submit_poker.sh --14b tools tools_memory            # submit them
 hcc/submit_poker.sh --14b memory rock                   # resubmit one match after a timeout
-sbatch --time=24:00:00 hcc/poker_run.sbatch memory rock qwen2.5:14b   # same, without the pull job
+sbatch --time=32:00:00 hcc/poker_run.sbatch memory rock qwen2.5:14b   # same, without the pull job
 wc -l results/poker_runs/qwen2.5-14b/*/*/hands.jsonl
 ```
 

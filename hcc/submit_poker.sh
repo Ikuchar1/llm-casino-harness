@@ -29,17 +29,19 @@
 # hcc/poker_run.sbatch as the third argument and ends each job name in _qwen2.5-14b; without it
 # the 7b commands are unchanged.
 #
-# Time limits: 08:00:00 for plain, 12:00:00 for memory, 24:00:00 for tools and tools_memory. The Mac smoke run took about 20 s/hand
-# (~4 decisions at ~5 s), so 1000 hands is ~5.6 h even at Mac speed; a P100 ran blackjack at
-# ~2.3 s/decision vs ~3.7 s on the Mac, which puts a plain match nearer 3.5 h. Memory adds one
-# rewrite call every 5 hands (~200 longer calls) and a longer prompt, so it gets 12 h. The tools
+# Time limits: 12:00:00 for plain, 16:00:00 for memory, 32:00:00 for tools and tools_memory. The
+# Mac pilot measured 41.8 s/hand for plain vs calling_station and 47.2 s/hand for memory vs
+# calling_station (results/poker_pilot_mac/*_calling_station.log; the station matches are the
+# slowest). A P100 ran blackjack at ~2.3 s/decision vs ~3.7 s on the Mac (x0.62), so 1000 hands
+# is ~7.2 h for plain and ~8.2 h for memory; 12 h and 16 h leave 66% and 96% headroom. The tools
 # setups make two calls per decision (the answer, then the re-check) with a longer prompt, about
-# twice memory's time, so they get 24 h. With --14b every limit doubles (16, 24 and 48 h): blackjack
-# measured the 14b at roughly twice the 7b's time per decision on the P100 (hcc/setup.md).
+# twice memory's time (~16.3 h), so they get 32 h. With --14b every limit doubles (24, 32 and 64 h):
+# blackjack measured the 14b at roughly twice the 7b's time per decision on the P100
+# (hcc/setup.md). The longest, 64 h, is within Swan's 7-day gpu-partition maximum.
 #
 # A match that hits its time limit resumes, even halfway through a pair: resubmit just that
 # match with this script and a filter (e.g. `hcc/submit_poker.sh memory rock`) or directly with
-# `sbatch --time=12:00:00 hcc/poker_run.sbatch memory rock`. Same command, same output folder.
+# `sbatch --time=16:00:00 hcc/poker_run.sbatch memory rock`. Same command, same output folder.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -90,18 +92,15 @@ echo "pull   $MODEL -> job $PULL"
 # Same order as the list in the header: setups outer, bots inner (ALL_* order, not argument order).
 for SETUP in "${ALL_SETUPS[@]}"; do
     [[ " ${SETUPS[*]} " == *" $SETUP "* ]] || continue
-    TIME=08:00:00
+    HOURS=12
     case "$SETUP" in
-        memory) TIME=12:00:00 ;;
-        tools|tools_memory) TIME=24:00:00 ;;
+        memory) HOURS=16 ;;
+        tools|tools_memory) HOURS=32 ;;
     esac
     if [ "$MODEL" = "qwen2.5:14b" ]; then  # the 14b is about twice as slow (blackjack, P100)
-        case "$TIME" in
-            08:00:00) TIME=16:00:00 ;;
-            12:00:00) TIME=24:00:00 ;;
-            24:00:00) TIME=48:00:00 ;;
-        esac
+        HOURS=$((2 * HOURS))
     fi
+    TIME="${HOURS}:00:00"
     for BOT in "${ALL_BOTS[@]}"; do
         [[ " ${BOTS[*]} " == *" $BOT "* ]] || continue
         JOB=$(submit --dependency="afterok:$PULL" --time="$TIME" --job-name="pk_${SETUP}_${BOT}${JOB_SUFFIX}" \
