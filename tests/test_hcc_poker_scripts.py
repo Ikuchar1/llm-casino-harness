@@ -265,3 +265,12 @@ def test_each_setup_family_gets_one_holm_over_its_three_leak_bot_compares_and_ne
                        for bot in ("calling_station", "maniac", "rock"))
                 for model in ("qwen2.5-7b", "qwen2.5-14b") for a, b in (("plain", "memory"), ("tools", "tools_memory"))]
     assert sorted(sorted(pairs) for pairs in holms) == sorted(expected)
+
+
+def test_every_run_folder_submit_poker_writes_is_drawn_by_a_figures_command_with_its_own_out_folder():
+    plots = [c for c in poker_commands() if "scripts/plot_poker.py" in c]
+    drawn = {word for command in plots for word in command if RUN_DIR.fullmatch(word)}
+    outs = [flag_args(command, "--out")[0] for command in plots]
+
+    assert drawn == submitted_run_dirs()
+    assert len(set(outs)) == len(outs)

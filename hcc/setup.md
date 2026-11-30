@@ -323,11 +323,23 @@ $NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
     results/poker_runs/qwen2.5-7b/memory/calling_station results/poker_runs/qwen2.5-7b/memory/maniac \
     results/poker_runs/qwen2.5-7b/memory/rock results/poker_runs/qwen2.5-7b/memory/control \
     --out results/poker/figures
+# the opt-in tools and tools_memory matches, once those eight are done (all four setups):
+$NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
+    results/poker_runs/qwen2.5-7b/plain/calling_station results/poker_runs/qwen2.5-7b/plain/maniac \
+    results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/plain/control \
+    results/poker_runs/qwen2.5-7b/memory/calling_station results/poker_runs/qwen2.5-7b/memory/maniac \
+    results/poker_runs/qwen2.5-7b/memory/rock results/poker_runs/qwen2.5-7b/memory/control \
+    results/poker_runs/qwen2.5-7b/tools/calling_station results/poker_runs/qwen2.5-7b/tools/maniac \
+    results/poker_runs/qwen2.5-7b/tools/rock results/poker_runs/qwen2.5-7b/tools/control \
+    results/poker_runs/qwen2.5-7b/tools_memory/calling_station results/poker_runs/qwen2.5-7b/tools_memory/maniac \
+    results/poker_runs/qwen2.5-7b/tools_memory/rock results/poker_runs/qwen2.5-7b/tools_memory/control \
+    --out results/poker/tools/figures
 ```
 
 It writes `exploit_by_bot`, `exploit_over_match`, `bb100_by_bot`, `memory_timeline` and
-`fallback_clamp` as `.png` (300 dpi) and `.pdf` to `results/poker/figures/`. Add the tools and
-tools_memory folders to the same command to draw all four setups; give one run per setup and bot.
+`fallback_clamp` as `.png` (300 dpi) and `.pdf` to `results/poker/figures/`. The second draws all
+four setups side by side into `results/poker/tools/figures/`, so the plain and memory figures stay
+as they are (`plot_poker.py` takes one run per setup and bot).
 
 **qwen2.5:14b (stretch goal, `--14b`).** The same matches on `qwen2.5:14b`, mirroring blackjack's
 14b runs: `--14b` submits one `hcc/pull_model.sbatch qwen2.5:14b` job (~9 GB at q4, fits the P100's
@@ -382,3 +394,24 @@ The 14b summaries go to `results/poker_qwen2.5-14b/` (plain and memory) and
 `results/poker_qwen2.5-14b/tools/` (tools and tools_memory), so they never overwrite the 7b
 `results/poker/`. Each `--compare` is memory minus no memory on the same seed pairs, and the two
 `holm.json` files land in `results/poker_qwen2.5-14b/` and `results/poker_qwen2.5-14b/tools/`.
+
+Figures for the 14b, the same two commands with the 14b folders:
+
+```bash
+$NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
+    results/poker_runs/qwen2.5-14b/plain/calling_station results/poker_runs/qwen2.5-14b/plain/maniac \
+    results/poker_runs/qwen2.5-14b/plain/rock results/poker_runs/qwen2.5-14b/plain/control \
+    results/poker_runs/qwen2.5-14b/memory/calling_station results/poker_runs/qwen2.5-14b/memory/maniac \
+    results/poker_runs/qwen2.5-14b/memory/rock results/poker_runs/qwen2.5-14b/memory/control \
+    --out results/poker_qwen2.5-14b/figures
+$NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
+    results/poker_runs/qwen2.5-14b/plain/calling_station results/poker_runs/qwen2.5-14b/plain/maniac \
+    results/poker_runs/qwen2.5-14b/plain/rock results/poker_runs/qwen2.5-14b/plain/control \
+    results/poker_runs/qwen2.5-14b/memory/calling_station results/poker_runs/qwen2.5-14b/memory/maniac \
+    results/poker_runs/qwen2.5-14b/memory/rock results/poker_runs/qwen2.5-14b/memory/control \
+    results/poker_runs/qwen2.5-14b/tools/calling_station results/poker_runs/qwen2.5-14b/tools/maniac \
+    results/poker_runs/qwen2.5-14b/tools/rock results/poker_runs/qwen2.5-14b/tools/control \
+    results/poker_runs/qwen2.5-14b/tools_memory/calling_station results/poker_runs/qwen2.5-14b/tools_memory/maniac \
+    results/poker_runs/qwen2.5-14b/tools_memory/rock results/poker_runs/qwen2.5-14b/tools_memory/control \
+    --out results/poker_qwen2.5-14b/tools/figures
+```
