@@ -415,3 +415,33 @@ $NRDSTOR/envs/bj/bin/python scripts/plot_poker.py \
     results/poker_runs/qwen2.5-14b/tools_memory/rock results/poker_runs/qwen2.5-14b/tools_memory/control \
     --out results/poker_qwen2.5-14b/tools/figures
 ```
+
+**Poker copy-back.** The blackjack copy-back above already packs `results/poker_runs/` if the poker
+matches were done by then. Once the poker analysis has run on HCC, pack the 7b matches with their
+analysis (summaries, compares, `holm.json`, figures) into one file in the repo root:
+
+```bash
+cd $NRDSTOR/llm-casino-harness
+tar czf hcc_poker_qwen2.5-7b.tar.gz results/poker_runs/qwen2.5-7b results/poker
+tar tzf hcc_poker_qwen2.5-7b.tar.gz | grep -c metadata.json   # 8 matches, or 16 with the tools ones
+echo "scp $USER@swan.unl.edu:$PWD/hcc_poker_qwen2.5-7b.tar.gz ~/Desktop/projects/llm-casino-harness/"
+```
+
+and, if the 14b ran, the 14b ones:
+
+```bash
+cd $NRDSTOR/llm-casino-harness
+tar czf hcc_poker_qwen2.5-14b.tar.gz results/poker_runs/qwen2.5-14b results/poker_qwen2.5-14b
+tar tzf hcc_poker_qwen2.5-14b.tar.gz | grep -c metadata.json   # 8 matches, or 16 with the tools ones
+echo "scp $USER@swan.unl.edu:$PWD/hcc_poker_qwen2.5-14b.tar.gz ~/Desktop/projects/llm-casino-harness/"
+```
+
+As with blackjack, paste each printed `scp` line into a Mac terminal (HCC password and Duo), then
+unpack in the Mac repo root; the archives hold `results/...` paths, so they land where the analysis
+scripts look:
+
+```bash
+cd ~/Desktop/projects/llm-casino-harness
+tar xzf hcc_poker_qwen2.5-7b.tar.gz
+tar xzf hcc_poker_qwen2.5-14b.tar.gz
+```

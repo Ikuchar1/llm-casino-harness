@@ -274,3 +274,24 @@ def test_every_run_folder_submit_poker_writes_is_drawn_by_a_figures_command_with
 
     assert drawn == submitted_run_dirs()
     assert len(set(outs)) == len(outs)
+
+
+def test_the_poker_copy_back_packs_every_run_folder_and_analysis_output_and_prints_its_scp_line():
+    commands = poker_commands()
+    tars = [c for c in commands if c[:2] == ["tar", "czf"]]
+    packed = [path for tar in tars for path in tar[3:]]
+    outs = {flag_args(c, "--out")[0] for c in commands
+            if "scripts/analyze_poker.py" in c or "scripts/plot_poker.py" in c}
+
+    def is_packed(path):
+        return any(path == root or path.startswith(root + "/") for root in packed)
+
+    assert tars
+    assert all(is_packed(path) for path in submitted_run_dirs() | outs)
+    scp_lines = [" ".join(c) for c in commands if c[:2] == ["echo", '"scp']]
+    for tar in tars:
+        assert any(f"$PWD/{tar[2]} ~/Desktop/projects/llm-casino-harness/" in line for line in scp_lines), tar[2]
+
+
+def test_the_poker_commands_in_setup_md_have_no_placeholders_to_fill_in():
+    assert [c for c in poker_commands() if re.search(r"<[a-z_]+>", " ".join(c))] == []
