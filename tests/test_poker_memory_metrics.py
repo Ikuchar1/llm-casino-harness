@@ -156,6 +156,16 @@ def test_the_correct_read_rate_is_the_share_of_decisions_whose_prompt_held_a_con
     assert (rate.k, rate.n) == (2, 5)
 
 
+def test_the_calling_stations_never_raises_and_plays_every_hand_preflop_reads_are_correct_reads():
+    # pilot memory_calling_station: preflop.no_raise "never raises preflop" CONFIRMED at 99/0
+    events = [event(6, 0, [read("preflop.no_raise", 99, 0, status="CONFIRMED")]),
+              event(10, 1, [read("preflop.vpip", 98, 1, status="CONFIRMED")])]
+
+    rate = mm.correct_read_rate([model_decision(0), model_decision(1)], events, "calling_station")
+
+    assert (rate.k, rate.n) == (2, 2)
+
+
 def test_the_control_has_no_habit_so_it_has_no_correct_read_rate():
     assert mm.correct_read_rate([model_decision(None)], [], "control") is None
 

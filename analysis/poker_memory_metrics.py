@@ -268,8 +268,9 @@ def contradiction_rate(events: list[Event]) -> Proportion:
 # Per bot, the tally keys (street suffix dropped) a read of its true habit cites (poker-plan
 # decision 9). The control has no habit, so it gets no correct-read rate.
 TRUE_HABIT_KEYS: dict[str, frozenset[str]] = {
-    # never folds or raises: always checks or calls
-    "calling_station": frozenset({"faced_bet.continue", "faced_bet.call", "faced_bet.no_raise", "checked_to.check"}),
+    # never folds or raises: always checks or calls (so it plays every hand preflop)
+    "calling_station": frozenset({"faced_bet.continue", "faced_bet.call", "faced_bet.no_raise", "checked_to.check",
+                                  "preflop.no_raise", "preflop.vpip"}),
     # always bets or raises, never folds
     "maniac": frozenset({"faced_bet.continue", "faced_bet.raise", "checked_to.bet", "preflop.raise", "preflop.vpip"}),
     # plays only premium hands, folds to any bet without top pair
