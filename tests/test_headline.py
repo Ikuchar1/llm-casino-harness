@@ -195,12 +195,16 @@ def test_each_family_has_one_line_on_the_control_from_its_compare(repo, written)
     assert control["source"] == str(path)
     assert control["bb_per_100_difference"] == comparison["bb_per_100_difference"]
     assert control["bootstrap_p"] == comparison["bootstrap_p"]
+    assert (control["bootstrap_low"], control["bootstrap_high"]) == (
+        comparison["bootstrap_low"], comparison["bootstrap_high"])
     assert control["habits"]["bluff_rate"]["difference"] == comparison["habits"]["bluff_rate"]["difference"]
     assert "call_down_rate" not in control["habits"]  # no spots, no difference
     bb = comparison["bb_per_100_difference"]
     section = written["md"].split("## Poker: qwen2.5:7b, plain vs memory")[1].split("\n## ")[0]
     line = next(line for line in section.splitlines() if line.startswith("Control"))
-    assert f"bb/100 {bb['mean']:+.1f} [{bb['low']:+.1f}, {bb['high']:+.1f}]" in line
+    # the interval that goes with the bootstrap p is the bootstrap's own, as analyze_poker prints it
+    assert (f"bb/100 {bb['mean']:+.1f} [{comparison['bootstrap_low']:+.1f}, {comparison['bootstrap_high']:+.1f}] "
+            f"(paired bootstrap 95% CI, bootstrap p ") in line
     assert "bluff_rate" in line and "uncorrected" in line and "poker/compare_control/comparison.json" in line
     assert family(written, BIG, ["plain", "memory"])["control"] is None
 

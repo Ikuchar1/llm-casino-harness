@@ -181,6 +181,7 @@ def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[st
         path, comparison = compares[CONTROL]
         control = {
             "bb_per_100_difference": comparison["bb_per_100_difference"],
+            "bootstrap_low": comparison.get("bootstrap_low"), "bootstrap_high": comparison.get("bootstrap_high"),
             "bootstrap_p": comparison.get("bootstrap_p"), "pairs": comparison["pairs"],
             "habits": {habit: {key: diff[key] for key in ("difference", "low", "high", "p", "pairs")}
                        for habit, diff in comparison.get("habits", {}).items() if diff.get("difference") is not None},
@@ -217,9 +218,12 @@ def family_markdown(fam: dict[str, Any]) -> list[str]:
         bb = control["bb_per_100_difference"]
         habits = "; ".join(f"{habit} {_ci(d['difference'], [d['low'], d['high']], _pp)} pp (p {_p(d['p'])})"
                            for habit, d in control["habits"].items())
+        low, high = control["bootstrap_low"], control["bootstrap_high"]
+        interval = (f"[{low:+.1f}, {high:+.1f}] (paired bootstrap 95% CI, " if low is not None and high is not None
+                    else f"[{bb['low']:+.1f}, {bb['high']:+.1f}] (±1.96 SE, ")
         lines += ["", f"Control (no habit to exploit), {b} minus {a} over {control['pairs']} seed pairs: "
-                      f"bb/100 {bb['mean']:+.1f} [{bb['low']:+.1f}, {bb['high']:+.1f}] "
-                      f"(bootstrap p {_p(control['bootstrap_p'])}); habits, {control['habits_correction']}: "
+                      f"bb/100 {bb['mean']:+.1f} {interval}"
+                      f"bootstrap p {_p(control['bootstrap_p'])}); habits, {control['habits_correction']}: "
                       f"{habits or 'none measured'}. Source: `{control['source']}`."]
     lines.append("")
     return lines
