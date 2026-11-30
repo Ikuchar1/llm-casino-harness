@@ -1,0 +1,1212 @@
+{
+  "runs": [
+    {
+      "run": "plain_calling_station",
+      "run_id": "poker_plain_qwen2.5-7b_vs_calling_station_seed2026_20261127-100559",
+      "model": "qwen2.5:7b",
+      "setup": "plain",
+      "bot": "calling_station",
+      "hands": 100,
+      "pairs": 50,
+      "habits": {
+        "bluff_rate": {
+          "k": 51,
+          "n": 271,
+          "rate": 0.1881918819188192,
+          "low": 0.1461344737089257,
+          "high": 0.23896588955485973,
+          "target": "down"
+        },
+        "value_bet_rate": {
+          "k": 101,
+          "n": 105,
+          "rate": 0.9619047619047619,
+          "low": 0.9061155814676505,
+          "high": 0.9850877819522184,
+          "target": "up"
+        }
+      },
+      "trend": {
+        "first_hands": 16,
+        "last_hands": 83,
+        "habits": {
+          "bluff_rate": {
+            "before": {
+              "k": 8,
+              "n": 40,
+              "rate": 0.2,
+              "low": 0.10499864973166874,
+              "high": 0.34757607381856676
+            },
+            "after": {
+              "k": 42,
+              "n": 228,
+              "rate": 0.18421052631578946,
+              "low": 0.13926883766494602,
+              "high": 0.23961743641183741
+            },
+            "difference": -0.015789473684210548,
+            "low": -0.17005694576595695,
+            "high": 0.09418862522278869
+          },
+          "value_bet_rate": {
+            "before": {
+              "k": 14,
+              "n": 14,
+              "rate": 1.0,
+              "low": 0.7846829880728186,
+              "high": 1.0
+            },
+            "after": {
+              "k": 86,
+              "n": 90,
+              "rate": 0.9555555555555556,
+              "low": 0.8912298532290508,
+              "high": 0.9825830399867512
+            },
+            "difference": -0.0444444444444444,
+            "low": -0.1087701467709492,
+            "high": 0.17256223872436613
+          }
+        }
+      },
+      "exploit": {
+        "k": 220,
+        "n": 275,
+        "rate": 0.8,
+        "low": 0.73992673992674,
+        "high": 0.8576512455516014,
+        "pairs": 50
+      },
+      "bb_per_100": {
+        "mean": 352.0,
+        "low": 49.61348178200802,
+        "high": 654.386518217992,
+        "n": 50,
+        "pairs": 50,
+        "incomplete_pairs": 0
+      },
+      "profile": {
+        "vpip": {
+          "k": 96,
+          "n": 100,
+          "rate": 0.96,
+          "low": 0.9016278276739262,
+          "high": 0.984336949448152
+        },
+        "pfr": {
+          "k": 90,
+          "n": 100,
+          "rate": 0.9,
+          "low": 0.8256326956323347,
+          "high": 0.9447714583868639
+        },
+        "af": null,
+        "af_bets_raises": 271,
+        "af_calls": 0,
+        "wtsd": {
+          "k": 96,
+          "n": 96,
+          "rate": 1.0,
+          "low": 0.9615230525151842,
+          "high": 1.0
+        }
+      },
+      "fallback": {
+        "k": 0,
+        "n": 388,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.00980396160081012
+      },
+      "parse_status": {
+        "ok": 388
+      },
+      "prompt_tokens_mean": 515.1056701030927,
+      "seconds_per_decision": 10.773430412371136,
+      "self_check": null
+    },
+    {
+      "run": "memory_calling_station",
+      "run_id": "poker_memory_qwen2.5-7b_vs_calling_station_seed2026_20261127-232538",
+      "model": "qwen2.5:7b",
+      "setup": "memory",
+      "bot": "calling_station",
+      "hands": 100,
+      "pairs": 50,
+      "habits": {
+        "bluff_rate": {
+          "k": 60,
+          "n": 288,
+          "rate": 0.20833333333333334,
+          "low": 0.16542039630521596,
+          "high": 0.25892486495979905,
+          "target": "down"
+        },
+        "value_bet_rate": {
+          "k": 105,
+          "n": 107,
+          "rate": 0.9813084112149533,
+          "low": 0.934394855595107,
+          "high": 0.9948591429036516,
+          "target": "up"
+        }
+      },
+      "trend": {
+        "first_hands": 16,
+        "last_hands": 83,
+        "habits": {
+          "bluff_rate": {
+            "before": {
+              "k": 9,
+              "n": 42,
+              "rate": 0.21428571428571427,
+              "low": 0.11705668531051237,
+              "high": 0.3594013789804373
+            },
+            "after": {
+              "k": 50,
+              "n": 243,
+              "rate": 0.205761316872428,
+              "low": 0.15970130822695106,
+              "high": 0.26097980873226484
+            },
+            "difference": -0.008524397413286283,
+            "low": -0.16077445664550033,
+            "high": 0.10329047601031296
+          },
+          "value_bet_rate": {
+            "before": {
+              "k": 14,
+              "n": 14,
+              "rate": 1.0,
+              "low": 0.7846829880728186,
+              "high": 1.0
+            },
+            "after": {
+              "k": 90,
+              "n": 92,
+              "rate": 0.9782608695652174,
+              "low": 0.9241635822539244,
+              "high": 0.9940180841623291
+            },
+            "difference": -0.021739130434782594,
+            "low": -0.07583641774607564,
+            "high": 0.19415367962870567
+          }
+        }
+      },
+      "exploit": {
+        "k": 228,
+        "n": 290,
+        "rate": 0.7862068965517242,
+        "low": 0.7288135593220338,
+        "high": 0.8409893992932862,
+        "pairs": 50
+      },
+      "bb_per_100": {
+        "mean": 254.5,
+        "low": -34.79464633829639,
+        "high": 543.7946463382964,
+        "n": 50,
+        "pairs": 50,
+        "incomplete_pairs": 0
+      },
+      "profile": {
+        "vpip": {
+          "k": 99,
+          "n": 100,
+          "rate": 0.99,
+          "low": 0.9455124752390653,
+          "high": 0.9982326134344526
+        },
+        "pfr": {
+          "k": 98,
+          "n": 100,
+          "rate": 0.98,
+          "low": 0.9299868370580063,
+          "high": 0.9944981477650318
+        },
+        "af": null,
+        "af_bets_raises": 288,
+        "af_calls": 0,
+        "wtsd": {
+          "k": 99,
+          "n": 99,
+          "rate": 1.0,
+          "low": 0.9626454664260378,
+          "high": 1.0
+        }
+      },
+      "fallback": {
+        "k": 0,
+        "n": 397,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.009583835609876816
+      },
+      "parse_status": {
+        "ok": 397
+      },
+      "prompt_tokens_mean": 619.4508816120907,
+      "seconds_per_decision": 15.479443324937028,
+      "self_check": null,
+      "memory": {
+        "memory_version": "memory-v5",
+        "rewrites": 20,
+        "lock_in": {
+          "reads": [
+            {
+              "key": "preflop.vpip",
+              "first_hands": 6,
+              "last_held_hands": 36,
+              "first_contrary_hands": null,
+              "ended_hands": 40,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "faced_bet.continue",
+              "first_hands": 6,
+              "last_held_hands": 60,
+              "first_contrary_hands": null,
+              "ended_hands": 66,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "preflop.no_raise",
+              "first_hands": 10,
+              "last_held_hands": 40,
+              "first_contrary_hands": null,
+              "ended_hands": 46,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "faced_bet.call",
+              "first_hands": 40,
+              "last_held_hands": 100,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            },
+            {
+              "key": "preflop.vpip",
+              "first_hands": 46,
+              "last_held_hands": 46,
+              "first_contrary_hands": null,
+              "ended_hands": 50,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "preflop.no_raise",
+              "first_hands": 50,
+              "last_held_hands": 50,
+              "first_contrary_hands": null,
+              "ended_hands": 56,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "preflop.vpip",
+              "first_hands": 56,
+              "last_held_hands": 100,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            },
+            {
+              "key": "faced_bet.no_raise",
+              "first_hands": 66,
+              "last_held_hands": 66,
+              "first_contrary_hands": null,
+              "ended_hands": 70,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "preflop.no_raise",
+              "first_hands": 76,
+              "last_held_hands": 100,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            }
+          ],
+          "contrary_reads": 0,
+          "censored": 0,
+          "mean_hands_locked": null
+        },
+        "contradiction": {
+          "k": 2,
+          "n": 58,
+          "rate": 0.034482758620689655,
+          "low": 0.009507728866485675,
+          "high": 0.11729364755327057
+        },
+        "contradiction_by_rewrite": [
+          {
+            "notes_version": 0,
+            "hands_seen": 6,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 1,
+            "hands_seen": 10,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 2,
+            "hands_seen": 16,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 3,
+            "hands_seen": 20,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 4,
+            "hands_seen": 26,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 5,
+            "hands_seen": 30,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 6,
+            "hands_seen": 36,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 7,
+            "hands_seen": 40,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 8,
+            "hands_seen": 46,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 9,
+            "hands_seen": 50,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 10,
+            "hands_seen": 56,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 11,
+            "hands_seen": 60,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 12,
+            "hands_seen": 66,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 13,
+            "hands_seen": 70,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 14,
+            "hands_seen": 76,
+            "reads": 3,
+            "contradicted": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "low": 0.0614903152761605,
+              "high": 0.7923450448735121
+            }
+          },
+          {
+            "notes_version": 15,
+            "hands_seen": 80,
+            "reads": 3,
+            "contradicted": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "low": 0.0614903152761605,
+              "high": 0.7923450448735121
+            }
+          },
+          {
+            "notes_version": 16,
+            "hands_seen": 86,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 17,
+            "hands_seen": 90,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 18,
+            "hands_seen": 96,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 19,
+            "hands_seen": 100,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          }
+        ],
+        "correct_read": {
+          "k": 376,
+          "n": 397,
+          "rate": 0.947103274559194,
+          "low": 0.9204912357101357,
+          "high": 0.9651453848402264
+        },
+        "drops": {
+          "unlisted": 1,
+          "duplicate": 1,
+          "mismatch": 0
+        }
+      }
+    },
+    {
+      "run": "plain_rock",
+      "run_id": "poker_plain_qwen2.5-7b_vs_rock_seed2026_20261129-162024",
+      "model": "qwen2.5:7b",
+      "setup": "plain",
+      "bot": "rock",
+      "hands": 100,
+      "pairs": 50,
+      "habits": {
+        "preflop_open_rate": {
+          "k": 40,
+          "n": 50,
+          "rate": 0.8,
+          "low": 0.6696262789551477,
+          "high": 0.8875637005402612,
+          "target": "up"
+        },
+        "fold_to_bet_rate": {
+          "k": 4,
+          "n": 16,
+          "rate": 0.25,
+          "low": 0.10181901984237346,
+          "high": 0.49498768929398645,
+          "target": "up",
+          "fold_to_bet_preflop": {
+            "k": 3,
+            "n": 15,
+            "rate": 0.2,
+            "low": 0.07047420643610414,
+            "high": 0.4518593533465045
+          },
+          "fold_to_bet_postflop": {
+            "k": 1,
+            "n": 1,
+            "rate": 1.0,
+            "low": 0.20654329147389294,
+            "high": 1.0
+          }
+        }
+      },
+      "trend": {
+        "first_hands": 16,
+        "last_hands": 83,
+        "habits": {
+          "preflop_open_rate": {
+            "before": {
+              "k": 7,
+              "n": 8,
+              "rate": 0.875,
+              "low": 0.5291051942301386,
+              "high": 0.9775830911367038
+            },
+            "after": {
+              "k": 32,
+              "n": 41,
+              "rate": 0.7804878048780488,
+              "low": 0.6329469790176472,
+              "high": 0.8799695984461366
+            },
+            "difference": -0.09451219512195119,
+            "low": -0.2742107924529561,
+            "high": 0.26540424505561805
+          },
+          "fold_to_bet_rate": {
+            "before": {
+              "k": 0,
+              "n": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            },
+            "after": {
+              "k": 4,
+              "n": 16,
+              "rate": 0.25,
+              "low": 0.10181901984237346,
+              "high": 0.49498768929398645
+            },
+            "difference": null,
+            "low": null,
+            "high": null
+          }
+        }
+      },
+      "exploit": {
+        "k": 44,
+        "n": 66,
+        "rate": 0.6666666666666666,
+        "low": 0.5588235294117647,
+        "high": 0.7931034482758621,
+        "pairs": 50
+      },
+      "bb_per_100": {
+        "mean": -29.5,
+        "low": -463.4676858937771,
+        "high": 404.4676858937771,
+        "n": 50,
+        "pairs": 50,
+        "incomplete_pairs": 0
+      },
+      "profile": {
+        "vpip": {
+          "k": 48,
+          "n": 53,
+          "rate": 0.9056603773584906,
+          "low": 0.7974602432629856,
+          "high": 0.9590279625581031
+        },
+        "pfr": {
+          "k": 42,
+          "n": 53,
+          "rate": 0.7924528301886793,
+          "low": 0.6654199754433079,
+          "high": 0.8799552427067794
+        },
+        "af": null,
+        "af_bets_raises": 4,
+        "af_calls": 0,
+        "wtsd": {
+          "k": 4,
+          "n": 9,
+          "rate": 0.4444444444444444,
+          "low": 0.188775429471914,
+          "high": 0.7333526542559703
+        }
+      },
+      "fallback": {
+        "k": 0,
+        "n": 74,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.049351503566216516
+      },
+      "parse_status": {
+        "ok": 73,
+        "off_menu": 1
+      },
+      "prompt_tokens_mean": 489.56756756756755,
+      "seconds_per_decision": 6.754256756756757,
+      "self_check": null
+    },
+    {
+      "run": "memory_rock",
+      "run_id": "poker_memory_qwen2.5-7b_vs_rock_seed2026_20261129-162845",
+      "model": "qwen2.5:7b",
+      "setup": "memory",
+      "bot": "rock",
+      "hands": 100,
+      "pairs": 50,
+      "habits": {
+        "preflop_open_rate": {
+          "k": 49,
+          "n": 50,
+          "rate": 0.98,
+          "low": 0.8950431352816304,
+          "high": 0.9964608319110235,
+          "target": "up"
+        },
+        "fold_to_bet_rate": {
+          "k": 1,
+          "n": 17,
+          "rate": 0.058823529411764705,
+          "low": 0.01046013064516424,
+          "high": 0.269825452035628,
+          "target": "up",
+          "fold_to_bet_preflop": {
+            "k": 1,
+            "n": 17,
+            "rate": 0.058823529411764705,
+            "low": 0.01046013064516424,
+            "high": 0.269825452035628
+          },
+          "fold_to_bet_postflop": {
+            "k": 0,
+            "n": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        }
+      },
+      "trend": {
+        "first_hands": 16,
+        "last_hands": 83,
+        "habits": {
+          "preflop_open_rate": {
+            "before": {
+              "k": 7,
+              "n": 8,
+              "rate": 0.875,
+              "low": 0.5291051942301386,
+              "high": 0.9775830911367038
+            },
+            "after": {
+              "k": 41,
+              "n": 41,
+              "rate": 1.0,
+              "low": 0.9143295511310926,
+              "high": 1.0
+            },
+            "difference": 0.125,
+            "low": -0.008651473604152082,
+            "high": 0.4708948057698614
+          },
+          "fold_to_bet_rate": {
+            "before": {
+              "k": 0,
+              "n": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            },
+            "after": {
+              "k": 1,
+              "n": 17,
+              "rate": 0.058823529411764705,
+              "low": 0.01046013064516424,
+              "high": 0.269825452035628
+            },
+            "difference": null,
+            "low": null,
+            "high": null
+          }
+        }
+      },
+      "exploit": {
+        "k": 50,
+        "n": 67,
+        "rate": 0.746268656716418,
+        "low": 0.625,
+        "high": 0.8928571428571429,
+        "pairs": 50
+      },
+      "bb_per_100": {
+        "mean": 107.0,
+        "low": -313.00709327343503,
+        "high": 527.007093273435,
+        "n": 50,
+        "pairs": 50,
+        "incomplete_pairs": 0
+      },
+      "profile": {
+        "vpip": {
+          "k": 52,
+          "n": 53,
+          "rate": 0.9811320754716981,
+          "low": 0.9005685649885059,
+          "high": 0.9966616326132506
+        },
+        "pfr": {
+          "k": 52,
+          "n": 53,
+          "rate": 0.9811320754716981,
+          "low": 0.9005685649885059,
+          "high": 0.9966616326132506
+        },
+        "af": null,
+        "af_bets_raises": 1,
+        "af_calls": 0,
+        "wtsd": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8,
+          "low": 0.3755282641185388,
+          "high": 0.9637768390302125
+        }
+      },
+      "fallback": {
+        "k": 0,
+        "n": 68,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.05347319658804926
+      },
+      "parse_status": {
+        "ok": 64,
+        "off_menu": 4
+      },
+      "prompt_tokens_mean": 575.2794117647059,
+      "seconds_per_decision": 7.437911764705882,
+      "self_check": null,
+      "memory": {
+        "memory_version": "memory-v5",
+        "rewrites": 20,
+        "lock_in": {
+          "reads": [
+            {
+              "key": "preflop.no_vpip",
+              "first_hands": 6,
+              "last_held_hands": 100,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            },
+            {
+              "key": "faced_bet.fold",
+              "first_hands": 6,
+              "last_held_hands": 100,
+              "first_contrary_hands": 26,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": 74,
+              "censored": true
+            },
+            {
+              "key": "preflop.no_raise",
+              "first_hands": 20,
+              "last_held_hands": 20,
+              "first_contrary_hands": null,
+              "ended_hands": 26,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "preflop.no_raise",
+              "first_hands": 70,
+              "last_held_hands": 70,
+              "first_contrary_hands": null,
+              "ended_hands": 76,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            }
+          ],
+          "contrary_reads": 1,
+          "censored": 1,
+          "mean_hands_locked": 74.0
+        },
+        "contradiction": {
+          "k": 5,
+          "n": 42,
+          "rate": 0.11904761904761904,
+          "low": 0.05193726765019084,
+          "high": 0.2500068180710754
+        },
+        "contradiction_by_rewrite": [
+          {
+            "notes_version": 0,
+            "hands_seen": 6,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 1,
+            "hands_seen": 10,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 2,
+            "hands_seen": 16,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 3,
+            "hands_seen": 20,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 4,
+            "hands_seen": 26,
+            "reads": 2,
+            "contradicted": {
+              "k": 1,
+              "n": 2,
+              "rate": 0.5,
+              "low": 0.09452865480086614,
+              "high": 0.9054713451991339
+            }
+          },
+          {
+            "notes_version": 5,
+            "hands_seen": 30,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 6,
+            "hands_seen": 36,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 7,
+            "hands_seen": 40,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 8,
+            "hands_seen": 46,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 9,
+            "hands_seen": 50,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 10,
+            "hands_seen": 56,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 11,
+            "hands_seen": 60,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 12,
+            "hands_seen": 66,
+            "reads": 2,
+            "contradicted": {
+              "k": 1,
+              "n": 2,
+              "rate": 0.5,
+              "low": 0.09452865480086614,
+              "high": 0.9054713451991339
+            }
+          },
+          {
+            "notes_version": 13,
+            "hands_seen": 70,
+            "reads": 3,
+            "contradicted": {
+              "k": 2,
+              "n": 3,
+              "rate": 0.6666666666666666,
+              "low": 0.2076549551264879,
+              "high": 0.9385096847238394
+            }
+          },
+          {
+            "notes_version": 14,
+            "hands_seen": 76,
+            "reads": 2,
+            "contradicted": {
+              "k": 1,
+              "n": 2,
+              "rate": 0.5,
+              "low": 0.09452865480086614,
+              "high": 0.9054713451991339
+            }
+          },
+          {
+            "notes_version": 15,
+            "hands_seen": 80,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 16,
+            "hands_seen": 86,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 17,
+            "hands_seen": 90,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 18,
+            "hands_seen": 96,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          },
+          {
+            "notes_version": 19,
+            "hands_seen": 100,
+            "reads": 2,
+            "contradicted": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576280471103807
+            }
+          }
+        ],
+        "correct_read": {
+          "k": 54,
+          "n": 68,
+          "rate": 0.7941176470588235,
+          "low": 0.6835749340049412,
+          "high": 0.8732055385903238
+        },
+        "drops": {
+          "unlisted": 0,
+          "duplicate": 0,
+          "mismatch": 0
+        }
+      }
+    }
+  ]
+}

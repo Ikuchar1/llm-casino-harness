@@ -1,0 +1,60 @@
+{
+  "metrics_version": "poker-metrics-v2",
+  "setups": [
+    "plain",
+    "memory"
+  ],
+  "test": "exploit rate difference (B - A), seed-pair bootstrap; Holm across the bots listed",
+  "rows": [
+    {
+      "bot": "calling_station",
+      "a": "plain_calling_station",
+      "b": "memory_calling_station",
+      "before": {
+        "k": 111,
+        "n": 166,
+        "rate": 0.6686746987951807,
+        "low": 0.5939672670799088,
+        "high": 0.7357517181392601
+      },
+      "after": {
+        "k": 110,
+        "n": 172,
+        "rate": 0.6395348837209303,
+        "low": 0.5654536150794534,
+        "high": 0.7075193333013621
+      },
+      "difference": -0.029139815074250452,
+      "low": -0.08730836099257144,
+      "high": 0.021810537380107742,
+      "p": 0.285,
+      "pairs": 48,
+      "p_holm": 0.37
+    },
+    {
+      "bot": "rock",
+      "a": "plain_rock",
+      "b": "memory_rock",
+      "before": {
+        "k": 44,
+        "n": 66,
+        "rate": 0.6666666666666666,
+        "low": 0.5465611809612104,
+        "high": 0.7684373299549198
+      },
+      "after": {
+        "k": 50,
+        "n": 67,
+        "rate": 0.746268656716418,
+        "low": 0.6307057838517774,
+        "high": 0.8351222042230261
+      },
+      "difference": 0.07960199004975133,
+      "low": -0.04029238723480122,
+      "high": 0.2086466165413534,
+      "p": 0.185,
+      "pairs": 50,
+      "p_holm": 0.37
+    }
+  ]
+}
