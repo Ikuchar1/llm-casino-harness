@@ -331,3 +331,18 @@ def test_holm_refuses_two_comparisons_against_the_same_bot(tmp_path, monkeypatch
 
     assert code == 2
     assert "maniac" in capsys.readouterr().err
+
+
+def test_holm_over_fewer_than_the_three_leak_bots_needs_partial_and_then_says_it_is_partial(
+        tmp_path, monkeypatch, capsys):
+    dirs = [compare(monkeypatch, tmp_path, bot) for bot in ("calling_station", "rock")]
+    capsys.readouterr()
+    script = load_script("analyze_poker")
+
+    assert script.main(["--holm", *map(str, dirs), "--out", str(tmp_path / "refused")]) == 2
+    assert "maniac" in capsys.readouterr().err
+    assert script.main(["--holm", *map(str, dirs), "--partial", "--out", str(tmp_path / "holm")]) == 0
+
+    assert "partial" in capsys.readouterr().out.lower()
+    holm = json.loads((tmp_path / "holm" / "holm.json").read_text())
+    assert (holm["partial"], holm["m"]) == (True, 2)

@@ -846,11 +846,17 @@ def summarize_comparison(comparison: RunComparison) -> dict[str, Any]:
     }
 
 
-def holm_table(comparisons: list[dict[str, Any]]) -> dict[str, Any]:
+# The family Holm corrects over: every bot with an exploit rate (the control has none).
+LEAK_BOTS = frozenset({"calling_station", "maniac", "rock"})
+
+
+def holm_table(comparisons: list[dict[str, Any]], partial: bool = False) -> dict[str, Any]:
     """Holm-adjust the primary test (the exploit difference's p) across bots, from
     summarize_comparison outputs of one family (e.g. memory - plain, one per leak bot).
     ValueError unless every comparison has this METRICS_VERSION, the same model, model
-    digest and two setups, an exploit difference (not the control), and a bot of its own."""
+    digest and two setups, an exploit difference (not the control), and a bot of its own,
+    and unless the bots are exactly LEAK_BOTS. partial=True allows a subset; the table then
+    says it is partial (m = the number of bots given, an under-correction)."""
     versions = {c.get("metrics_version") for c in comparisons}
     if versions != {METRICS_VERSION}:
         raise ValueError(f"every comparison must be from {METRICS_VERSION} (got {sorted(map(str, versions))}); "
@@ -872,11 +878,17 @@ def holm_table(comparisons: list[dict[str, Any]]) -> dict[str, Any]:
     missing = [c["bot"] for c in comparisons if c.get("exploit") is None or c["exploit"]["p"] is None]
     if missing:
         raise ValueError(f"no exploit rate p-value for {', '.join(missing)} (the control has no exploit rate)")
+    absent = sorted(LEAK_BOTS - set(bots))
+    if absent and not partial:
+        raise ValueError(f"no comparison for {', '.join(absent)}; Holm corrects over all {len(LEAK_BOTS)} leak "
+                         "bots (pass --partial to correct over only the bots given)")
     adjusted = holm_adjust([c["exploit"]["p"] for c in comparisons])
     return {
         "metrics_version": METRICS_VERSION,
         "setups": list(setups.pop()),
         "test": "exploit rate difference (B - A), seed-pair bootstrap; Holm across the bots listed",
+        "partial": bool(absent),
+        "m": len(comparisons),
         "rows": [{"bot": c["bot"], "a": c["a"], "b": c["b"], **{k: v for k, v in c["exploit"].items() if k != "primary"},
                   "p_holm": p_holm} for c, p_holm in zip(comparisons, adjusted)],
     }

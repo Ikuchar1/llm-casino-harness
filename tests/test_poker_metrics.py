@@ -337,6 +337,26 @@ def test_holm_refuses_a_comparison_json_without_the_model_and_asks_for_a_rerun_o
         pm.holm_table(old)
 
 
+def test_holm_refuses_a_family_missing_a_leak_bot_and_names_it():
+    with pytest.raises(ValueError, match="maniac.*--partial"):
+        pm.holm_table([c for c in family() if c["bot"] != "maniac"])
+
+
+def test_holm_over_a_partial_family_is_allowed_with_partial_and_recorded_as_partial():
+    two = [c for c in family() if c["bot"] != "maniac"]
+
+    table = pm.holm_table(two, partial=True)
+
+    assert (table["partial"], table["m"]) == (True, 2)
+    assert [row["p_holm"] for row in table["rows"]] == pm.holm_adjust([c["exploit"]["p"] for c in two])
+
+
+def test_holm_over_the_full_family_is_not_partial():
+    table = pm.holm_table(family())
+
+    assert (table["partial"], table["m"]) == (False, 3)
+
+
 def test_the_paired_comparison_has_no_exploit_difference_against_the_control():
     full = [hand(h, 0) for h in range(2)]
     plain = run("plain", full, [decision(NUTS, "raise_pot", hand_number=h) for h in range(2)], bot="control")

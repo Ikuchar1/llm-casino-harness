@@ -4,7 +4,7 @@ and in the tools setups the self-check flips and the fallback rate before and af
 Usage (from the repo root):
     .venv/bin/python scripts/analyze_poker.py runs/<match> [runs/<match2> ...] [--out results/poker]
     .venv/bin/python scripts/analyze_poker.py --compare runs/<plain> runs/<memory> [--out results/poker]
-    .venv/bin/python scripts/analyze_poker.py --holm results/poker/compare_<bot> [...] [--out results/poker]
+    .venv/bin/python scripts/analyze_poker.py --holm results/poker/compare_<bot> [...] [--partial] [--out results/poker]
     options: --first-hands 100 --last-hands 500 (the trend windows; both shrink for a short match)
 
 Prints a compact table per run and writes summary.json and summary.csv to --out
@@ -14,8 +14,9 @@ different seed lists or played different bots, or if either metadata.json lacks 
 seed list or the bot, or ran on a different stack (pm.check_pairable). --compare reports
 the exploit rate difference (primary) and the habit differences (secondary, uncorrected),
 each with a seed-pair bootstrap CI and p. --holm reads several --compare outputs of one
-family (e.g. memory - plain, one per leak bot), Holm-adjusts their exploit p-values and
-writes holm.json to --out. A run with a memory.jsonl also gets its memory metrics (lock-in,
+family (memory - plain for calling_station, maniac and rock, one model), Holm-adjusts their
+exploit p-values and writes holm.json to --out; it exits 2 if a leak bot is missing,
+unless --partial (the table and holm.json then say the correction is partial). A run with a memory.jsonl also gets its memory metrics (lock-in,
 text-vs-evidence contradictions, correct-read rate, rewrite drops) under "memory".
 Metric definitions: analysis/poker_metrics.py and analysis/poker_memory_metrics.py.
 """
@@ -122,18 +123,20 @@ def print_comparison(summary: dict[str, Any], a: dict[str, Any], b: dict[str, An
 
 def print_holm(table: dict[str, Any]) -> None:
     a, b = table["setups"]
-    print(f"exploit rate, {b} - {a}, Holm-adjusted across {len(table['rows'])} bots (primary test)")
+    scope = f"PARTIAL: only {table['m']} of the {len(pm.LEAK_BOTS)} leak bots" if table["partial"] \
+        else f"all {table['m']} leak bots"
+    print(f"exploit rate, {b} - {a}, Holm-adjusted across {scope} (primary test)")
     print(f"  {'bot':<16} {a:>8} {b:>8}  {'difference [95% CI]':<26} {'p':>6} {'p Holm':>7}")
     for row in table["rows"]:
         print(f"  {row['bot']:<16} {_pct(row['before']['rate']):>8} {_pct(row['after']['rate']):>8}  "
               f"{_diff(row):<26} {_num(row['p'], '.3f'):>6} {_num(row['p_holm'], '.3f'):>7}")
 
 
-def holm_main(paths: list[Path], out: Path) -> int:
+def holm_main(paths: list[Path], out: Path, partial: bool = False) -> int:
     """--holm: read each --compare output's comparison.json (a folder or the file itself)."""
     try:
         comparisons = [json.loads((path / "comparison.json" if path.is_dir() else path).read_text()) for path in paths]
-        table = pm.holm_table(comparisons)
+        table = pm.holm_table(comparisons, partial=partial)
     except (OSError, ValueError, KeyError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
@@ -198,6 +201,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="paired comparison B - A (e.g. plain then memory) on the same seeds")
     parser.add_argument("--holm", nargs="+", type=Path, metavar="COMPARISON",
                         help="Holm-adjust the exploit p-values of several --compare outputs (one per bot, same setups)")
+    parser.add_argument("--partial", action="store_true",
+                        help="with --holm: allow fewer than the 3 leak bots (the correction is then partial)")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory (default results/poker)")
     parser.add_argument("--first-hands", type=int, default=pm.FIRST_HANDS, help="early trend window, in hands")
     parser.add_argument("--last-hands", type=int, default=pm.LAST_HANDS, help="late trend window, in hands")
@@ -205,7 +210,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.holm:
         if args.runs or args.compare:
             parser.error("--holm takes --compare output folders only, not run directories")
-        return holm_main(args.holm, args.out)
+        return holm_main(args.holm, args.out, args.partial)
 
     run_dirs = list(dict.fromkeys([*args.runs, *(args.compare or [])]))
     if not run_dirs:
