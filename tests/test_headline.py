@@ -223,3 +223,18 @@ def test_the_memory_table_gives_each_memory_runs_correct_read_contradicted_and_l
     assert f"{100 * rock['correct_read']['rate']:.1f}% ({rock['correct_read']['k']}/{rock['correct_read']['n']})" in line
     assert f"{rock['contradiction']['k']}/{rock['contradiction']['n']}" in line
     assert "poker/summary.json" in section and "poker/tools/summary.json" in section
+
+
+def test_two_slide_charts_are_drawn_as_png_and_pdf_with_one_poker_panel_per_family(written):
+    charts = written["json"]["charts"]
+    assert charts["blackjack_ev_loss"]["files"] == ["blackjack_ev_loss.png", "blackjack_ev_loss.pdf"]
+    assert charts["poker_exploit_diff"]["files"] == ["poker_exploit_diff.png", "poker_exploit_diff.pdf"]
+    assert charts["poker_exploit_diff"]["panels"] == [f["name"] for f in written["json"]["poker"]["families"]]
+    for chart in charts.values():
+        for name in chart["files"]:
+            path = written["out"] / name
+            assert path.is_file() and path.stat().st_size > 0, path
+    from PIL import Image  # matplotlib's own dependency
+    width, height = Image.open(written["out"] / "poker_exploit_diff.png").size
+    assert width / height == pytest.approx(16 / 9, rel=0.15)
+    assert "![" in written["md"] and "poker_exploit_diff.png" in written["md"]

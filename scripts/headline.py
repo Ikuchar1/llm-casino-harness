@@ -264,6 +264,118 @@ def memory_markdown(rows: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
+# --- charts ------------------------------------------------------------------------
+
+SLIDE_SIZE_IN = (13.333, 7.5)  # 16:9
+SLIDE_DPI = 150
+MODEL_COLORS = {"qwen2.5:7b": "#2a78d6", "qwen2.5:14b": "#eb6834"}  # analysis/ablation_charts.py's first two hues
+
+
+def _slide_style():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from analysis.ablation_charts import AXIS, INK, INK_2, STYLE
+
+    plt.rcParams.update({**STYLE, "font.size": 18, "axes.titlesize": 20, "axes.labelsize": 18,
+                         "xtick.labelsize": 16, "ytick.labelsize": 17, "legend.fontsize": 16,
+                         "axes.edgecolor": AXIS, "axes.labelcolor": INK, "xtick.color": INK_2,
+                         "ytick.color": INK_2})
+    return plt
+
+
+def _save_slide(plt, fig, out: Path, stem: str) -> list[str]:
+    files = [f"{stem}.png", f"{stem}.pdf"]
+    for name in files:
+        fig.savefig(out / name, dpi=SLIDE_DPI)  # no bbox_inches="tight": keep the exact 16:9 canvas
+    plt.close(fig)
+    return files
+
+
+def blackjack_chart(bj: dict[str, Any], out: Path) -> dict[str, Any]:
+    """ΔEV loss vs baseline with its 95% CI, one panel per kind, a row per config, a color per model."""
+    plt = _slide_style()
+    from analysis.ablation_charts import GRID, INK, INK_2
+
+    kinds = [kind for kind in ("natural", "scenario") if any(r["kind"] == kind for r in bj["rows"])]
+    models = [m for m in MODEL_COLORS if any(r["model"] == m for r in bj["rows"])]
+    models += sorted({r["model"] for r in bj["rows"]} - set(models))
+    configs = [c for c in dict.fromkeys(r["config"] for r in bj["rows"])]
+    fig, axes = plt.subplots(1, len(kinds), figsize=SLIDE_SIZE_IN, sharey=True, squeeze=False,
+                             layout="constrained")
+    offsets = {m: (i - (len(models) - 1) / 2) * 0.28 for i, m in enumerate(models)}
+    for ax, kind in zip(axes[0], kinds):
+        ax.axvline(0, color=INK_2, linewidth=1.2)
+        for r in bj["rows"]:
+            if r["kind"] != kind:
+                continue
+            y = configs.index(r["config"]) + offsets[r["model"]]
+            low, high = r["ev_loss_change_ci"]
+            color = MODEL_COLORS.get(r["model"], INK_2)
+            if low is not None:
+                ax.plot([low, high], [y, y], color=color, linewidth=3, solid_capstyle="round")
+            ax.plot(r["ev_loss_change"], y, "o", color=color, markersize=13, markeredgecolor="white",
+                    markeredgewidth=2)
+            ax.annotate(f"{r['ev_loss_change']:+.3f}", (high if high is not None else r["ev_loss_change"], y),
+                        xytext=(10, 0), textcoords="offset points", va="center", fontsize=15, color=INK)
+        ax.set_title(f"{kind.capitalize()} hands", loc="left", color=INK)
+        ax.set_xlabel("ΔEV loss vs baseline (units per bet; < 0 is better)")
+        ax.grid(axis="x", color=GRID, linewidth=1)
+        ax.set_axisbelow(True)
+        ax.margins(x=0.25)
+    axes[0][0].set_yticks(range(len(configs)), [config_label(c) for c in configs])
+    axes[0][0].set_ylim(len(configs) - 0.5, -0.5)
+    if len(models) > 1:
+        from matplotlib.lines import Line2D
+
+        fig.legend(handles=[Line2D([], [], color=MODEL_COLORS.get(m, INK_2), marker="o", markersize=12,
+                                   linewidth=3, label=model_label(m)) for m in models],
+                   loc="outside upper right", ncol=len(models), frameon=False)
+    fig.suptitle("Blackjack: change in EV loss per configuration, 95% CI", x=0.01, ha="left",
+                 fontweight="bold", fontsize=22, color=INK)
+    return {"files": _save_slide(plt, fig, out, "blackjack_ev_loss"), "panels": kinds}
+
+
+def poker_chart(families: list[dict[str, Any]], out: Path) -> dict[str, Any]:
+    """Exploit-rate difference (memory minus no memory) per leak bot with its 95% CI and Holm p,
+    one panel per family."""
+    plt = _slide_style()
+    from analysis.ablation_charts import GRID, INK, INK_2
+    from analysis.poker_figures import SETUP_COLORS
+
+    fig, axes = plt.subplots(1, len(families), figsize=SLIDE_SIZE_IN, sharey=True, squeeze=False,
+                             layout="constrained")
+    for ax, fam in zip(axes[0], families):
+        color = SETUP_COLORS.get(fam["setups"][1], INK_2)
+        ax.axhline(0, color=INK_2, linewidth=1.2)
+        bots = [r["bot"] for r in fam["rows"]]
+        for x, r in enumerate(fam["rows"]):
+            if r["low"] is not None:
+                ax.plot([x, x], [100 * r["low"], 100 * r["high"]], color=color, linewidth=3,
+                        solid_capstyle="round")
+            if r["difference"] is None:
+                continue
+            ax.plot(x, 100 * r["difference"], "o", color=color, markersize=14, markeredgecolor="white",
+                    markeredgewidth=2)
+            top = 100 * (r["high"] if r["high"] is not None else r["difference"])
+            ax.annotate(f"{100 * r['difference']:+.1f} pp\nHolm p {_p(r['p_holm'])}", (x, top),
+                        xytext=(0, 10), textcoords="offset points", ha="center", va="bottom", fontsize=15,
+                        color=INK)
+        ax.set_xticks(range(len(bots)), [BOT_LABELS.get(b, b) for b in bots])
+        ax.set_xlim(-0.6, len(bots) - 0.4)
+        a, b = (SETUP_LABELS.get(s, s) for s in fam["setups"])
+        ax.set_title(f"{model_label(fam['model'])}: {b} − {a}", loc="left", color=INK)
+        ax.grid(axis="y", color=GRID, linewidth=1)
+        ax.set_axisbelow(True)
+        ax.margins(y=0.3)
+    axes[0][0].set_ylabel("Exploit-rate difference (pp)")
+    fig.suptitle("Poker: does memory raise the exploit rate? 95% CI, Holm-adjusted p", x=0.01, ha="left",
+                 fontweight="bold", fontsize=22, color=INK)
+    return {"files": _save_slide(plt, fig, out, "poker_exploit_diff"), "panels": [f["name"] for f in families]}
+
+
 # --- main --------------------------------------------------------------------------
 
 
@@ -284,17 +396,24 @@ def main(argv: Optional[list[str]] = None) -> int:
             families.append(fam)
         memory += memory_numbers(spec, fam is not None, notes)
 
+    args.out.mkdir(parents=True, exist_ok=True)
+    charts: dict[str, Any] = {}
     lines = ["# Headline numbers", ""]
     if bj:
         lines += blackjack_markdown(bj)
+        if bj["rows"]:
+            charts["blackjack_ev_loss"] = blackjack_chart(bj, args.out)
+            lines += ["![Blackjack ΔEV loss by config](blackjack_ev_loss.png)", ""]
     for fam in families:
         lines += family_markdown(fam)
+    if families:
+        charts["poker_exploit_diff"] = poker_chart(families, args.out)
+        lines += ["![Poker exploit-rate difference per bot](poker_exploit_diff.png)", ""]
     if memory:
         lines += memory_markdown(memory)
-    args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "headline.md").write_text("\n".join(lines), encoding="utf-8")
     data = {"blackjack": bj, "poker": {"families": families} if families else None, "memory": memory,
-            "notes": notes}
+            "charts": charts, "notes": notes}
     (args.out / "headline.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for note in notes:
         print(f"note: {note}")
