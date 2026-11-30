@@ -60,6 +60,8 @@ if ! "$PY" -c "import pokerkit" 2> /dev/null; then
     exit 1
 fi
 pull_if_missing "$MODEL"
+source hcc/require_gpu.sh
+require_model_on_gpu "$MODEL"
 
 echo "=== poker: $PAIRS pairs ($((2 * PAIRS)) hands) at $(date) ==="
 "$PY" scripts/run_poker.py --model "$MODEL" --bot "$BOT" --pairs "$PAIRS" --seed "$SEED" --setup "$SETUP" --out "$OUT"

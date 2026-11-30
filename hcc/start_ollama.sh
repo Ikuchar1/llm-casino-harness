@@ -7,7 +7,10 @@ module purge
 module load ollama-gpu/0.15
 
 echo "=== job $SLURM_JOB_ID on $(hostname) at $(date) ==="
-nvidia-smi || true
+if ! nvidia-smi; then  # fatal: without a visible GPU Ollama would run the model on the CPU
+    echo "ERROR: nvidia-smi failed: no usable GPU on $(hostname). Resubmit the job." >&2
+    exit 1
+fi
 ollama --version || true  # warns that no server is running yet; the client version is what we want
 
 # Keep model weights on $NRDSTOR ($HOME is small).

@@ -1,8 +1,13 @@
-"""Tests for the HCC poker submission scripts (hcc/submit_poker.sh, hcc/poker_run.sbatch), run with bash."""
+"""Tests for the HCC poker submission scripts (hcc/submit_poker.sh, hcc/poker_run.sbatch), run with bash.
+
+Also the GPU guard (hcc/require_gpu.sh) in the blackjack jobs that run a model.
+"""
 
 import re
 import subprocess
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SUBMIT = REPO_ROOT / "hcc" / "submit_poker.sh"
@@ -133,18 +138,34 @@ def test_a_match_job_without_a_known_setup_and_bot_stops_before_starting_ollama(
         assert "ollama" not in result.stdout
 
 
-def fake_cluster(tmp_path, pokerkit_installed=True):
-    """A submit dir, stub cluster commands and a stub env python that logs its run_poker.py call."""
+PS_HEADER = "NAME           ID              SIZE      PROCESSOR          UNTIL"
+
+
+def ps_line(model, processor):
+    """One `ollama ps` row as Ollama prints it, e.g. processor "100% GPU" or "48%/52% CPU/GPU"."""
+    return f"{model:<14} 845dbda0ea48    6.0 GB    {processor:<18} 29 minutes from now"
+
+
+ALL_ON_GPU = "\n".join([PS_HEADER, ps_line("qwen2.5:7b", "100% GPU"), ps_line("qwen2.5:14b", "100% GPU")])
+
+
+def fake_cluster(tmp_path, pokerkit_installed=True, ollama_ps=ALL_ON_GPU, nvidia_smi_exit=0):
+    """A submit dir, stub cluster commands and a stub env python that logs its run_poker.py call.
+
+    The stub `ollama ps` prints `ollama_ps`; the stub curl logs its arguments to curl_calls.txt.
+    """
     submit_dir = tmp_path / "repo"
     submit_dir.mkdir()
     (submit_dir / "hcc").symlink_to(REPO_ROOT / "hcc")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
+    ps_file = tmp_path / "ollama_ps.txt"
+    ps_file.write_text(ollama_ps + "\n")
     stubs = {
         "module": "exit 0",
-        "nvidia-smi": "exit 0",
-        "curl": "exit 0",
-        "ollama": 'if [ "$1" = serve ]; then exec sleep 30; fi; exit 0',
+        "nvidia-smi": f"exit {nvidia_smi_exit}",
+        "curl": f'echo "$*" >> {tmp_path / "curl_calls.txt"}; exit 0',
+        "ollama": f'if [ "$1" = serve ]; then exec sleep 30; fi; if [ "$1" = ps ]; then cat {ps_file}; fi; exit 0',
     }
     py_dir = tmp_path / "nrdstor" / "envs" / "bj" / "bin"
     py_dir.mkdir(parents=True)
@@ -295,3 +316,76 @@ def test_the_poker_copy_back_packs_every_run_folder_and_analysis_output_and_prin
 
 def test_the_poker_commands_in_setup_md_have_no_placeholders_to_fill_in():
     assert [c for c in poker_commands() if re.search(r"<[a-z_]+>", " ".join(c))] == []
+
+
+def test_a_match_job_whose_model_is_not_fully_on_the_gpu_stops_before_python_runs(tmp_path):
+    for processor in ("100% CPU", "48%/52% CPU/GPU"):
+        ps = "\n".join([PS_HEADER, ps_line("qwen2.5:14b", "100% GPU"), ps_line("qwen2.5:7b", processor)])
+        root = tmp_path / processor.replace("/", "_").replace(" ", "_")
+        root.mkdir()
+        env, calls = fake_cluster(root, ollama_ps=ps)
+
+        result = run_sbatch_script("plain", "rock", env=env)
+
+        assert result.returncode == 1, (processor, result.stderr)
+        assert "qwen2.5:7b is not fully on the GPU" in result.stderr
+        assert processor in result.stdout  # the ollama ps table is printed for the log
+        assert not calls.exists()
+
+
+def test_a_match_job_warms_its_own_model_on_its_own_port_and_checks_only_that_model(tmp_path):
+    ps = "\n".join([PS_HEADER, ps_line("qwen2.5:7b", "100% CPU"), ps_line("qwen2.5:14b", "100% GPU")])
+    env, calls = fake_cluster(tmp_path, ollama_ps=ps)
+
+    result = run_sbatch_script("memory", "maniac", "qwen2.5:14b", env=env)
+
+    assert result.returncode == 0, result.stderr
+    warms = [line for line in (tmp_path / "curl_calls.txt").read_text().splitlines() if "/api/generate" in line]
+    assert warms == ['-sf http://127.0.0.1:24242/api/generate '
+                     '-d {"model": "qwen2.5:14b", "prompt": "", "keep_alive": "30m"}']
+    assert "--model qwen2.5:14b" in calls.read_text()
+
+
+def test_a_match_job_on_a_node_where_nvidia_smi_fails_stops_before_starting_ollama(tmp_path):
+    env, calls = fake_cluster(tmp_path, nvidia_smi_exit=9)
+
+    result = run_sbatch_script("plain", "rock", env=env)
+
+    assert result.returncode == 1, result.stderr
+    assert "nvidia-smi failed" in result.stderr
+    assert "Waiting for ollama serve" not in result.stdout
+    assert not calls.exists()
+
+
+# The blackjack jobs that run a model get the same GPU guard as the poker match job.
+BLACKJACK_JOBS = [("full_run.sbatch", ("v3", "qwen2.5:14b", "prob")), ("smoke_configs.sbatch", ("qwen2.5:14b", "self"))]
+
+
+def run_hcc_script(name, *args, env):
+    return subprocess.run(["bash", str(REPO_ROOT / "hcc" / name), *args], capture_output=True, text=True,
+                          cwd=REPO_ROOT, env={"PATH": "/usr/bin:/bin", **env})
+
+
+@pytest.mark.parametrize("script, args", BLACKJACK_JOBS)
+def test_a_blackjack_job_whose_model_is_not_fully_on_the_gpu_stops_before_python_runs(tmp_path, script, args):
+    ps = "\n".join([PS_HEADER, ps_line("qwen2.5:7b", "100% GPU"), ps_line("qwen2.5:14b", "21%/79% CPU/GPU")])
+    env, calls = fake_cluster(tmp_path, ollama_ps=ps)
+
+    result = run_hcc_script(script, *args, env=env)
+
+    assert result.returncode == 1, result.stderr
+    assert "qwen2.5:14b is not fully on the GPU" in result.stderr
+    assert not calls.exists()
+
+
+@pytest.mark.parametrize("script, args", BLACKJACK_JOBS)
+def test_a_blackjack_job_with_its_model_fully_on_the_gpu_warms_it_on_its_port_and_runs(tmp_path, script, args):
+    env, calls = fake_cluster(tmp_path)
+
+    result = run_hcc_script(script, *args, env=env)
+
+    assert result.returncode == 0, result.stderr
+    warms = [line for line in (tmp_path / "curl_calls.txt").read_text().splitlines() if "/api/generate" in line]
+    assert warms == ['-sf http://127.0.0.1:24242/api/generate '
+                     '-d {"model": "qwen2.5:14b", "prompt": "", "keep_alive": "30m"}']
+    assert "scripts/run_baseline.py" in calls.read_text()

@@ -107,6 +107,9 @@ echo "ollama serve is up"
 if ! ollama show "$MODEL" > /dev/null 2>&1; then
     ollama pull "$MODEL"
 fi
+# Stop now if the model doesn't load fully on the GPU (see hcc/require_gpu.sh).
+source hcc/require_gpu.sh
+require_model_on_gpu "$MODEL"
 
 # Call the env's python by absolute path instead of `conda activate` (see hcc/smoke.sbatch:
 # a conda env active at submit time leaves bare `python` pointing at anaconda base).

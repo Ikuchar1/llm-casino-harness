@@ -61,6 +61,13 @@ names Swan offers with:
 sinfo -p gpu -o "%f" | tr ',' '\n' | sort -u
 ```
 
+`full_run.sbatch`, `smoke_configs.sbatch` and `poker_run.sbatch` also check that the model really
+runs on the GPU before any Python starts (`hcc/require_gpu.sh`). They load it with one empty
+`/api/generate` call on the job's port and exit 1 with `ERROR: <model> is not fully on the GPU`
+unless `ollama ps` shows `100% GPU` for it. A CPU fallback or a partial offload is ~10x slower and
+gives different temperature-0 replies, and the GPU name in `metadata.json` would still say P100.
+A failed `nvidia-smi` also stops the job. Either way, resubmit the same command: nothing was written.
+
 ## Full run
 
 From the repo root:

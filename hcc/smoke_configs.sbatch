@@ -39,6 +39,8 @@ if [ ! -x "$PY" ]; then
 fi
 "$PY" --version
 pull_if_missing "$MODEL"
+source hcc/require_gpu.sh
+require_model_on_gpu "$MODEL"
 
 for CONFIG in "${CONFIGS[@]}"; do
     echo "=== $CONFIG: $HANDS hands at $(date) ==="
