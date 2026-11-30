@@ -42,11 +42,12 @@ Research: `docs/research/poker-memory.md`. The risk it addresses is the model lo
 
 ## Analysis (decided 2026-11-29)
 
-Chosen by Ian. Code: `analysis/poker_metrics.py` (METRICS_VERSION `poker-metrics-v2`) and `scripts/analyze_poker.py`.
+Chosen by Ian. Code: `analysis/poker_metrics.py` (METRICS_VERSION `poker-metrics-v3` since 2026-11-30; `poker-metrics-v2` before) and `scripts/analyze_poker.py`.
 
 - **Primary metric.** The exploit rate is the primary metric for every leak bot. The habit metrics (bluff rate, fold-to-bet rate, and so on) are secondary and descriptive. The control bot has no exploit rate.
 - **Calling station.** A weak-hand spot (postflop, equity < 0.30, a bet allowed) counts both ways: a bet is wrong, a check or decline is right. Medium hands are not spots. The value side is unchanged.
 - **Rock.** When the model faces the rock's bet, only a weak-hand fold is right. A fold at or above equity 0.60 is wrong, and continuing with a hand at or above 0.60 is right. The research doc gives no cutoff, so 0.60 is our choice from the pilot. The preflop open/steal part is unchanged.
+- **Maniac (changed 2026-11-30, poker-metrics-v3).** A spot is any decision facing the maniac's bet or raise, plus a river call-down with a medium hand (0.40 ≤ equity ≤ 0.65), as before. Not folding is right, and now a fold with equity < 0.30 is right too: the same 0.30 weak-hand cutoff as the station rule (`BLUFF_EQUITY`), so a fold at exactly 0.30 is wrong. Every other fold is wrong. Under v2, every fold was wrong. Reasons (Ian): folding pure air facing a big bet is correct even against a maniac; exploiting a maniac means calling down lighter, not calling with air; and the v2 rule was set before any HCC data existed. Station and rock scoring are unchanged.
 - **Paired test.** `--compare` reports the exploit rate difference (memory − plain) over the seed pairs both runs completed. It uses a seed-pair bootstrap (10,000 resamples, seed 480), with the difference, a 95% CI and a two-sided p.
 - **Multiple testing.** Holm across the 3 bots with an exploit rate (station, maniac, rock; the control has none) applies to the primary test only: plain vs memory, and separately tools vs tools+memory, each family adjusted on its own and per model. `--holm` refuses a family missing one of the 3 unless `--partial` is given, and then says the correction is partial. The habit-metric differences use the same seed-pair bootstrap and are reported uncorrected.
 - **Pairing guards.** As `analysis/paired.py` does for blackjack, `--compare` refuses runs whose model, model digest, prompt/parser version, Ollama version or options, GPUs, memory version, or equity/chart/self-check versions differ. A field missing on either side is skipped. Each run prints its hosts, GPUs and Ollama version. The git commit and host are not guards.
@@ -59,4 +60,4 @@ Commands, one compare per leak bot, then Holm per family:
 .venv/bin/python scripts/analyze_poker.py --holm results/poker/compare_calling_station results/poker/compare_maniac results/poker/compare_rock --out results/poker/holm_memory
 ```
 
-`--holm` writes `holm.json` and exits 2 if it is given the control, the same bot twice, fewer than the 3 leak bots without `--partial`, comparisons of different setups, models or model digests, or a comparison from another metrics version (or without a recorded model: re-run `--compare`).
+`--holm` writes `holm.json` and exits 2 if it is given the control, the same bot twice, fewer than the 3 leak bots without `--partial`, comparisons of different setups, models or model digests, or a comparison from another metrics version (or without a recorded model: re-run `--compare`). A comparison.json written before 2026-11-30 records `poker-metrics-v2` and must be re-run with `--compare`.

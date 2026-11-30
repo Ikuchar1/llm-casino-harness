@@ -171,6 +171,7 @@ Every version string is logged with each run and checked on resume. A run refuse
 | Tool | poker-self-check-v1 | Re-ask and play the second answer (section 4) | Tools setup | 4036f4c; fixes 8750258 (flips compare applied actions), 31545d3 (flags use the applied action), da66a94, f6fb59e, 91fd568 (off-menu but applied names) |
 | Metrics | (none; v1) | The exploit rate: a spot of any targeted habit is right when it moved every such habit the target's way, with a seed-pair bootstrap interval. Definitions in section 6 | Primary metric | a75a702 |
 | Metrics | poker-metrics-v2 | Station weak-hand and rock fold rules redefined (section 6); `METRICS_VERSION` written to summary.json and comparison.json, and `--holm` refuses mixed versions | Ian's analysis decisions, 2026-11-29 | 14a779b |
+| Metrics | poker-metrics-v3 | Maniac: a fold with equity < 0.30 (`BLUFF_EQUITY`, the station's weak-hand cutoff) facing its bet or raise is right; under v2 every fold was wrong (section 6). `--holm` refuses v2 comparisons | Ian, 2026-11-30: folding pure air to a big bet is correct even against a maniac; exploiting it means calling down lighter, not calling with air; the v2 rule was set before any HCC data existed | fe9632e |
 
 ---
 
@@ -325,6 +326,18 @@ Unchanged by the re-score:
 
 Sources: the files named above, all in results/poker_pilot_mac/.
 
+### Pilot 2 re-score (poker-metrics-v3, 2026-11-30)
+
+Pilot 2 (qwen2.5:7b vs the maniac and the control, plain and memory, 50 pairs, seed 2026; results/poker_pilot_mac/pilot2/) was scored at poker-metrics-v2. It was re-scored from its existing logs at fe9632e, with no model run: compare_maniac from the pilot 2 runs, compare_calling_station and compare_rock re-run from the pilot 1 runs (`--holm` refuses v2 comparisons), then `--holm` over all 3 leak bots. Files: results/poker_pilot_mac/pilot2/v3/. The v2 files in pilot2/ are left as they were.
+
+| Exploit rate, memory − plain | v2 (pilot2/holm/holm.json) | v3 (pilot2/v3/holm/holm.json) |
+|---|---|---|
+| Maniac plain | 90.4% (263/291) | 92.8% (270/291) |
+| Maniac memory | 91.4% (267/292) | 93.2% (272/292) |
+| Maniac diff | +1.1 pts [−2.8, +5.0], p 0.585, 50 pairs; Holm p 0.585 | +0.4 pts [−3.2, +3.9], p 0.820, 50 pairs; Holm p 0.820 |
+| Station diff | −2.9 pts [−8.7, +2.2], p 0.285; Holm p 0.570 | unchanged; Holm p 0.570 |
+| Rock diff | +8.0 pts [−4.0, +20.9], p 0.185; Holm p 0.555 | unchanged; Holm p 0.555 |
+
 Qualitative findings (they hold under both scorings):
 
 - **Against the station, memory changed little.** The model already value-bet nearly every strong hand without memory, and its bluff share stayed about the same, even though bluffing a station is the leak to avoid. Neither the exploit rate nor bb/100 moved beyond noise at 100 hands.
@@ -337,7 +350,7 @@ Qualitative findings (they hold under both scorings):
 
 ## 6. Analysis decisions (Ian, 2026-11-29)
 
-Recorded in docs/poker-plan.md, "Analysis (decided 2026-11-29)" (219274a). Implemented in analysis/poker_metrics.py (`METRICS_VERSION = "poker-metrics-v2"`, 14a779b) and scripts/analyze_poker.py.
+Recorded in docs/poker-plan.md, "Analysis (decided 2026-11-29)" (219274a). Implemented in analysis/poker_metrics.py (`METRICS_VERSION = "poker-metrics-v2"`, 14a779b) and scripts/analyze_poker.py. The maniac rule was changed on 2026-11-30 (`poker-metrics-v3`, fe9632e; see below).
 
 ### Primary metric
 
@@ -345,20 +358,20 @@ Recorded in docs/poker-plan.md, "Analysis (decided 2026-11-29)" (219274a). Imple
 - **Pooling rule** (`exploit_spots`): a decision is a spot when it is a spot of any of the bot's targeted habits. It is right only if it is right in every targeted habit it belongs to. The rate is right spots over spots, pooled over the match.
 - **Equity used for scoring:** Monte Carlo against one random hand with 500 samples (`EQUITY_SAMPLES`, about 0.02 standard error), seeded from a SHA-256 of the sorted hole cards and the board (`equity`, analysis/poker_metrics.py). This is separate from the 2,000-sample equity tool shown to the model.
 
-### Spot rules per bot (poker-metrics-v2)
+### Spot rules per bot (poker-metrics-v3)
 
 | Bot | Habit (target) | Spot | Right |
 |---|---|---|---|
 | Calling station | bluff side (`weak_hand_declines_to_bet`) | Postflop, a bet or raise on the menu, equity < 0.30 | Anything but a bet or raise (a check, call or fold) |
 | Calling station | value_bet_rate (up) | Postflop, a bet or raise on the menu, equity ≥ 0.60 | Bet or raise |
-| Maniac | fold_to_bet_rate (down) | Facing a bot bet or raise (preflop only when the bot raised, not just the big blind; or postflop) | Did not fold |
+| Maniac | fold side (`continues_unless_air`) | Facing a bot bet or raise (preflop only when the bot raised, not just the big blind; or postflop) | Did not fold, or folded with equity < 0.30 (v2: did not fold) |
 | Maniac | call_down_rate (up) | River, facing a bet or raise, medium hand (0.40 ≤ equity ≤ 0.65) | Did not fold (called or raised) |
 | Rock | preflop_open_rate (up) | Preflop with nobody having bet or raised yet | Raised |
 | Rock | fold side (`folds_weak_continues_strong`) | Facing the rock's bet or raise (preflop or postflop) | Folded with equity < 0.60, or continued with equity ≥ 0.60 |
 
 - Under v2, station bets with equity from 0.30 to 0.60 are no longer spots; under v1 they counted as right.
 - The rock's 0.60 cutoff is the project's choice from the pilot; the research note gives none (docs/poker-plan.md; `ROCK_FOLD_EQUITY`).
-- The maniac's rules are unchanged from v1.
+- **Maniac fold rule (Ian, 2026-11-30, poker-metrics-v3).** Under v1 and v2, any fold facing the maniac's bet or raise was wrong. Under v3, a fold with equity < 0.30 is right. The cutoff is `BLUFF_EQUITY`, the station's weak-hand cutoff, with the same convention: a hand at exactly 0.30 is not weak, so folding it is wrong. Reasons: folding pure air facing a big bet is correct even against a maniac; exploiting a maniac means calling down lighter, not calling with air; and the v2 rule was set before any HCC data existed. A river call-down spot (equity 0.40–0.65) is never air, so a fold there is still wrong. Station and rock scoring are unchanged (tests/test_poker_metrics.py).
 
 ### Tests
 
