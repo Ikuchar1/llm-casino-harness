@@ -131,3 +131,31 @@ def test_the_blackjack_table_gives_each_configs_ev_loss_change_and_comparison_as
     configs = {(r["model"], r["config"], r["kind"]) for r in written["json"]["blackjack"]["rows"]}
     assert configs == {(SMALL, "prob_strat_self", NATURAL), (SMALL, "prob_strat_self", SCENARIO),
                        (SMALL, "strat", NATURAL), (SMALL, "strat", SCENARIO), (BIG, "prob", NATURAL)}
+
+
+def family(written, model, setups):
+    return next(f for f in written["json"]["poker"]["families"] if (f["model"], f["setups"]) == (model, setups))
+
+
+def test_the_7b_plain_vs_memory_family_has_one_row_per_leak_bot_with_both_rates_the_difference_and_holm_p(
+        repo, written):
+    poker = repo / "results" / "poker"
+    holm = {row["bot"]: row for row in read_json(poker / "holm.json")["rows"]}
+    fam = family(written, SMALL, ["plain", "memory"])
+    assert [row["bot"] for row in fam["rows"]] == list(LEAK_BOTS)
+    for row in fam["rows"]:
+        exploit = read_json(poker / f"compare_{row['bot']}" / "comparison.json")["exploit"]
+        assert row["a_rate"] == exploit["before"] and row["b_rate"] == exploit["after"]
+        assert (row["difference"], row["low"], row["high"], row["p"]) == (
+            exploit["difference"], exploit["low"], exploit["high"], exploit["p"])
+        assert row["p_holm"] == holm[row["bot"]]["p_holm"]
+        assert row["source"].endswith(f"poker/compare_{row['bot']}/comparison.json")
+    assert fam["holm"]["source"].endswith("poker/holm.json") and fam["holm"]["partial"] is False
+    md = written["md"]
+    section = md.split("## Poker: qwen2.5:7b, plain vs memory")[1].split("\n## ")[0]
+    rock = holm["rock"]
+    line = next(line for line in section.splitlines() if line.startswith("| Rock |"))
+    assert line == (f"| Rock | {100 * rock['before']['rate']:.1f}% | {100 * rock['after']['rate']:.1f}% | "
+                    f"{100 * rock['difference']:+.1f} [{100 * rock['low']:+.1f}, {100 * rock['high']:+.1f}] | "
+                    f"{rock['p']:.3f} | {rock['p_holm']:.3f} |")
+    assert "poker/compare_rock/comparison.json" in section and "poker/holm.json" in section

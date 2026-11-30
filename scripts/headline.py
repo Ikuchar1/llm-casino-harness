@@ -102,6 +102,88 @@ def blackjack_markdown(bj: dict[str, Any]) -> list[str]:
     return lines
 
 
+# --- poker -------------------------------------------------------------------------
+
+LEAK_BOTS = ("calling_station", "maniac", "rock")
+CONTROL = "control"
+BOT_LABELS = {"calling_station": "Calling station", "maniac": "Maniac", "rock": "Rock", "control": "Control"}
+SETUP_LABELS = {"plain": "Plain", "memory": "Memory", "tools": "Tools", "tools_memory": "Tools + memory"}
+
+
+def poker_families(poker_dir: Path, poker_14b_dir: Path, summary_dir: Optional[Path] = None,
+                   holm_dir: Optional[Path] = None) -> list[dict[str, Any]]:
+    """The four families of hcc/setup.md: where each one's compares, summary.json and holm.json live."""
+    families = []
+    for model, root in (("qwen2.5:7b", poker_dir), ("qwen2.5:14b", poker_14b_dir)):
+        families.append({"model": model, "setups": ["plain", "memory"], "root": root, "prefix": "compare_",
+                         "summary_dir": root, "holm_dir": root})
+        families.append({"model": model, "setups": ["tools", "tools_memory"], "root": root,
+                         "prefix": "compare_tools_", "summary_dir": root / "tools", "holm_dir": root / "tools"})
+    if summary_dir is not None:
+        families[0]["summary_dir"] = summary_dir
+    if holm_dir is not None:
+        families[0]["holm_dir"] = holm_dir
+    return families
+
+
+def family_name(family: dict[str, Any]) -> str:
+    a, b = family["setups"]
+    return f"{family['model']}, {a} vs {b}"
+
+
+def family_numbers(family: dict[str, Any], notes: list[str]) -> Optional[dict[str, Any]]:
+    name = family_name(family)
+    compares = {}
+    for bot in (*LEAK_BOTS, CONTROL):
+        path = family["root"] / f"{family['prefix']}{bot}" / "comparison.json"
+        comparison = _read_json(path)
+        if comparison is not None:
+            compares[bot] = (path, comparison)
+    if not any(bot in compares for bot in LEAK_BOTS):
+        notes.append(f"poker {name}: no {family['root'] / (family['prefix'] + '<bot>')}/comparison.json, skipped")
+        return None
+
+    holm_path = family["holm_dir"] / "holm.json"
+    holm = _read_json(holm_path)
+    holm_rows = {row["bot"]: row for row in holm["rows"]} if holm else {}
+
+    rows = []
+    for bot in LEAK_BOTS:
+        if bot not in compares:
+            continue
+        path, comparison = compares[bot]
+        exploit = comparison["exploit"]
+        rows.append({
+            "bot": bot, "a_rate": exploit["before"], "b_rate": exploit["after"],
+            "difference": exploit["difference"], "low": exploit["low"], "high": exploit["high"],
+            "p": exploit["p"], "pairs": exploit["pairs"], "p_holm": holm_rows.get(bot, {}).get("p_holm"),
+            "source": str(path),
+        })
+    return {
+        "name": name, "model": family["model"], "setups": family["setups"], "rows": rows,
+        "holm": {"source": str(holm_path), "partial": holm.get("partial", False), "m": holm.get("m")} if holm else None,
+    }
+
+
+def _rate(rate: Optional[dict[str, Any]]) -> str:
+    return "n/a" if not rate or rate.get("rate") is None else f"{100 * rate['rate']:.1f}%"
+
+
+def family_markdown(fam: dict[str, Any]) -> list[str]:
+    a, b = (SETUP_LABELS.get(s, s) for s in fam["setups"])
+    lines = [f"## Poker: {fam['name']}", "",
+             f"| Bot | {a} exploit rate | {b} exploit rate | Diff pp [95% CI] | p | p Holm |",
+             "|---|---|---|---|---|---|"]
+    for r in fam["rows"]:
+        lines.append(f"| {BOT_LABELS.get(r['bot'], r['bot'])} | {_rate(r['a_rate'])} | {_rate(r['b_rate'])} | "
+                     f"{_ci(r['difference'], [r['low'], r['high']], _pp)} | {_p(r['p'])} | {_p(r['p_holm'])} |")
+    sources = [f"`{r['source']}`" for r in fam["rows"]]
+    if fam["holm"]:
+        sources.append(f"`{fam['holm']['source']}` (p Holm)")
+    lines += ["", f"Diff = {b} minus {a} on the same seed pairs. Sources: {', '.join(sources)}.", ""]
+    return lines
+
+
 # --- main --------------------------------------------------------------------------
 
 
@@ -115,13 +197,17 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     notes: list[str] = []
     bj = blackjack_numbers(args.blackjack_dir, notes)
+    families = [fam for fam in (family_numbers(f, notes) for f in poker_families(args.poker_dir, args.poker_14b_dir))
+                if fam]
 
     lines = ["# Headline numbers", ""]
     if bj:
         lines += blackjack_markdown(bj)
+    for fam in families:
+        lines += family_markdown(fam)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "headline.md").write_text("\n".join(lines), encoding="utf-8")
-    data = {"blackjack": bj, "notes": notes}
+    data = {"blackjack": bj, "poker": {"families": families} if families else None, "notes": notes}
     (args.out / "headline.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for note in notes:
         print(f"note: {note}")
