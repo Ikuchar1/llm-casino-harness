@@ -265,5 +265,17 @@ def test_the_transcript_says_when_the_model_answered_a_raise_not_on_the_menu_and
             ' — "Half the pot."') in collapsed_to_call
 
 
+def test_when_everyone_left_is_all_in_the_transcript_prints_one_board_run_out_line_with_the_board(tmp_path):
+    preflop_shove = transcript_lines(tmp_path / "a", ["ACTION: all_in"])
+    flop_shove = transcript_lines(tmp_path / "b", ["ACTION: call", "ACTION: all_in"],
+                                  {"Seat 2": ["call"], "Seat 3": ["check"], "Seat 4": ["fold"], "Seat 5": ["fold"]})
+
+    assert not any(line.startswith(("**Flop**", "**Turn**", "**River**")) for line in preflop_shove)
+    assert "(all-in, board run out) [Ks 4c 9s Js 6h]" in preflop_shove
+    assert any(line.startswith("**Flop** [Ks 4c 9s]") for line in flop_shove)
+    assert not any(line.startswith(("**Turn**", "**River**")) for line in flop_shove)
+    assert flop_shove.count("(all-in, board run out) [Ks 4c 9s Js 6h]") == 1
+
+
 def _rest(used):
     return [rank + suit for rank in "23456789TJQKA" for suit in "cdhs" if rank + suit not in used]

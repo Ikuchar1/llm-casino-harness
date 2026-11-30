@@ -572,6 +572,9 @@ def _transcript_hand(hand: TableHand, names: dict[str, str], details: list[Table
         decisions = [d for d in hand.decisions if d.state.street == street]
         if len(hand.board) < _BOARD_SIZE[street]:  # the hand ended before this street
             continue
+        if not decisions and street != STREETS[0]:  # no one left can bet: the rest of the board is dealt out
+            lines += ["", f"(all-in, board run out) [{' '.join(hand.board)}]"]
+            break
         board_so_far = hand.board[:_BOARD_SIZE[street]]
         lines += ["", f"**{street.capitalize()}**" + (f" [{' '.join(board_so_far)}]" if board_so_far else "")]
         bet_made = street == "preflop"
