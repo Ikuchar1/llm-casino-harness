@@ -1,0 +1,5 @@
+plain_maniac rc=0 wall=3500s
+memory_maniac rc=0 wall=4468s
+plain_control rc=0 wall=3602s
+memory_control rc=0 wall=3519s
+CHAIN_DONE
