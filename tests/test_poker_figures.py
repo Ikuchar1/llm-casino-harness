@@ -104,6 +104,20 @@ def test_the_memory_timeline_lists_each_runs_keys_in_first_seen_order_with_their
     assert fold.true_habit and not vpip.true_habit
 
 
+def test_a_timeline_key_dropped_and_picked_up_again_is_drawn_as_separate_segments(tmp_path, monkeypatch):
+    # pilot memory_rock: preflop.no_raise held at hand 20, absent between, held again at 70
+    run_dir = play(monkeypatch, tmp_path / "memory_rock", setup="memory", bot="rock")
+    events = [{"notes_version": 0, "hands_seen": 20, "verified_notes": [note("preflop.no_raise", 9, 0, "CONFIRMED")]},
+              {"notes_version": 1, "hands_seen": 45, "verified_notes": []},
+              {"notes_version": 2, "hands_seen": 70, "verified_notes": [note("preflop.no_raise", 30, 0, "CONFIRMED")]},
+              {"notes_version": 3, "hands_seen": 94, "verified_notes": [note("preflop.no_raise", 41, 0, "CONFIRMED")]}]
+    (run_dir / "memory.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+
+    (row,) = pf.memory_timeline_rows(pf.load_poker_run(run_dir))
+
+    assert row.segments == [[20], [70, 94]]
+
+
 def test_plot_poker_writes_the_figures_for_the_given_runs_to_out(tmp_path, monkeypatch, capsys):
     dirs = runs_for(monkeypatch, tmp_path, ("memory",), bots=("maniac",))
     out = tmp_path / "figures"

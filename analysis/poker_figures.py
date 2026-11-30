@@ -267,17 +267,28 @@ class TimelineRow:
     key: str
     true_habit: bool  # a read of the bot's true habit (poker_memory_metrics.TRUE_HABIT_KEYS)
     points: list[tuple[int, str, bool]]  # (hands_seen, status, the text contradicts the evidence)
+    segments: list[list[int]]  # hands_seen of each run of consecutive rewrites that held the key
 
 
 def memory_timeline_rows(run: PokerRun) -> list[TimelineRow]:
     """Each key the run's verified notes held, in first-seen order, with its status at every rewrite that held it."""
     points: dict[str, list[tuple[int, str, bool]]] = {}
-    for event in run.events or []:
+    segments: dict[str, list[list[int]]] = {}
+    last_held: dict[str, int] = {}
+    for index, event in enumerate(run.events or []):
         for read in event.get("verified_notes") or []:
-            points.setdefault(read["opportunity_key"], []).append(
-                (event["hands_seen"], read["status"], bool(mm.contradicts(read))))
+            key = read["opportunity_key"]
+            if key in last_held and last_held[key] == index:
+                continue  # a repeated key within one rewrite
+            points.setdefault(key, []).append((event["hands_seen"], read["status"], bool(mm.contradicts(read))))
+            runs = segments.setdefault(key, [])
+            if last_held.get(key) == index - 1:
+                runs[-1].append(event["hands_seen"])
+            else:
+                runs.append([event["hands_seen"]])
+            last_held[key] = index
     habit = mm.TRUE_HABIT_KEYS.get(run.bot, frozenset())
-    return [TimelineRow(key, ".".join(key.split(".")[:2]) in habit, rows) for key, rows in points.items()]
+    return [TimelineRow(key, ".".join(key.split(".")[:2]) in habit, rows, segments[key]) for key, rows in points.items()]
 
 
 def memory_timeline(runs: dict[tuple[str, str], PokerRun], out: Path) -> list[Path]:
@@ -295,7 +306,8 @@ def memory_timeline(runs: dict[tuple[str, str], PokerRun], out: Path) -> list[Pa
             rewrites = [event["hands_seen"] for event in run.events or []]
             size = 3.8 if len(rewrites) <= 40 else 2.2
             for y, row in enumerate(timeline):
-                ax.plot([p[0] for p in row.points], [y] * len(row.points), color=GRID, linewidth=0.8, zorder=1)
+                for segment in row.segments:
+                    ax.plot(segment, [y] * len(segment), color=GRID, linewidth=0.8, zorder=1)
                 for hands, status, contradicted in row.points:
                     filled = status == mm.CONFIRMED
                     ax.plot(hands, y, "o", markersize=size, zorder=2, color=READ_COLOR,
