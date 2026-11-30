@@ -91,6 +91,11 @@ def blackjack_numbers(blackjack_dir: Path, notes: list[str]) -> Optional[dict[st
                     "accuracy_difference": c["difference"], "accuracy_difference_ci": c["difference_ci"],
                     "p_holm": c["p_holm"], "pairs": c["n"], "source": str(source),
                 })
+    # The report drops a config it could not compare (e.g. a stack differing from its baseline's)
+    # and says why only in its notes: carry them, and its missing runs, into ours.
+    notes += [f"blackjack report: {note}" for note in report.get("notes", [])]
+    notes += [f"blackjack report: missing run {e['model']} {e['config']} {e['kind']} "
+              f"(expected {e['expected_folder']})" for e in report.get("missing", [])]
     return {"source": str(source), "label": report.get("label"), "rows": rows, "notes": report.get("notes", [])}
 
 
@@ -433,6 +438,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         lines += ["![Poker exploit-rate difference per bot](poker_exploit_diff.png)", ""]
     if memory:
         lines += memory_markdown(memory)
+    if notes:
+        lines += ["## Notes", "", "Left out or incomplete, and why:", "", *(f"- {note}" for note in notes), ""]
     (args.out / "headline.md").write_text("\n".join(lines), encoding="utf-8")
     data = {"blackjack": bj, "poker": {"families": families} if families else None, "memory": memory,
             "charts": charts, "notes": notes}

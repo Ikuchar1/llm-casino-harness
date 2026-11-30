@@ -69,7 +69,9 @@ def repo(tmp_path_factory):
                              ("strat", base[::-1], scen_base)):
         paths.append(write_run(runs / expected_folder(NATURAL, config, SMALL), natural_run(nat, config=config)))
         paths.append(write_run(runs / expected_folder(SCENARIO, config, SMALL), scenario_run(scn, config=config)))
-    for config, nat in (("baseline", base), ("prob", conf)):
+    # 14b strat played one hand fewer: the report can't pair it with its baseline, keeps it out of
+    # the comparisons and says why only in its notes.
+    for config, nat in (("baseline", base), ("prob", conf), ("strat", base[:-1])):
         paths.append(write_run(runs / expected_folder(NATURAL, config, BIG), natural_run(nat, config=config, model=BIG)))
     assert load_script("ablation_report").main(
         [*map(str, paths), "--out", str(root / "results" / "blackjack"), "--no-charts", "--no-coverage"]) == 0
@@ -251,6 +253,30 @@ def test_a_missing_blackjack_report_or_poker_dir_is_skipped_with_a_note(repo, tm
     assert data["blackjack"] is None and "blackjack_ev_loss" not in data["charts"]
     assert [f["model"] for f in data["poker"]["families"]] == [SMALL, SMALL]
     assert "## Blackjack" not in (out / "headline.md").read_text()
+
+
+def test_every_skip_note_and_the_blackjack_reports_notes_and_missing_runs_are_printed_and_listed_in_the_md(
+        repo, tmp_path, capsys):
+    out = tmp_path / "headline"
+    assert headline(repo, "--out", out) == 0
+    printed = capsys.readouterr().out
+    md = (out / "headline.md").read_text(encoding="utf-8")
+    notes_section = md.split("## Notes")[1]
+    report = read_json(repo / "results" / "blackjack" / "report.json")
+    unpaired = [note for note in report["notes"] if note.startswith(f"{BIG} strat natural: not compared")]
+    assert unpaired, report["notes"]
+    for note in report["notes"]:
+        assert f"note: blackjack report: {note}" in printed
+        assert f"- blackjack report: {note}" in notes_section
+    assert report["missing"]
+    for entry in report["missing"]:
+        line = (f"blackjack report: missing run {entry['model']} {entry['config']} {entry['kind']} "
+                f"(expected {entry['expected_folder']})")
+        assert f"note: {line}" in printed and f"- {line}" in notes_section
+    assert "- poker qwen2.5:14b, plain vs memory: no compare for maniac" in notes_section
+    assert "- poker qwen2.5:14b, tools vs tools_memory: no " in notes_section
+    data = read_json(out / "headline.json")
+    assert any(note.startswith("blackjack report: ") for note in data["notes"])
 
 
 def test_no_blackjack_report_and_no_poker_family_at_all_exits_2(tmp_path, capsys):
