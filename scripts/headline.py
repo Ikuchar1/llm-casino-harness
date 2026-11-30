@@ -396,6 +396,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             families.append(fam)
         memory += memory_numbers(spec, fam is not None, notes)
 
+    for note in notes:
+        print(f"note: {note}")
+    if bj is None and not families:
+        print(f"nothing to report: no blackjack report in {args.blackjack_dir} and no poker compares in "
+              f"{args.poker_dir} or {args.poker_14b_dir}", file=sys.stderr)
+        return 2
+
     args.out.mkdir(parents=True, exist_ok=True)
     charts: dict[str, Any] = {}
     lines = ["# Headline numbers", ""]
@@ -415,8 +422,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     data = {"blackjack": bj, "poker": {"families": families} if families else None, "memory": memory,
             "charts": charts, "notes": notes}
     (args.out / "headline.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    for note in notes:
-        print(f"note: {note}")
+    print(f"wrote {args.out / 'headline.md'}, headline.json and {sum(len(c['files']) for c in charts.values())} "
+          f"chart files to {args.out}/")
     return 0
 
 

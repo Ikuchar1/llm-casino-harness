@@ -238,3 +238,23 @@ def test_two_slide_charts_are_drawn_as_png_and_pdf_with_one_poker_panel_per_fami
     width, height = Image.open(written["out"] / "poker_exploit_diff.png").size
     assert width / height == pytest.approx(16 / 9, rel=0.15)
     assert "![" in written["md"] and "poker_exploit_diff.png" in written["md"]
+
+
+def test_a_missing_blackjack_report_or_poker_dir_is_skipped_with_a_note(repo, tmp_path, capsys):
+    out = tmp_path / "headline"
+    assert headline(repo, "--blackjack-dir", tmp_path / "nope", "--poker-14b-dir", tmp_path / "nope14",
+                    "--out", out) == 0
+    printed = capsys.readouterr().out
+    assert f"note: blackjack: no {tmp_path / 'nope' / 'report.json'}, skipped" in printed
+    assert "note: poker qwen2.5:14b, plain vs memory: no " in printed
+    data = read_json(out / "headline.json")
+    assert data["blackjack"] is None and "blackjack_ev_loss" not in data["charts"]
+    assert [f["model"] for f in data["poker"]["families"]] == [SMALL, SMALL]
+    assert "## Blackjack" not in (out / "headline.md").read_text()
+
+
+def test_no_blackjack_report_and_no_poker_family_at_all_exits_2(tmp_path, capsys):
+    out = tmp_path / "headline"
+    assert headline(tmp_path, "--out", out) == 2
+    assert "nothing to report" in capsys.readouterr().err
+    assert not (out / "headline.md").exists()
