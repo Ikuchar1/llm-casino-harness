@@ -34,10 +34,10 @@ class FakeClient:
         return ChatReply(content="Still standing.\nACTION: stand", done_reason="stop", eval_count=6, latency_s=0.2)
 
 
-def fake_ollama(module, monkeypatch, digest="sha256:fake"):
+def fake_ollama(module, monkeypatch, digest="sha256:fake", ollama_version="0.0-test"):
     monkeypatch.setattr(module, "OllamaClient", FakeClient)
     monkeypatch.setattr(module, "get_model_digest", lambda model: digest)
-    monkeypatch.setattr(module, "get_ollama_version", lambda: "0.0-test")
+    monkeypatch.setattr(module, "get_ollama_version", lambda: ollama_version)
 
 
 def run_main(module, monkeypatch, *args):
@@ -233,3 +233,21 @@ def test_resume_with_matching_component_versions_appends(tmp_path, monkeypatch, 
     run_main(module, monkeypatch, "--seed", "2026", "--out", str(out), "--limit", "1", "--config", config)
     assert run_main(module, monkeypatch, "--seed", "2026", "--out", str(out), "--limit", "2", "--config", config) == 0
     assert [h["hand_number"] for h in read_jsonl(out / "hands.jsonl")] == [1, 2]
+
+
+def test_resume_after_the_ollama_version_changed_exits_1_plays_nothing_and_keeps_the_recorded_version(
+        tmp_path, monkeypatch, capsys):
+    module = load_script()
+    fake_ollama(module, monkeypatch)
+    out = tmp_path / "run"
+    run_main(module, monkeypatch, "--seed", "2026", "--out", str(out), "--limit", "2")
+    hands_before = (out / "hands.jsonl").read_text()
+
+    fake_ollama(module, monkeypatch, ollama_version="0.0-newer")
+    code = run_main(module, monkeypatch, "--seed", "2026", "--out", str(out), "--limit", "4")
+
+    assert code == 1
+    assert "ollama_version changed" in capsys.readouterr().err
+    metadata = json.loads((out / "metadata.json").read_text())
+    assert metadata["ollama_version"] == "0.0-test" and len(metadata["sessions"]) == 1
+    assert (out / "hands.jsonl").read_text() == hands_before

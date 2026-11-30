@@ -69,10 +69,10 @@ def test_metadata_records_the_platform(tmp_path, monkeypatch):
 # --- --config ------------------------------------------------------------------------
 
 
-def run_with(module, monkeypatch, tmp_path, *extra):
+def run_with(module, monkeypatch, tmp_path, *extra, ollama_version="0.0-test"):
     monkeypatch.setattr(module, "OllamaClient", FakeClient)
     monkeypatch.setattr(module, "get_model_digest", lambda model: "sha256:fake")
-    monkeypatch.setattr(module, "get_ollama_version", lambda: "0.0-test")
+    monkeypatch.setattr(module, "get_ollama_version", lambda: ollama_version)
     out = tmp_path / "run"
     monkeypatch.setattr(sys, "argv", ["run_baseline.py", "--hands", "2", "--seed", "2026", "--out", str(out), *extra])
     return module.main(), out
@@ -188,3 +188,28 @@ def test_resume_of_a_baseline_run_without_component_version_keys_still_works(tmp
     assert "self_eval_version" not in metadata and "strategy_info_version" not in metadata
     code, _ = run_with(module, monkeypatch, tmp_path)
     assert code == 0
+
+
+def test_resume_after_the_ollama_version_changed_exits_1_plays_nothing_and_keeps_the_recorded_version(
+        tmp_path, monkeypatch, capsys):
+    module = load_script()
+    run_with(module, monkeypatch, tmp_path)
+    hands_before = (tmp_path / "run" / "hands.jsonl").read_text()
+
+    code, out = run_with(module, monkeypatch, tmp_path, "--hands", "4", ollama_version="0.0-newer")
+
+    assert code == 1
+    assert "ollama_version changed" in capsys.readouterr().err
+    metadata = json.loads((out / "metadata.json").read_text())
+    assert metadata["ollama_version"] == "0.0-test" and len(metadata["sessions"]) == 1
+    assert (out / "hands.jsonl").read_text() == hands_before
+
+
+def test_resume_with_the_same_ollama_version_keeps_running(tmp_path, monkeypatch):
+    module = load_script()
+    run_with(module, monkeypatch, tmp_path)
+
+    code, out = run_with(module, monkeypatch, tmp_path)
+
+    assert code == 0
+    assert json.loads((out / "metadata.json").read_text())["ollama_version"] == "0.0-test"

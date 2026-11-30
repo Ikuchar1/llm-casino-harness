@@ -50,7 +50,7 @@ Chosen by Ian. Code: `analysis/poker_metrics.py` (METRICS_VERSION `poker-metrics
 - **Paired test.** `--compare` reports the exploit rate difference (memory − plain) over the seed pairs both runs completed. It uses a seed-pair bootstrap (10,000 resamples, seed 480), with the difference, a 95% CI and a two-sided p.
 - **Multiple testing.** Holm across the 3 bots with an exploit rate (station, maniac, rock; the control has none) applies to the primary test only: plain vs memory, and separately tools vs tools+memory, each family adjusted on its own and per model. `--holm` refuses a family missing one of the 3 unless `--partial` is given, and then says the correction is partial. The habit-metric differences use the same seed-pair bootstrap and are reported uncorrected.
 - **Pairing guards.** As `analysis/paired.py` does for blackjack, `--compare` refuses runs whose model, model digest, prompt/parser version, Ollama version or options, GPUs, memory version, or equity/chart/self-check versions differ. A field missing on either side is skipped. Each run prints its hosts, GPUs and Ollama version. The git commit and host are not guards.
-- **Resume guard.** `poker/runner.py` refuses to resume a match after the model digest or the Ollama version changed. (`scripts/run_baseline.py` refuses only a digest change.)
+- **Resume guard.** `poker/runner.py` refuses to resume a match after the model digest or the Ollama version changed. (`scripts/run_baseline.py` and `scripts/run_scenarios.py` refuse both too.)
 
 Commands, one compare per leak bot, then Holm per family:
 

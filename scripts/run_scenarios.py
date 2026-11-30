@@ -133,6 +133,11 @@ def main() -> int:
         print(f"ERROR: model digest changed since this run started ({metadata['model_digest']} -> {digest}).",
               file=sys.stderr)
         return 1
+    # Same rule as scripts/run_baseline.py: a resume on another Ollama server version is refused.
+    if metadata.get("ollama_version") not in (None, ollama_version):
+        print(f"ERROR: ollama_version changed since this run started ({metadata['ollama_version']} -> "
+              f"{ollama_version}). Re-run on the original version or use a new --out.", file=sys.stderr)
+        return 1
 
     where = platform_info()  # also kept per session: a resumed job may land on another node
     metadata.update({

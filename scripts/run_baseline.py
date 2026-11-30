@@ -160,6 +160,12 @@ def main() -> int:
         print(f"ERROR: model digest changed since this run started ({metadata['model_digest']} -> {digest}).",
               file=sys.stderr)
         return 1
+    # Same rule as poker/runner.py: one run is one Ollama server version, so a resume after the
+    # server changed (e.g. HCC updated the ollama-gpu module) is refused and the first value kept.
+    if metadata.get("ollama_version") not in (None, ollama_version):
+        print(f"ERROR: ollama_version changed since this run started ({metadata['ollama_version']} -> "
+              f"{ollama_version}). Re-run on the original version or use a new --out.", file=sys.stderr)
+        return 1
 
     where = platform_info()  # also kept per session: a resumed job may land on another node
     metadata.update({
