@@ -5,6 +5,8 @@
     "memory"
   ],
   "test": "exploit rate difference (B - A), seed-pair bootstrap; Holm across the bots listed",
+  "partial": true,
+  "m": 2,
   "rows": [
     {
       "bot": "calling_station",
