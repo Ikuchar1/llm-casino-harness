@@ -164,6 +164,15 @@ Presenter mode: press **Shift+Alt+P** (or open http://localhost:8000/#presenter)
 
 Settings: a faint gear in the bottom-right corner (or **Shift+Alt+S**) opens a small popup with a Presenter mode switch and **Reset live board** (tap it twice). A reset deletes nothing: the server renames `demo/visitor_results.jsonl` to `demo/visitor_results.<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename (or concatenate) the archive back to `visitor_results.jsonl`.
 
+Poker spot quiz (same server; data from `.venv/bin/python scripts/export_poker_demo_data.py` → `demo/poker_data.json`, which holds the answers and is never served as a file). The page uses these endpoints; spot ids are opaque hashes so the page cannot tell the bot before the reveal:
+
+- `GET /api/poker/deal`: 3 spots, one per leak bot, random order, view-only (`id`, `view`, `stat`, `buttons`). `?presenter=1` gives the 15 presenter spots instead.
+- `POST /api/poker/reveal` `{"spot_id", "button"}`: the verdict, reason, both seats, runout and bot name for one spot. Not recorded.
+- `POST /api/poker/results` `{"answers": [{"spot_id", "button"} x3]}`: re-graded on the server and appended to the git-ignored `demo/poker_visitor_results.jsonl`.
+- `GET /api/poker/board`, `POST /api/poker/reset` (archives like the blackjack reset).
+
+If `poker_data.json` is missing the server still starts and the poker endpoints answer 503.
+
 Visitor results go to `demo/visitor_results.jsonl`; it and the reset archives are git-ignored and never served. A browser check of the whole flow (needs Playwright and Chrome):
 
 ```

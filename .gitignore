@@ -232,3 +232,5 @@ runs/
 # visitor_results.<stamp>.jsonl archives its board reset leaves
 demo/visitor_results*.jsonl
 demo/*.tmp
+# Poker spot quiz: visitor answers and their reset archives (scripts/demo_server.py)
+demo/poker_visitor_results*.jsonl

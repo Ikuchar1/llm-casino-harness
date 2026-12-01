@@ -21,7 +21,16 @@ Serves demo/ (the page is demo/index.html) on localhost only, plus three endpoin
         file is left alone), so the board reads as empty. Replies with
         {"archived": <new file name or null>, "board": ...}.
 
-Both POSTs must be sent as Content-Type: application/json (else 415), and a POST whose
+Poker spot quiz (data: demo/poker_data.json, never served as a file; spot ids are opaque):
+
+    GET  /api/poker/deal[?presenter=1]   3 view-only spots, one per bot (or the presenter spots)
+    POST /api/poker/reveal  {"spot_id", "button"}   the full answer for one spot, not stored
+    POST /api/poker/results {"answers": [{"spot_id", "button"} x3]}   re-graded, appended to
+        demo/poker_visitor_results.jsonl; replies {"correct": [...], "board": ...}
+    GET  /api/poker/board,  POST /api/poker/reset   as for blackjack
+    Missing poker_data.json: the server still starts and these answer 503.
+
+All POSTs must be sent as Content-Type: application/json (else 415), and a POST whose
 Origin header names another site is refused with 403, so a page from elsewhere open in
 the booth browser cannot reset or pad the board. No Origin header (curl) is fine.
 
@@ -31,8 +40,10 @@ scripts/export_demo_data.py shows up without restarting the server.
 """
 
 import argparse
+import hashlib
 import json
 import os
+import random
 import sys
 import threading
 from datetime import datetime
@@ -41,15 +52,24 @@ from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import parse_qs, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEMO_DIR = REPO_ROOT / "demo"
 DEFAULT_DATA = DEMO_DIR / "demo_data.json"
 DEFAULT_RESULTS = DEMO_DIR / "visitor_results.jsonl"
+DEFAULT_POKER_DATA = DEMO_DIR / "poker_data.json"
+DEFAULT_POKER_RESULTS = DEMO_DIR / "poker_visitor_results.jsonl"
 DEFAULT_PORT = 8000
 MAX_DEALS_PER_VISITOR = 10
 MAX_BODY_BYTES = 16_384
 SEATS = ("baseline", "full")
+POKER_POSTS = ("/api/poker/reveal", "/api/poker/results", "/api/poker/reset")
+POKER_BOTS = ("calling_station", "maniac", "rock")
+POKER_BUTTONS = ("fold", "call", "raise")
+POKER_SEATS = ("plain", "coached")
+# Files in demo/ that hold poker answers. Never served, so the page cannot peek.
+POKER_SECRET_FILES = ("poker_data.json", "poker_presenter_spots.json")
 
 
 # ---------- the board math (pure functions, tested directly) ----------
@@ -138,6 +158,149 @@ def grade_submission(data: dict[str, Any], body: Any) -> dict[str, Any]:
             "actions": actions, "correct": correct}
 
 
+# ---------- poker: the spot quiz (pure functions, tested directly) ----------
+#
+# The page must not be able to see an answer before the visitor commits. So a deal
+# carries only what is on screen, and spot ids are opaque: the export's ids name the
+# bot ("maniac-263-7"), so the page gets a hash of the whole spot instead. It is
+# stable across restarts and re-exports of the same data, and cannot be guessed
+# without the data file.
+
+
+def public_id(spot: dict[str, Any]) -> str:
+    canonical = json.dumps(spot, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def public_spot(spot: dict[str, Any]) -> dict[str, Any]:
+    """What the page shows before the visitor answers: no verdict, seat, runout or bot name."""
+    buttons = {}
+    for name in POKER_BUTTONS:
+        entry = spot["buttons"][name]
+        enabled = entry.get("action") is not None
+        buttons[name] = {"enabled": enabled, "label": entry.get("label"),
+                         "amount": entry.get("amount") if enabled else None}
+    return {"id": public_id(spot), "view": spot["view"], "stat": spot["stat"]["text"], "buttons": buttons}
+
+
+def deal_spots(data: dict[str, Any], rng: random.Random) -> list[dict[str, Any]]:
+    """One pool spot per bot, each drawn uniformly, in random order. Raises ValueError if a bot has none."""
+    dealt = []
+    for bot in POKER_BOTS:
+        pool = [s for s in data.get("spots", []) if s.get("pool") and s.get("bot") == bot]
+        if not pool:
+            raise ValueError(f"no pool spots for {bot}")
+        dealt.append(rng.choice(pool))
+    rng.shuffle(dealt)
+    return dealt
+
+
+def presenter_spots(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [s for s in data.get("spots", []) if s.get("presenter")]
+
+
+def poker_spot_index(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Every spot by its opaque id."""
+    return {public_id(s): s for s in data.get("spots", [])}
+
+
+def _poker_answer(index: dict[str, dict[str, Any]], answer: Any) -> tuple[dict[str, Any], str]:
+    """Look up one {spot_id, button}; raises ValueError for an unknown spot or a disabled button."""
+    if not isinstance(answer, dict):
+        raise ValueError('send {"spot_id": ..., "button": "fold" | "call" | "raise"}')
+    spot_id, button = answer.get("spot_id"), answer.get("button")
+    if not isinstance(spot_id, str) or spot_id not in index:
+        raise ValueError(f"unknown spot id {spot_id!r}")
+    if not isinstance(button, str) or button not in POKER_BUTTONS:
+        raise ValueError(f"button must be one of {', '.join(POKER_BUTTONS)}")
+    spot = index[spot_id]
+    if spot["buttons"][button].get("action") is None:
+        raise ValueError(f"{button} is not available in this spot")
+    return spot, button
+
+
+def reveal_spot(data: dict[str, Any], body: Any) -> dict[str, Any]:
+    """The full answer for one spot and the visitor's button. Nothing is stored."""
+    spot, button = _poker_answer(poker_spot_index(data), body)
+    return {"spot_id": body["spot_id"], "button": button, "right": spot["buttons"][button]["right"],
+            "reason": spot["reason"], "seats": spot["seats"], "runout": spot["runout"], "reveal": spot["reveal"]}
+
+
+def grade_poker_submission(data: dict[str, Any], body: Any) -> dict[str, Any]:
+    """Check a visitor's 3 answers and turn them into the line to store. Raises ValueError if bad.
+
+    Verdicts come from the data file only; anything else in the body is ignored. Exactly one
+    pool spot per bot; presenter-only spots are refused.
+    """
+    if not isinstance(body, dict) or not isinstance(body.get("answers"), list):
+        raise ValueError('body must be {"answers": [{"spot_id": ..., "button": ...}, ...]}')
+    answers = body["answers"]
+    if len(answers) != len(POKER_BOTS):
+        raise ValueError(f"send exactly {len(POKER_BOTS)} answers, one per opponent")
+    index = poker_spot_index(data)
+    spots, bots, buttons, correct = [], [], [], []
+    for answer in answers:
+        spot, button = _poker_answer(index, answer)
+        if not spot.get("pool"):
+            raise ValueError("presenter spots are not recorded")
+        spots.append(spot["id"])
+        bots.append(spot["bot"])
+        buttons.append(button)
+        correct.append(spot["buttons"][button]["right"] is True)
+    if sorted(bots) != sorted(POKER_BOTS):
+        raise ValueError("a visitor plays one spot against each opponent")
+    return {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "spots": spots, "bots": bots,
+            "buttons": buttons, "correct": correct}
+
+
+def read_poker_results(path: Path) -> list[dict[str, Any]]:
+    """Every poker visitor line. A broken line (a crash mid-write) is skipped."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict) and isinstance(row.get("spots"), list) and isinstance(row.get("correct"), list):
+            rows.append(row)
+    return rows
+
+
+def compute_poker_board(data: dict[str, Any], results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Visitor, Plain AI and Coached AI accuracy over the spots visitors actually played.
+
+    A spot played by five visitors counts five times for each AI, so the three bars are over
+    the same hands. A spot no longer in the data file is left out of every count.
+    """
+    by_id = {s["id"]: s for s in data.get("spots", [])}
+    visitor = [0, 0]
+    seats = {seat: [0, 0] for seat in POKER_SEATS}
+    distinct = set()
+    for row in results:
+        for spot_id, ok in zip(row["spots"], row["correct"]):
+            spot = by_id.get(spot_id)
+            if spot is None:
+                continue
+            distinct.add(spot_id)
+            visitor[0] += bool(ok)
+            visitor[1] += 1
+            for seat in POKER_SEATS:
+                right = spot["seats"][seat].get("right")
+                if right is not None:
+                    seats[seat][0] += bool(right)
+                    seats[seat][1] += 1
+    return {
+        "visitors": len(results),
+        "spots_played": visitor[1],
+        "distinct_spots": len(distinct),
+        "visitor": _tally(*visitor),
+        **{seat: _tally(*seats[seat]) for seat in POKER_SEATS},
+    }
+
+
 # ---------- the server ----------
 
 
@@ -200,8 +363,38 @@ class DemoStore:
         return compute_board(data, results)
 
 
+class PokerStore(DemoStore):
+    """poker_data.json (reloaded when it changes, None while missing) and the poker results file.
+
+    append() and reset() are DemoStore's: the same lock, and a reset renames
+    poker_visitor_results.jsonl to poker_visitor_results.<stamp>.jsonl.
+    """
+
+    def data(self) -> Optional[dict[str, Any]]:  # type: ignore[override]
+        with self.lock:
+            try:
+                mtime = self.data_path.stat().st_mtime
+            except FileNotFoundError:
+                self._mtime = None
+                return None
+            if mtime != self._mtime:
+                self._data = json.loads(self.data_path.read_text(encoding="utf-8"))
+                self._mtime = mtime
+            return self._data
+
+    def board(self) -> Optional[dict[str, Any]]:  # type: ignore[override]
+        data = self.data()
+        if data is None:
+            return None
+        with self.lock:
+            results = read_poker_results(self.results_path)
+        return compute_poker_board(data, results)
+
+
 class DemoHandler(SimpleHTTPRequestHandler):
     store: DemoStore  # set by make_server
+    poker: PokerStore  # set by make_server
+    rng = random.SystemRandom()
 
     # The results file lives in demo/ but is never served, nor is any other .jsonl (the
     # archives /api/reset leaves, visitor_results.<stamp>.jsonl, included) or a
@@ -211,9 +404,10 @@ class DemoHandler(SimpleHTTPRequestHandler):
 
     def _hidden(self) -> bool:
         real = os.path.realpath(self.translate_path(self.path))
-        if real.endswith(self.HIDDEN_SUFFIXES):
+        if real.endswith(self.HIDDEN_SUFFIXES) or os.path.basename(real) in POKER_SECRET_FILES:
             return True
-        return real == os.path.realpath(self.store.results_path)
+        return real in (os.path.realpath(self.store.results_path), os.path.realpath(self.poker.data_path),
+                        os.path.realpath(self.poker.results_path))
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
@@ -227,6 +421,8 @@ class DemoHandler(SimpleHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/board":
             return self._json(HTTPStatus.OK, self.store.board())
+        if path in ("/api/poker/deal", "/api/poker/board"):
+            return self._poker_get(path)
         if path.startswith("/api/") or self._hidden():
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         return super().do_GET()
@@ -261,13 +457,17 @@ class DemoHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path in ("/api/reset", "/api/results"):
+        if path in ("/api/reset", "/api/results", *POKER_POSTS):
             if self._foreign_origin():
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "cross-site request refused"})
             if not self._is_json():
                 return self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "send Content-Type: application/json"})
         if path == "/api/reset":
             return self._reset()
+        if path == "/api/poker/reset":
+            return self._poker_reset()
+        if path in POKER_POSTS:
+            return self._poker_post(path)
         if path != "/api/results":
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         try:
@@ -295,6 +495,58 @@ class DemoHandler(SimpleHTTPRequestHandler):
         return self._json(HTTPStatus.OK, {"archived": archived.name if archived else None,
                                           "board": self.store.board()})
 
+    def _read_body(self) -> Any:
+        """The JSON body; raises ValueError if missing, oversized or not JSON."""
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BODY_BYTES:
+            raise ValueError("missing or oversized body")
+        return json.loads(self.rfile.read(length))
+
+    def _poker_unavailable(self) -> None:
+        return self._json(HTTPStatus.SERVICE_UNAVAILABLE,
+                          {"error": "poker data missing: run scripts/export_poker_demo_data.py"})
+
+    def _poker_get(self, path: str) -> None:
+        data = self.poker.data()
+        if data is None:
+            return self._poker_unavailable()
+        if path == "/api/poker/board":
+            return self._json(HTTPStatus.OK, self.poker.board())
+        query = parse_qs(urlsplit(self.path).query)
+        presenter = query.get("presenter", [""])[0] not in ("", "0", "false")
+        try:
+            spots = presenter_spots(data) if presenter else deal_spots(data, self.rng)
+        except ValueError as error:
+            return self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)})
+        return self._json(HTTPStatus.OK, {"presenter": presenter, "spots": [public_spot(s) for s in spots]})
+
+    def _poker_post(self, path: str) -> None:
+        data = self.poker.data()
+        if data is None:
+            return self._poker_unavailable()
+        try:
+            body = self._read_body()
+            if path == "/api/poker/reveal":
+                return self._json(HTTPStatus.OK, reveal_spot(data, body))
+            row = grade_poker_submission(data, body)
+        except (TypeError, ValueError) as error:
+            return self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        self.poker.append(row)
+        return self._json(HTTPStatus.OK, {"correct": row["correct"], "board": self.poker.board()})
+
+    def _poker_reset(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if 0 < length <= MAX_BODY_BYTES:
+            self.rfile.read(length)
+        archived = self.poker.reset()
+        if archived is not None:
+            sys.stderr.write(f"Poker live board reset: old results kept in {archived}\n")
+        return self._json(HTTPStatus.OK, {"archived": archived.name if archived else None,
+                                          "board": self.poker.board()})
+
     def _json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
@@ -307,12 +559,15 @@ class DemoHandler(SimpleHTTPRequestHandler):
 def make_server(
     host: str = "127.0.0.1", port: int = DEFAULT_PORT, data_path: Path = DEFAULT_DATA,
     results_path: Path = DEFAULT_RESULTS, directory: Path = DEMO_DIR,
+    poker_data_path: Path = DEFAULT_POKER_DATA, poker_results_path: Path = DEFAULT_POKER_RESULTS,
 ) -> ThreadingHTTPServer:
     store = DemoStore(data_path, results_path)
-    handler = type("BoundDemoHandler", (DemoHandler,), {"store": store})
+    poker = PokerStore(poker_data_path, poker_results_path)
+    handler = type("BoundDemoHandler", (DemoHandler,), {"store": store, "poker": poker})
     server = ThreadingHTTPServer((host, port), partial(handler, directory=str(directory)))
     server.daemon_threads = True
     server.store = store  # type: ignore[attr-defined]
+    server.poker = poker  # type: ignore[attr-defined]
     return server
 
 
@@ -323,6 +578,10 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA, help="demo data (default demo/demo_data.json)")
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS,
                         help="visitor results file (default demo/visitor_results.jsonl)")
+    parser.add_argument("--poker-data", type=Path, default=DEFAULT_POKER_DATA,
+                        help="poker spot data (default demo/poker_data.json)")
+    parser.add_argument("--poker-results", type=Path, default=DEFAULT_POKER_RESULTS,
+                        help="poker visitor results file (default demo/poker_visitor_results.jsonl)")
     return parser.parse_args(argv)
 
 
@@ -331,7 +590,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.data.exists():
         print(f"ERROR: {args.data} not found. Run scripts/export_demo_data.py first.", file=sys.stderr)
         return 1
-    server = make_server(args.host, args.port, args.data, args.results)
+    if not args.poker_data.exists():
+        print(f"WARNING: {args.poker_data} not found, so the poker endpoints answer 503. "
+              "Run scripts/export_poker_demo_data.py.", file=sys.stderr)
+    server = make_server(args.host, args.port, args.data, args.results,
+                         poker_data_path=args.poker_data, poker_results_path=args.poker_results)
     board = server.store.board()  # type: ignore[attr-defined]
     print(f"Demo at http://localhost:{args.port}/  ({board['visitors']} visitors so far, results in {args.results})")
     print("Presenter mode: Shift+Alt+P on the page, or open http://localhost:%d/#presenter" % args.port)
