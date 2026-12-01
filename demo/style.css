@@ -521,7 +521,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-log h4{font:400 24px/1 var(--serif);font-variant:small-caps;letter-spacing:.16em;color:var(--gold-2);margin-bottom:8px}
 .pk-log ol{list-style:none;display:flex;flex-direction:column;gap:3px}
 .pk-log li{display:flex;gap:10px}
-.pk-log li i{font-style:normal;flex:none;width:72px;color:var(--muted);font-variant:all-small-caps;letter-spacing:.08em}
+.pk-log li i{font-style:normal;flex:none;width:96px;color:var(--muted);font-variant:all-small-caps;letter-spacing:.08em}
 .pk-log li.opp{color:#ffd6c8}
 .pk-log li.last{color:#fff;font-weight:700}
 .pk-log:has(ol:empty){display:none}
@@ -581,3 +581,5 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .why li::before{content:"• ";color:var(--gold-2)}
 #canvas.pk .why .reason{display:block;margin-bottom:10px;color:var(--gold-2)}
 #canvas.pk .dgrid .why.reasonbox{grid-column:1/-1;border-left-color:var(--gold-2)}
+#canvas.pk .yourmove{left:1560px;top:978px;transform:translate(-50%,-50%)}
+#canvas.pk .yourmove small{display:block;font-size:22px}

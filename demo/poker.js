@@ -28,7 +28,9 @@
   canvas.addEventListener("scroll", function () { canvas.scrollTop = 0; canvas.scrollLeft = 0; });
   var state = {
     mode: "loading",       // loading | attract | play | reveal | tally | results | empty
-    board: null, online: false,
+    phase: null,           // in a spot: spot | asking | verdict | runout | chips | name | done; then summary
+    board: null, online: false, presenter: false,
+    played: [],            // {spot, button, rv}: filled only after each press
     lastInput: Date.now(),
   };
   function setMode(m) { state.mode = m; canvas.dataset.mode = m; }
@@ -42,7 +44,17 @@
     old.forEach(function (p) { p.reject(ABORT); });
     return gen;
   }
-  function swallow(e) { if (e !== ABORT) console.error(e); }
+  function ck(g) { if (g !== gen) throw ABORT; }
+  function sleep(ms, g) {
+    return new Promise(function (resolve, reject) {
+      var entry = { reject: reject };
+      pending.push(entry);
+      setTimeout(function () {
+        pending = pending.filter(function (p) { return p !== entry; });
+        if (g !== gen) reject(ABORT); else resolve();
+      }, ms);
+    });
+  }
 
   // ---------- scaling ----------
   function fit() {
@@ -102,9 +114,463 @@
   function startAttract() {
     newFlow();
     setMode("attract");
+    leaveOverlays(); hideCtas(); clearSpot();
+    $("#chips").style.display = "none";
+    setPips(null, null);
     $("#attract").classList.remove("hide");
     fetchBoard();
   }
+
+  // ---------- the quiz ----------
+  var HOLD_MS = 9000;           // the "Next spot" button advances on its own after this
+  var STEP_MS = 1300;           // pause between reveal steps
+  var lastDealUrl = "api/poker/deal";
+
+  /** Start a quiz from a deal URL. Presenter mode can later call this with
+   * "api/poker/deal?presenter=1"; a presenter deal is never posted to the board. */
+  async function startQuiz(dealUrl) {
+    lastDealUrl = dealUrl || "api/poker/deal";
+    var g = newFlow();
+    state.lastInput = Date.now();
+    state.played = []; state.phase = "deal";
+    leaveOverlays(); hideCtas(); clearSpot();
+    setMode("loading");
+    try {
+      var deal = await getJson(lastDealUrl, null, g);
+      state.presenter = !!deal.presenter;
+      var spots = deal.spots || [];
+      if (!spots.length) throw new Error("empty deal");
+      for (var k = 0; k < spots.length; k++) {
+        await playSpot(spots[k], k, spots.length, g);
+        await waitAdvance(k + 1 < spots.length ? "Next spot" : "See the score", g, { countdown: HOLD_MS });
+      }
+      postResults();
+      await runSummary(g);
+    } catch (e) {
+      if (e === ABORT) return;
+      console.warn(e);
+      showEmpty("Poker is not ready", "The spot quiz could not load. Run <code>scripts/export_poker_demo_data.py</code> and restart the demo server.");
+    }
+  }
+
+  async function getJson(url, body, g) {
+    var r = await fetch(url, body === null ? { cache: "no-store" } :
+      { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    ck(g);
+    if (!r.ok) throw new Error(url + " " + r.status);
+    var out = await r.json();
+    ck(g);
+    return out;
+  }
+
+  /** One spot: show it, wait for a button, then the 4-step reveal. */
+  async function playSpot(spot, k, n, g) {
+    clearSpot();
+    state.phase = "spot";
+    setPips(k, n, k);
+    renderSpot(spot);
+    setMode("play");
+    var button = await pressChip(spot, g);
+    state.lastInput = Date.now();
+    setMode("reveal");
+    state.phase = "asking";
+    var rv = await getJson("api/poker/reveal", { spot_id: spot.id, button: button }, g);
+    state.played.push({ spot: spot, button: button, rv: rv });
+    await sleep(500, g);
+
+    // 1: a verdict on every seat, the reason, and each AI's exact move
+    state.phase = "verdict";
+    mark($("#youMove"), rv.right === true);
+    ["plain", "coached"].forEach(function (seat) {
+      var e = rv.seats[seat], box = seatBox(seat);
+      $(".think", box).classList.remove("on");
+      var txt = $(".pk-move .txt", box);
+      txt.textContent = e.no_move ? "No move" : actionLabel(e.action, e.amount);
+      txt.classList.toggle("no-move", !!e.no_move);
+      mark($(".pk-move", box), e.right === true);
+    });
+    $("#reason").textContent = rv.reason;
+    $("#reason").classList.add("on");
+    await sleep(STEP_MS + 700, g);
+
+    // 2: the bot's cards and the rest of the board
+    state.phase = "runout";
+    $$("#oppCards .card").forEach(function (c, i) {
+      var code = rv.runout.bot_hole[i];
+      c.dataset.card = code;
+      $(".face.front", c).outerHTML = frontHtml(code);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { c.classList.remove("down"); }); });
+    });
+    await sleep(700, g);
+    var board = $("#boardCards"), shown = spot.view.board.length;
+    for (var i = shown; i < rv.runout.board.length; i++) {
+      var slot = $(".pk-slot", board), c = cardEl(rv.runout.board[i]);
+      c.classList.add("deal");
+      if (slot) board.replaceChild(c, slot); else board.appendChild(c);
+      await sleep(350, g);
+    }
+    await sleep(STEP_MS, g);
+
+    // 3: each AI's chip result (the visitor's move has no recorded hand to play out)
+    state.phase = "chips";
+    ["plain", "coached"].forEach(function (seat) {
+      var chips = rv.seats[seat].chips, el = $(".pk-chips", seatBox(seat));
+      el.textContent = chipsText(chips);
+      el.className = "pk-chips on " + (chips > 0 ? "won" : chips < 0 ? "lost" : "even");
+    });
+    await sleep(STEP_MS, g);
+
+    // 4: who the opponent was, and what the Coached AI had noted about it
+    state.phase = "name";
+    $("#oppName").textContent = rv.reveal.name;
+    $("#oppName").classList.add("named");
+    $("#oppHabit").textContent = rv.reveal.habit;
+    $("#oppHabit").classList.add("on");
+    var why = $("#coachedWhy");
+    why.innerHTML = coachedNotes(rv.seats.coached);
+    why.classList.add("on");
+    await sleep(STEP_MS, g);
+    state.phase = "done";
+  }
+
+  function renderSpot(spot) {
+    var v = spot.view;
+    var opp = $("#oppCards");
+    opp.innerHTML = "";
+    [0, 1].forEach(function () { opp.appendChild(cardEl(null, true)); });
+    $("#oppStat").textContent = spot.stat;
+    var board = $("#boardCards");
+    board.innerHTML = "";
+    v.board.forEach(function (code) { board.appendChild(cardEl(code)); });
+    for (var i = v.board.length; i < 5; i++) board.insertAdjacentHTML("beforeend", '<div class="pk-slot"></div>');
+    $("#pot").innerHTML = "Pot <b>" + v.pot + "</b> · " + (v.to_call ? "To call <b>" + v.to_call + "</b>" : "Nothing to call");
+    var log = $("#logList");
+    log.innerHTML = "";
+    v.log.forEach(function (e, i) {
+      var li = document.createElement("li");
+      li.className = (e.who === "opponent" ? "opp" : "") + (i === v.log.length - 1 ? " last" : "");
+      li.innerHTML = "<i>" + esc(e.street) + "</i><span>" + esc(e.text) + "</span>";
+      log.appendChild(li);
+    });
+    var lastOpp = v.log.slice().reverse().filter(function (e) { return e.who === "opponent"; })[0];
+    $("#justText").textContent = lastOpp ? lastOpp.text.replace(/^Opponent /, "") : "";
+    var you = $("#youCards");
+    you.innerHTML = "";
+    v.hole_cards.forEach(function (code) { you.appendChild(cardEl(code)); });
+    $$("#chips .chip").forEach(function (b) {
+      var d = spot.buttons[b.dataset.btn];
+      b.classList.remove("pressed");
+      b.classList.toggle("off", !d.enabled);
+      b.disabled = !d.enabled;
+      b.innerHTML = "<span>" + esc(d.label) + (d.enabled && d.amount ? "<small>" + d.amount + "</small>" : "") + "</span>";
+    });
+    $("#chips").style.display = "flex";
+    $("#yourMove").classList.add("on");
+  }
+
+  /** Resolve with the pressed button's name. Disabled buttons never resolve. */
+  var chipResolve = null;
+  function pressChip(spot, g) {
+    return new Promise(function (resolve, reject) {
+      var entry = { reject: function (e) { chipResolve = null; reject(e); } };
+      pending.push(entry);
+      chipResolve = function (name, el) {
+        if (g !== gen) return;
+        chipResolve = null;
+        pending = pending.filter(function (p) { return p !== entry; });
+        $$("#chips .chip").forEach(function (b) { b.disabled = true; });
+        el.classList.add("pressed");
+        $("#yourMove").classList.remove("on");
+        var d = spot.buttons[name];
+        $("#youMove .txt").textContent = d.label + (d.amount ? " " + d.amount : "");
+        resolve(name);
+      };
+    });
+  }
+  $$("#chips .chip").forEach(function (b) {
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (b.disabled || b.classList.contains("off") || !chipResolve || state.mode !== "play") return;
+      chipResolve(b.dataset.btn, b);
+    });
+  });
+
+  function clearSpot() {
+    chipResolve = null;
+    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhy", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
+    $("#oppName").textContent = "Opponent";
+    $("#oppName").classList.remove("named");
+    $("#oppHabit").classList.remove("on");
+    $("#coachedWhy").classList.remove("on");
+    $("#reason").classList.remove("on");
+    $$(".pk-move .txt").forEach(function (t) { t.textContent = ""; t.classList.remove("no-move"); });
+    $$(".pk-move .m").forEach(function (m) { m.remove(); });
+    $$(".pk-move .think").forEach(function (t) { t.classList.add("on"); });
+    $$(".pk-chips").forEach(function (c) { c.className = "pk-chips"; c.textContent = ""; });
+    $$("#chips .chip").forEach(function (b) { b.disabled = true; b.classList.remove("pressed"); });
+    $("#yourMove").classList.remove("on");
+  }
+
+  function seatBox(seat) { return $('.pk-seat[data-seat="' + seat + '"]'); }
+  function mark(moveEl, ok) {
+    var m = document.createElement("span");
+    m.className = "m " + (ok ? "ok" : "no");
+    m.textContent = ok ? "✓" : "✗";
+    moveEl.appendChild(m);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { m.classList.add("on"); }); });
+  }
+  var ACTION = { fold: "Fold", check: "Check", call: "Call", raise_half_pot: "Raise half pot", raise_pot: "Raise pot", all_in: "All-in" };
+  function actionLabel(action, amount) {
+    if (action === "fold" || action === "check") return ACTION[action];
+    if (action === "call") return "Call " + amount;
+    return (ACTION[action] || action) + " (" + amount + ")";
+  }
+  function chipsText(n) { return n > 0 ? "won " + n : n < 0 ? "lost " + -n : "broke even"; }
+  /** The Coached AI's box at the last reveal step: its notes on this opponent, then its reasoning. */
+  function coachedNotes(e) {
+    var html = "";
+    if (e.notes && e.notes.length) html += "<div><h5>Its notes on this opponent</h5><ul>" + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+    html += '<div class="reasoning"><h5>Its reasoning</h5><p>' + esc(e.reasoning || "(no reply)") + "</p></div>";
+    if (e.recheck) html += '<div class="recheck"><h5>Self-check reply</h5><p>' + esc(e.recheck) + "</p></div>";
+    return html;
+  }
+
+  // ---------- cards ----------
+  var SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
+  function rankOf(code) { return code[0] === "T" ? "10" : code[0]; }
+  function frontHtml(code) {
+    if (!code) return '<div class="face front"></div>';
+    var r = rankOf(code), s = SUIT[code[1]], red = s === "♥" || s === "♦", court = r === "J" || r === "Q" || r === "K";
+    return '<div class="face front' + (red ? " red" : "") + '">' +
+      '<div class="cn tl' + (r === "10" ? " ten" : "") + '">' + r + "<small>" + s + "</small></div>" +
+      (court ? '<div class="court">' + r + "</div>" : '<div class="pip">' + s + "</div>") +
+      '<div class="cn br' + (r === "10" ? " ten" : "") + '">' + r + "<small>" + s + "</small></div></div>";
+  }
+  function cardEl(code, down) {
+    var c = document.createElement("div");
+    c.className = "card" + (down ? " down" : "");
+    if (code) c.dataset.card = code;
+    c.innerHTML = '<div class="in">' + frontHtml(code) + '<div class="face back"></div></div>';
+    return c;
+  }
+
+  // ---------- pips, buttons under the table ----------
+  /** Spot dots in the header; `cur` is the spot being played. */
+  function setPips(done, total, cur) {
+    var p = $("#pips");
+    if (total == null) { p.innerHTML = ""; return; }
+    var html = "Spot ";
+    for (var k = 0; k < total; k++) html += '<span class="' + (k < done ? "on" : k === cur ? "cur" : "") + '"></span>';
+    html += '<em class="of">' + (cur + 1) + " of " + total + "</em>";
+    p.innerHTML = html;
+  }
+  var advanceHook = null;
+  /** The big Next button (or a tap anywhere); opts.countdown advances on its own. */
+  function waitAdvance(label, g, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve, reject) {
+      var timer = null;
+      var entry = { reject: function (e) { clearTimeout(timer); advanceHook = null; hideCtas(); reject(e); } };
+      pending.push(entry);
+      var el = document.createElement("button");
+      el.className = "cta next";
+      el.textContent = label;
+      if (opts.countdown) {
+        el.classList.add("timed");
+        el.style.setProperty("--count", opts.countdown + "ms");
+        el.insertAdjacentHTML("beforeend", RING);
+        timer = setTimeout(go, opts.countdown);
+      }
+      el.addEventListener("click", function (e) { e.stopPropagation(); go(); });
+      hideCtas();
+      $("#ctas").appendChild(el);
+      advanceHook = go;
+      function go() {
+        if (g !== gen) return;
+        clearTimeout(timer);
+        pending = pending.filter(function (p) { return p !== entry; });
+        advanceHook = null; hideCtas();
+        resolve();
+      }
+    });
+  }
+  var RING = '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="prog" cx="20" cy="20" r="16" pathLength="100"/></svg>';
+  function hideCtas() { $("#ctas").innerHTML = ""; }
+
+  // ---------- after the last spot: tally and results ----------
+  function postResults() {
+    if (state.presenter || state.played.length !== 3) return;
+    var answers = state.played.map(function (p) { return { spot_id: p.spot.id, button: p.button }; });
+    fetch("api/poker/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers: answers }) })
+      .then(function (r) { if (!r.ok) throw new Error("results " + r.status); return r.json(); })
+      .then(function (res) { state.board = res.board; state.online = true; renderBoard(); })
+      .catch(function () { state.online = false; renderBoard(); });
+  }
+  async function runSummary(g) {
+    state.lastInput = Date.now();
+    state.phase = "summary";
+    setPips(null, null);
+    await showTally(g);
+    showResults();
+  }
+  function scoreOf() {
+    var out = { you: 0, plain: 0, coached: 0, n: state.played.length };
+    state.played.forEach(function (p) {
+      if (p.rv.right === true) out.you++;
+      ["plain", "coached"].forEach(function (k) { if (p.rv.seats[k].right === true) out[k]++; });
+    });
+    return out;
+  }
+  function verdictOf(sc) {
+    var best = Math.max(sc.plain, sc.coached);
+    if (sc.you > best) return "You beat the AI!";
+    if (sc.you === best && sc.you === sc.n) return "Perfect. You read every opponent.";
+    if (sc.you === best) return "Dead even with the AI.";
+    if (sc.coached > sc.plain) return "The Coached AI takes it.";
+    if (sc.plain > sc.coached) return "The Plain AI takes it.";
+    return "The AI takes this one.";
+  }
+  async function showTally(g) {
+    setMode("tally");
+    var sc = scoreOf();
+    $("#scrim").classList.add("on");
+    var row = $("#tallyRow"); row.innerHTML = "";
+    ["you", "plain", "coached"].forEach(function (k) {
+      var d = document.createElement("div");
+      d.className = "who"; d.dataset.k = k;
+      d.innerHTML = '<span style="color:' + SEAT_COLOR[k] + '">' + SEAT_NAME[k] + "</span><b><i>0</i><small>/" + sc.n + "</small></b>";
+      row.appendChild(d);
+    });
+    $("#verdict").textContent = verdictOf(sc);
+    $("#verdict").classList.remove("on");
+    $("#tally").classList.add("on");
+    var whos = $$("#tallyRow .who");
+    for (var k = 0; k < whos.length; k++) {
+      await sleep(450, g);
+      whos[k].classList.add("on");
+      $("i", whos[k]).textContent = String(sc[whos[k].dataset.k]);
+    }
+    await sleep(700, g);
+    var top = Math.max(sc.you, sc.plain, sc.coached);
+    if (top > 0) whos.forEach(function (w) { if (sc[w.dataset.k] === top) w.classList.add("win"); });
+    $("#verdict").classList.add("on");
+    await waitAdvance("See every spot", g, { countdown: 5000 });
+    $("#tally").classList.remove("on");
+  }
+
+  function miniCards(codes) {
+    return codes.map(function (c) {
+      var s = SUIT[c[1]];
+      return '<span class="' + (s === "♥" || s === "♦" ? "r" : "") + '">' + rankOf(c) + s + "</span>";
+    }).join("");
+  }
+  function seatCell(e) {
+    if (e.no_move) return '<span class="act inv">no move ✗</span>';
+    return '<span class="act ' + (e.right ? "ok" : "no") + '">' + esc(actionLabel(e.action, e.amount)) + "</span>";
+  }
+  var SHORT_MAX = 140;
+  function firstSentence(t) {
+    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t), one = (m ? m[0] : t).trim();
+    if (one.length <= SHORT_MAX) return one;
+    var cutAt = one.lastIndexOf(" ", SHORT_MAX);
+    return one.slice(0, cutAt > 60 ? cutAt : SHORT_MAX).replace(/[\s,;:]+$/, "") + "…";
+  }
+  /** One AI's reasoning: its first sentence with a "more" toggle; the Coached AI adds its
+   * self-check reply and its notes on the opponent. */
+  function reasoningBox(e, k) {
+    var c = SEAT_COLOR[k], full = String(e.reasoning || "").trim() || "(no reply)", short = firstSentence(full);
+    var html = '<div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>";
+    var extra = e.recheck ? '<span class="first">Self-check reply: ' + esc(e.recheck) + "</span>" : "";
+    if (short === full && !extra) html += '<p class="txt">' + esc(full) + "</p>";
+    else html += '<p class="txt short">' + esc(short) + '</p><div class="long"><p class="txt">' + esc(full) + "</p>" + extra + "</div>" +
+      '<button class="more" type="button">more</button>';
+    if (e.no_move) html += '<span class="flip">Its reply had no move we could use.</span>';
+    if (e.notes && e.notes.length) html += "<ul>" + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
+    return html + "</div>";
+  }
+  function showResults() {
+    setMode("results");
+    var sc = scoreOf();
+    $("#score").innerHTML = ["you", "plain", "coached"].map(function (k) {
+      return '<span style="color:' + SEAT_COLOR[k] + '">' + SEAT_NAME[k] + "<b>" + sc[k] + "/" + sc.n + "</b></span>";
+    }).join("");
+    var body = $("#resBody"); body.innerHTML = "";
+    $(".res-hint").classList.remove("hide");
+    state.played.forEach(function (p) {
+      var v = p.spot.view, rv = p.rv, d = p.spot.buttons[p.button];
+      var tr = document.createElement("tr");
+      tr.className = "row";
+      tr.innerHTML = '<td><span class="minicards">' + miniCards(v.hole_cards) + "</span>" +
+        '<span class="rowlabel">' + esc(v.board.length ? "Board " : "Preflop") + (v.board.length ? miniCards(v.board) : "") + "</span></td>" +
+        '<td><span class="act ' + (rv.right ? "ok" : "no") + '">' + esc(d.label + (d.amount ? " " + d.amount : "")) + "</span></td>" +
+        "<td>" + seatCell(rv.seats.plain) + "</td><td>" + seatCell(rv.seats.coached) + "</td>" +
+        '<td class="basic">' + esc(rv.reveal.name) + "</td>";
+      var det = document.createElement("tr");
+      det.className = "detail";
+      det.innerHTML = '<td colspan="5"><div class="detail-in"><div><div class="dgrid">' +
+        '<div class="why reasonbox" style="--c:var(--gold-2)"><h4>The right play</h4><span class="reason">' + esc(rv.reason) + "</span>" + esc(rv.reveal.habit) + "</div>" +
+        reasoningBox(rv.seats.plain, "plain") + reasoningBox(rv.seats.coached, "coached") + "</div></div></div></td>";
+      tr.addEventListener("click", function () {
+        var open = !tr.classList.contains("open");
+        tr.classList.toggle("open", open); det.classList.toggle("open", open);
+        if (open) $(".res-hint").classList.add("hide");
+      });
+      $$(".more", det).forEach(function (b) {
+        b.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var box = b.closest(".why"), on = !box.classList.contains("full");
+          box.classList.toggle("full", on);
+          b.textContent = on ? "less" : "more";
+        });
+      });
+      body.appendChild(tr); body.appendChild(det);
+    });
+    renderBoard();
+    $("#scrim").classList.add("on");
+    $("#results").classList.add("on");
+    hideCtas();
+    $("#chips").style.display = "none";
+    state.lastInput = Date.now();
+  }
+  function leaveOverlays() {
+    $("#results").classList.remove("on");
+    $("#tally").classList.remove("on");
+    $("#scrim").classList.remove("on");
+    $("#attract").classList.add("hide");
+    $("#empty").classList.add("hide");
+  }
+  $("#againBtn").addEventListener("click", function (e) { e.stopPropagation(); startQuiz(lastDealUrl); });
+
+  // ---------- empty / error ----------
+  function showEmpty(title, html) {
+    newFlow();
+    setMode("empty");
+    $("#emptyTitle").textContent = title;
+    $("#emptyText").innerHTML = html;
+    $("#empty").classList.remove("hide");
+  }
+
+  // ---------- input ----------
+  function touch() { state.lastInput = Date.now(); }
+  document.addEventListener("pointerdown", touch, true);
+  document.addEventListener("keydown", touch, true);
+  document.addEventListener("wheel", touch, { capture: true, passive: true });
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || /^(Shift|Alt|Meta|Control|CapsLock|Tab)$/.test(e.key)) return;
+    if (state.mode === "attract") { e.preventDefault(); startQuiz(); return; }
+    if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && advanceHook) { e.preventDefault(); advanceHook(); }
+  });
+  canvas.addEventListener("click", function (e) {
+    if (e.target.closest("button, .results")) return;
+    if (state.mode === "attract") { startQuiz(); return; }
+    if (advanceHook) advanceHook();
+  });
+  // a quiz or results screen left alone goes back to attract
+  setInterval(function () {
+    if (state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
+    var limit = state.mode === "play" || state.mode === "reveal" ? IDLE_GAME_MS : IDLE_MS;
+    if (Date.now() - state.lastInput > limit) startAttract();
+  }, 1000);
 
   // ---------- helpers ----------
   function esc(t) {
@@ -116,5 +582,5 @@
   setInterval(fetchBoard, BOARD_POLL_MS);
 
   // for the end-to-end check
-  window.__poker = { state: state, get gen() { return gen; } };
+  window.__poker = { state: state, startQuiz: startQuiz, get gen() { return gen; } };
 })();

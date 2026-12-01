@@ -73,6 +73,55 @@ async function startServer() {
   proc.kill(); throw new Error("demo server did not start");
 }
 
+// The fixture spot whose hole cards the visitor holds.
+async function spotOnScreen(page, data) {
+  const cards = await page.$$eval("#youCards .card", (els) => els.map((e) => e.dataset.card));
+  return data.spots.find((s) => s.view.hole_cards.join() === cards.join());
+}
+
+// Everything on screen before the visitor answers; then a disabled button can't be pressed.
+async function beforeAnswer(page, spot, where, reveals, answered) {
+  const v = spot.view;
+  check((await page.locator("#oppStat").textContent()).trim() === spot.stat.text, `${where}: stat line reads "${await page.locator("#oppStat").textContent()}"`);
+  check(await page.locator("#oppStat").isVisible(), `${where}: stat line not visible`);
+  const text = await page.evaluate(() => document.body.innerText + document.documentElement.outerHTML);
+  for (const secret of [spot.reveal.name, spot.reveal.habit, spot.bot, spot.reason]) {
+    check(!text.includes(secret), `${where}: "${secret}" is on the page before the visitor answers`);
+  }
+  check((await page.locator("#oppName").textContent()).trim() === "Opponent", `${where}: opponent label is not "Opponent"`);
+  const board = await page.$$eval("#boardCards .card", (els) => els.map((e) => e.dataset.card));
+  check(board.join() === v.board.join(), `${where}: board shows ${board} not ${v.board}`);
+  const pot = await page.locator("#pot").textContent();
+  check(pot.includes(String(v.pot)), `${where}: pot line "${pot}" lacks the pot ${v.pot}`);
+  check(v.to_call ? pot.includes(String(v.to_call)) : /nothing to call/i.test(pot), `${where}: pot line "${pot}" has the wrong to-call`);
+  const log = await page.$$eval("#logList li", (els) => els.map((e) => e.textContent));
+  check(log.length === v.log.length && v.log.every((e, i) => log[i].includes(e.text)), `${where}: action log is ${JSON.stringify(log)}`);
+  const lastOpp = [...v.log].reverse().find((e) => e.who === "opponent");
+  if (lastOpp) check((await page.locator("#justText").textContent()).includes(lastOpp.text.replace(/^Opponent /, "")), `${where}: "just did" bubble reads "${await page.locator("#justText").textContent()}"`);
+  check(!(await page.locator(".pk-move .txt:not(:empty)").count()), `${where}: an AI move shows before the visitor answers`);
+  for (const name of ["fold", "call", "raise"]) {
+    const b = spot.buttons[name], el = page.locator(`#chips .chip[data-btn="${name}"]`);
+    const enabled = b.action !== null, label = (await el.textContent()).trim();
+    check((await el.isEnabled()) === enabled, `${where}: ${name} button enabled=${!enabled}, deal says ${enabled}`);
+    check(label.startsWith(b.label), `${where}: ${name} button reads "${label}", deal says "${b.label}"`);
+    if (enabled && b.amount) check(label.includes(String(b.amount)), `${where}: ${name} button "${label}" lacks its amount ${b.amount}`);
+    if (!enabled) {
+      const look = await el.evaluate((e) => ({ op: parseFloat(getComputedStyle(e).opacity) }));
+      check(look.op < 0.5, `${where}: disabled ${name} button is not visibly disabled (opacity ${look.op})`);
+      const before = reveals.length;
+      await el.click({ force: true }).catch(() => {});
+      await el.dispatchEvent("click").catch(() => {});
+      await wait(300);
+      check(reveals.length === before, `${where}: pressing the disabled ${name} button sent a reveal`);
+      check((await page.evaluate(() => window.__poker.state.mode)) === "play", `${where}: pressing the disabled ${name} button left the spot`);
+    }
+  }
+  // Check when nothing is owed, Call otherwise
+  const call = (await page.locator('#chips .chip[data-btn="call"]').textContent()).trim();
+  check(v.to_call === 0 ? call.startsWith("Check") : call.startsWith("Call"), `${where}: to_call ${v.to_call} but the button reads "${call}"`);
+  check(reveals.length === answered, `${where}: ${reveals.length - answered} reveal(s) sent before the visitor answered`);
+}
+
 async function pokerBoard(port) { return (await fetch(`http://127.0.0.1:${port}/api/poker/board`)).json(); }
 
 async function run() {
@@ -96,6 +145,22 @@ async function run() {
       check(await page.locator("#attractBoard").isVisible(), `${tag}: attract board not shown`);
       const html = await page.content();
       check(!/tools_memory/.test(html), `${tag}: the page says "tools_memory"`);
+
+      // a visitor quiz: 3 spots
+      const reveals = [];
+      page.on("request", (r) => { if (r.url().endsWith("/api/poker/reveal")) reveals.push(r.postDataJSON()); });
+      await page.mouse.click(w / 2, h / 2);
+      const seen = [];
+      for (let k = 0; k < 3; k++) {
+        await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 15000 });
+        await wait(900);
+        const spot = await spotOnScreen(page, data);
+        if (!spot) { problems.push(`${tag}: spot ${k + 1}: the visitor's cards match no dealt spot`); break; }
+        seen.push(spot.bot);
+        if (k === 0) await page.screenshot({ path: path.join(OUT, `${tag}-2-spot.png`) });
+        await beforeAnswer(page, spot, `${tag} spot ${k + 1} (${spot.bot})`, reveals, k);
+        if (k === 0) break;
+      }
       await page.close();
     }
   } finally {
