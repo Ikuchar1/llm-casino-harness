@@ -41,7 +41,7 @@
     localResults: [],      // when the server is not there (file://), the board is this session's
     lastInput: Date.now(),
     revealing: false,      // the automatic reveal sequence is running (a tap fast-forwards it)
-    phase: "",             // reveal step, for the end-to-end check: flip seal marks playout dealer hold
+    phase: "",             // reveal step, for the end-to-end check: flip best marks playout dealer hold
   };
   var scale = 1;
   function setMode(m) { state.mode = m; canvas.dataset.mode = m; }
@@ -75,7 +75,7 @@
 
   // ---------- fast-forward (a tap during the reveal sequence) ----------
   // The sequence keeps every step but runs them at FF_TEMPO: pending waits end now, and
-  // running card/chip/seal animations finish fast.
+  // running card/chip animations finish fast.
   var FF_TEMPO = 0.3;
   var ff = { on: false };
   function tempo() { return ff.on ? FF_TEMPO : 1; }
@@ -83,7 +83,7 @@
     if (!document.getAnimations) return;
     document.getAnimations().forEach(function (a) {
       var t = a.effect && a.effect.target;
-      if (!t || !t.closest || !t.closest(".seat, .dealer, .seal")) return;
+      if (!t || !t.closest || !t.closest(".seat, .dealer")) return;
       if (a.effect.getTiming().iterations === Infinity) return;
       a.playbackRate = 1 / FF_TEMPO;
     });
@@ -239,7 +239,7 @@
     var anims = cards.map(function (c) { return flyTo(c, discard, 380); });
     $$(".badge.on, .tot.on, .seat > .their.on").forEach(function (b) { b.classList.remove("on"); });
     if (!keepSlots) Object.keys(seats).forEach(function (k) { seats[k].slotEl.classList.add("out"); });
-    $("#seal").classList.remove("on");
+    $("#bestMove").classList.remove("on");
     canvas.classList.remove("quiet");
     $("#situation").style.opacity = 0;
     return Promise.all(anims).then(function () {
@@ -432,7 +432,7 @@
     b.classList.add("on"); canvas.classList.add("quiet");
     try { await sleep(ms || 700, g); } finally {
       b.classList.remove("on");
-      if (!$("#seal").classList.contains("on")) canvas.classList.remove("quiet");
+      if (!$("#bestMove").classList.contains("on")) canvas.classList.remove("quiet");
     }
     await sleep(200, g);
   }
@@ -537,8 +537,30 @@
   function hasLive(round) { return round.hands.some(function (h) { return BJ.handTotal(h.cards).total <= 21; }); }
   function dealerNote(round) { return "their dealer: " + round.dealerTotal + (round.dealerTotal > 21 ? " bust" : ""); }
 
-  /** The reveal, in place and with no taps: both agent chips flip, the basic strategy seal
-   * stamps in, ✓/✗ on every seat, the agents play their recorded hands out side by side,
+  /** The best move for this deal: "Best move: Hit" under the situation line and, when a
+   * visitor played (`chips`), their action bar comes back disabled with a gold ring on the
+   * chip that matches it. */
+  function showBest(s, chips) {
+    $("#bestAct").textContent = ACT_LABEL[s.basic];
+    $("#bestMove").classList.add("on");
+    if (!chips) return;
+    var legal = BJ.legal(BJ.newRound(s.shoe, DATA.rule_set)) || [];
+    var bar = $("#chips");
+    bar.style.display = "flex"; bar.classList.add("reveal");
+    $$("#chips .chip").forEach(function (b) {
+      var act = b.dataset.act;
+      b.disabled = true;
+      b.classList.toggle("hide", act === "split" && legal.indexOf("split") < 0);
+      b.classList.toggle("best", act === s.basic);
+    });
+  }
+  function clearBestChip() {
+    $("#chips").classList.remove("reveal");
+    $$("#chips .chip.best").forEach(function (b) { b.classList.remove("best"); });
+    if (!chipResolve) setChips(null);
+  }
+
+  /** The reveal, in place and with no taps: both agent chips flip, the best move shows, ✓/✗ on every seat, the agents play their recorded hands out side by side,
    * then the dealer resolves and the outcome badges land. About 6 s; a tap speeds it up.
    * `you` is the visitor's playDeal result, or null in attract mode. */
   async function revealSequence(s, you, g) {
@@ -563,10 +585,9 @@
       $(".sealed", seats.full.slotEl).classList.add("open");
       await sleep(800, g);
 
-      // 2. The basic strategy seal stamps in.
-      state.phase = "seal";
-      $("#sealAct").textContent = ACT_LABEL[s.basic];
-      $("#seal").classList.add("on");
+      // 2. The best move: a text line under the situation, and a gold ring on its chip.
+      state.phase = "best";
+      showBest(s, !!you);
       canvas.classList.add("quiet");
       await sleep(650, g);
 
@@ -612,6 +633,7 @@
       await sleep(300, g);
     } finally {
       fast = ff.on;
+      clearBestChip();
       state.revealing = false; ff.on = false;
       note.classList.add("hide");
       if (g === gen) state.phase = "hold";
@@ -674,7 +696,7 @@
   function verdictOf(sc) {
     var best = Math.max(sc.baseline, sc.full);
     if (sc.you > best) return "You beat the AI!";
-    if (sc.you === best && sc.you === sc.n) return "Perfect. You matched basic strategy every time.";
+    if (sc.you === best && sc.you === sc.n) return "Perfect. You matched the best move every time.";
     if (sc.you === best) return "Dead even with the AI.";
     if (sc.full > sc.baseline) return "The Coached AI takes it.";
     if (sc.baseline > sc.full) return "The Plain AI takes it.";
@@ -737,16 +759,28 @@
     if (!e) return '<span class="act na">not run yet</span>';
     return actCell(e.action, s.basic, e.invalid);
   }
+  /** The first sentence of `t`, at most ~140 characters (cut at a word, with an ellipsis). */
+  var SHORT_MAX = 140;
+  function firstSentence(t) {
+    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t), one = (m ? m[0] : t).trim();
+    if (one.length <= SHORT_MAX) return one;
+    var cutAt = one.lastIndexOf(" ", SHORT_MAX);
+    return one.slice(0, cutAt > 60 ? cutAt : SHORT_MAX).replace(/[\s,;:]+$/, "") + "…";
+  }
+  /** One AI's reasoning for the results sheet: its first sentence, with a "more" toggle for
+   * the full reply and (Coached AI) the first answer from before the re-check. */
   function reasoningBox(s, k) {
     var e = seatEntry(s, k), c = k === "baseline" ? "var(--base)" : "var(--full)";
     if (!e) return '<div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + "</h4>Not run yet.</div>";
-    var html = '<div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>" + esc(stripAction(e.reasoning) || "(no reply)");
+    var full = stripAction(e.reasoning) || "(no reply)", short = firstSentence(full);
+    var html = '<div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>";
+    var se = e.self_eval, extra = "";
+    if (se) extra = '<span class="first">First answer, before the re-check: ' + esc(stripAction(se.first_raw)) + "</span>";
+    if (short === full && !extra) html += '<p class="txt">' + esc(full) + "</p>";
+    else html += '<p class="txt short">' + esc(short) + '</p><div class="long"><p class="txt">' + esc(full) + "</p>" + extra + "</div>" +
+      '<button class="more" type="button">more</button>';
     if (e.invalid) html += '<span class="flip">' + esc(plainReason(e.invalid_reason)) + ", so the hand stood.</span>";
-    var se = e.self_eval;
-    if (se) {
-      if (se.flipped) html += '<span class="flip">Flip: first said ' + esc(ACT_LABEL[se.first_action] || "nothing valid") + ", changed to " + esc(ACT_LABEL[se.second_action] || "nothing valid") + " on the re-check.</span>";
-      html += '<span class="first">First answer, before the re-check: ' + esc(stripAction(se.first_raw)) + "</span>";
-    }
+    if (se && se.flipped) html += '<span class="flip">Flip: first said ' + esc(ACT_LABEL[se.first_action] || "nothing valid") + ", changed to " + esc(ACT_LABEL[se.second_action] || "nothing valid") + " on the re-check.</span>";
     return html + "</div>";
   }
   // the parser's invalid_reason codes (agent/parser.py), in words a visitor can read
@@ -761,22 +795,13 @@
   function plainReason(code) { return REASON[code] || "The AI's reply had no move we could use"; }
   /** The reply without its closing "ACTION: x" line (the move is shown in its own column). */
   function stripAction(t) { return String(t || "").replace(/\s*ACTION:\s*[a-z]+\s*$/i, "").trim(); }
-  function oddsBox(s) {
+  /** One line of odds under the two reasoning boxes: the bust chance the Coached AI was shown. */
+  function oddsLine(s) {
     var e = seatEntry(s, "full");
-    if (!e || !e.odds) return '<div class="why odds" style="--c:var(--gold)"><h4>The odds</h4>' + (e && e.odds_text ? esc(e.odds_text) : "Not available.") + "</div>";
-    var o = e.odds, html = '<div class="why odds" style="--c:var(--gold)"><h4>The odds the Coached AI saw</h4>';
-    if (o.bust_if_hit != null) html += '<div class="oddsline"><span>Bust if you hit</span><span class="bustbig">' + fmtPct(o.bust_if_hit) + "</span></div>";
-    if (o.dealer && o.dealer.length) {
-      html += "<div>Dealer ends on" + (o.dealer_no_blackjack ? " (if no blackjack)" : "") + '</div><div class="dist">';
-      o.dealer.forEach(function (d) {
-        html += "<span>" + esc(d[0]) + '</span><span class="b"><i class="' + (d[0] === "bust" ? "bust" : "") + '" data-w="' + d[1] + '"></i></span><span>' + fmtPct(d[1]) + "</span>";
-      });
-      html += "</div>";
-    }
-    if (o.stand) html += '<div class="standrow"><span class="h">If you stand:</span><span>win <b>' + fmtPct(o.stand.win) + "</b></span><span>push <b>" + fmtPct(o.stand.push) + "</b></span><span>lose <b>" + fmtPct(o.stand.lose) + "</b></span></div>";
-    return html + "</div>";
+    if (!e || !e.odds || e.odds.bust_if_hit == null) return "";
+    return '<p class="oddsline">Bust if you hit: <b>' + fmtPct(e.odds.bust_if_hit) + "</b></p>";
   }
-  function fmtPct(v) { return v == null ? "—" : (Math.round(v * 10) / 10) + "%"; }
+  function fmtPct(v) { return v == null ? "—" : Math.round(v) + "%"; }
 
   function showResults(hands) {
     setMode("results");
@@ -793,14 +818,18 @@
         '</td><td class="basic">' + ACT_LABEL[s.basic] + "</td>";
       var det = document.createElement("tr");
       det.className = "detail";
-      det.innerHTML = '<td colspan="5"><div class="detail-in"><div><div class="dgrid">' + reasoningBox(s, "baseline") + reasoningBox(s, "full") + oddsBox(s) + "</div></div></div></td>";
-      function toggle(open) {
-        tr.classList.toggle("open", open); det.classList.toggle("open", open);
-        if (open) setTimeout(function () { $$(".dist i", det).forEach(function (i) { i.style.width = Math.min(100, parseFloat(i.dataset.w)) + "%"; }); }, 60);
-      }
+      det.innerHTML = '<td colspan="5"><div class="detail-in"><div><div class="dgrid">' + reasoningBox(s, "baseline") + reasoningBox(s, "full") + oddsLine(s) + "</div></div></div></td>";
+      function toggle(open) { tr.classList.toggle("open", open); det.classList.toggle("open", open); }
       tr.addEventListener("click", function () { toggle(!tr.classList.contains("open")); });
-      body.appendChild(tr); body.appendChild(det);
-      if (body.children.length === 2) toggle(true);   // the first hand opens on its own
+      $$(".more", det).forEach(function (b) {
+        b.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var box = b.closest(".why"), on = !box.classList.contains("full");
+          box.classList.toggle("full", on);
+          b.textContent = on ? "less" : "more";
+        });
+      });
+      body.appendChild(tr); body.appendChild(det);   // every hand starts collapsed
     });
     $("#againBtn").textContent = state.presenter ? "Back to presenter" : "Play again";
     renderBoard();
@@ -897,7 +926,7 @@
     var rows = [["visitor", "Visitors", "var(--you)"], ["baseline", "Plain AI", "var(--base)"], ["full", "Coached AI", "var(--full)"]];
     [$("#attractBoard"), $("#resultsBoard")].forEach(function (box) {
       if (!box.firstChild) {   // build once; later renders only move the bars
-        var html = '<div class="title">Who plays it by the book? <small>First moves that match basic strategy, over the same hands</small></div>';
+        var html = '<div class="title">Who plays it best? <small>First moves that match the best move, over the same hands</small></div>';
         rows.forEach(function (row) {
           html += '<div class="col" data-who="' + row[0] + '"><div class="top"><span class="who">' + row[1] + '</span><span class="pct" style="color:' + row[2] +
             '">—</span></div><div class="bar"><b style="background:' + row[2] + '"></b></div></div>';

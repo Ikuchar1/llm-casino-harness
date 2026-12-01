@@ -133,27 +133,14 @@ async function layoutProblems(page) {
         if (hit(ri, rj)) out.push(`${ni} overlaps ${nj}`);
       }
     }
-    // the basic strategy seal is a tilted oval (plus its 9px ring): test the real shape, not
-    // its bounding box, against the situation line and every total pill near it
-    const seal = document.querySelector("#seal.on");
-    if (seal) {
-      const k = document.querySelector("#canvas").getBoundingClientRect().width / 1920;
-      const m = new DOMMatrix(getComputedStyle(seal).transform), ang = Math.atan2(m.b, m.a), sc = Math.hypot(m.a, m.b) * k;
-      const sr = R(seal), cx = (sr.left + sr.right) / 2, cy = (sr.top + sr.bottom) / 2;
-      const A = (seal.offsetWidth / 2 + 9) * sc, B = (seal.offsetHeight / 2 + 9) * sc;
-      const inside = (x, y) => {
-        const dx = x - cx, dy = y - cy, u = dx * Math.cos(-ang) - dy * Math.sin(-ang), v = dx * Math.sin(-ang) + dy * Math.cos(-ang);
-        return (u / A) ** 2 + (v / B) ** 2 < 1;
-      };
-      const covers = (r) => {
-        const pts = [];
-        for (let x = r.left + pad; x <= r.right - pad; x += 3) pts.push([x, r.top + pad], [x, r.bottom - pad]);
-        for (let y = r.top + pad; y <= r.bottom - pad; y += 3) pts.push([r.left + pad, y], [r.right - pad, y]);
-        return pts.some(([x, y]) => inside(x, y));
-      };
+    // the "Best move" line under the situation must clear the situation line and every total pill
+    const best = document.querySelector("#bestMove.on");
+    if (best) {
       const near = [["situation", document.querySelector(".situation")], ...[...document.querySelectorAll(".seat .tot.on, .dealer .tot.on")].map((t) => [`${t.closest(".seat, .dealer").dataset.seat || "dealer"} total`, t])];
-      for (const [n, el] of near) if (el && getComputedStyle(el).opacity !== "0" && covers(R(el))) out.push(`seal covers ${n}`);
+      for (const [n, el] of near) if (el && getComputedStyle(el).opacity !== "0" && hit(R(best), R(el))) out.push(`best move line covers ${n}`);
     }
+    // the gold ring on the best chip only lasts through the reveal
+    if (!window.__demo.state.revealing && document.querySelector("#chips .chip.best")) out.push("best-move ring left on a chip after the reveal");
     // the gold outline marks the split hand being played; none is left once the hand is over
     document.querySelectorAll(".hand.active").forEach((h) => out.push(`${h.closest(".seat").dataset.seat} hand still outlined`));
     return out;
@@ -221,13 +208,13 @@ async function run() {
       const times = [], decisions = [];
       for (let k = 0; k < 3; k++) {
         const shots = k === 0
-          ? { chips: "2-play", flip: "3a-reveal-flip", seal: "3b-reveal-seal", marks: "3c-reveal-marks", playout: "3d-reveal-playout", dealer: "3e-reveal-dealer" }
+          ? { chips: "2-play", flip: "3a-reveal-flip", best: "3b-reveal-best", marks: "3c-reveal-marks", playout: "3d-reveal-playout", dealer: "3e-reveal-dealer" }
           : {};
         // time from the hand starting to the chips lighting up (no decision on a dealt blackjack)
         const d0 = Date.now();
         await page.waitForFunction(() => document.querySelector("#yourMove.on") || window.__demo.state.revealing, null, { timeout: 15000 });
         if (await page.locator("#yourMove.on").count()) decisions.push(Date.now() - d0);
-        const ms = await playAndReveal(page, tag, { label: `hand ${k + 1}`, shots, ffAt: k === 1 ? "seal" : null });
+        const ms = await playAndReveal(page, tag, { label: `hand ${k + 1}`, shots, ffAt: k === 1 ? "best" : null });
         const held = Date.now();
         times.push(ms);
         const badges = await page.locator(".seat.you .badge.on").count();
@@ -258,8 +245,20 @@ async function run() {
       await page.waitForSelector("#results.on", { timeout: 9000 }).catch(() => problems.push(`${tag}: tally did not move on by itself`));
       if (Date.now() - tallyAt < 3500) problems.push(`${tag}: tally left after only ${Date.now() - tallyAt} ms`);
       await wait(1500);
-      if (!(await page.locator("#resBody tr.row").first().evaluate((r) => r.classList.contains("open")))) problems.push(`${tag}: first results row did not open on its own`);
+      if (await page.locator("#resBody tr.row.open").count()) problems.push(`${tag}: a results row opened on its own (all should start collapsed)`);
       await page.screenshot({ path: path.join(OUT, `${tag}-7-results.png`) });
+      await page.locator("#resBody tr.row").first().click();
+      await wait(700);
+      if (!(await page.locator("#resBody tr.row").first().evaluate((r) => r.classList.contains("open")))) problems.push(`${tag}: first results row did not open on a tap`);
+      // a long reply shows its first sentence; "more" shows the whole reply
+      const more = page.locator("#resBody tr.detail.open .why .more").first();
+      if (await more.count()) {
+        await more.click();
+        if (!(await page.locator("#resBody tr.detail.open .why.full").count())) problems.push(`${tag}: "more" did not open the full reply`);
+        if (!(await page.locator("#resBody tr.row").first().evaluate((r) => r.classList.contains("open")))) problems.push(`${tag}: "more" closed the row`);
+        await more.click();
+      }
+      await page.screenshot({ path: path.join(OUT, `${tag}-7a-results-open.png`) });
       // with the first hand open, every hand's row label is still on the sheet (none scrolled
       // or pushed below the bottom edge)
       const hidden = await page.evaluate(() => {
