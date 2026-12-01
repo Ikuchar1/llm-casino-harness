@@ -47,6 +47,16 @@ Coached AI is not always the better player. Against the maniac it folds too ofte
 - The picks are an honest mix: Coached right because of its tools or notes (the main story), Coached over-folding to the maniac (a real failure), and some both-right and both-wrong spots. `docs/poker-presenter-picks.md` has the cards, reasoning quotes and a talking point for each.
 - There is no search and no random pick. If time is short, this is the first thing cut.
 
+## Build order
+
+Each step is built test-first, by the same layers as blackjack: Python tests for the export and the server, and a Playwright e2e test for the page.
+
+1. **Export script**: run logs → `demo/poker_data.json`. Every other step depends on this data.
+2. **Server endpoints**: poker grading, the poker live board, and the poker results file.
+3. **Poker page**: quiz flow, reveal and results table, reusing the blackjack look.
+4. **Home screen**: two game buttons, plus a Home button in each game. Decide the layout from 2–3 mockups.
+5. **Presenter mode**: the 15 curated spots. It comes last so it can be cut.
+
 ## Not doing (for now)
 
 - Live play against a bot or the AI. It would need a JS poker engine or a blocking Python server.
