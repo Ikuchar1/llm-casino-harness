@@ -14,7 +14,7 @@ demo/poker_presenter_spots.json, and fails loudly if a presenter spot is not eli
 Each spot carries the visitor's view (the visitor sits in the model's seat), the three
 buttons (fold / call-or-check / raise) with the exploit judge's verdict on each, an
 opponent stat line from the Coached AI match's earlier hands, the runout rebuilt from
-the seeded deck, and each AI seat's answer, reasoning and chip result.
+the seeded deck, and each AI seat's answer, first reply, self-check reply and chip result.
 """
 
 import argparse
@@ -298,7 +298,8 @@ def seat_entry(row: dict[str, Any], right: bool, hand: dict[str, Any], match: di
         "right": False if no_move else right,
         "no_move": no_move,
         "parse_status": row.get("parse_status"),
-        "reasoning": strip_action_line(check.get("second_raw") or row.get("raw_response")),
+        "reasoning": strip_action_line(row.get("raw_response")),  # the first reply
+        "recheck": strip_action_line(check["second_raw"]) if check.get("second_raw") else None,
         "chips": hand["chip_delta"]["model"],
     }
     if coached:

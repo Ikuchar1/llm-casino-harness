@@ -358,7 +358,9 @@ def test_seats_carry_action_reasoning_result_and_coached_extras(runs, tmp_path):
     hands = export.read_match(runs / "plain" / spot["bot"])["hands"]
     plain, coached = spot["seats"]["plain"], spot["seats"]["coached"]
     assert plain["reasoning"] == f"I will {plain['action']} here."
-    assert coached["reasoning"] == f"Re-checked: {coached['action']} is fine."
+    assert plain["recheck"] is None
+    assert coached["reasoning"] == f"I will {coached['action']} here."
+    assert coached["recheck"] == f"Re-checked: {coached['action']} is fine."
     assert plain["chips"] == hands[spot["hand_number"]]["chip_delta"]["model"]
     assert plain["no_move"] is False
     assert "equity" not in plain
@@ -466,6 +468,13 @@ def test_real_runs_export_has_the_pool_and_every_presenter_spot(tmp_path):
         assert spot["presenter"]
         assert spot["seats"]["plain"]["action"] == pick["plain_action"]
         assert spot["seats"]["coached"]["right"] == pick["coached_right"]
+    station = next(p for p in picks if p["bot"] == "calling_station")
+    key = (station["seed"], station["hand_number"], station["decision_index"])
+    row = export.read_match(REAL_RUNS / "tools_memory" / "calling_station")["model_rows"][key]
+    coached = by_key[("calling_station", *key)]["seats"]["coached"]
+    first_reply = export.strip_action_line(row["raw_response"])
+    assert first_reply and coached["reasoning"] == first_reply
+    assert coached["recheck"] == export.strip_action_line(row["self_check"]["second_raw"])
     for spot in data["spots"]:
         assert spot["buttons"][export.button_of(spot["seats"]["plain"]["action"])]["right"] == \
             spot["seats"]["plain"]["right"] or spot["seats"]["plain"]["no_move"]
