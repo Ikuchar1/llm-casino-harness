@@ -1,0 +1,53 @@
+# Poker showcase demo plan (decided 2026-12-01)
+
+The terms are defined in `CONTEXT.md` (Seat, Full harness, Visitor, Leak bot). This is a poker version of the blackjack demo in `docs/demo-plan.md`, built for the Raikes showcase on Dec 7 and Ian's presentation on Dec 8. Anything unfinished by Dec 6 is cut.
+
+## Flow: a spot quiz
+
+1. The visitor plays 3 spots, one against each leak bot: calling station, maniac and rock. The order is random. A spot is one recorded decision from a real match: the visitor's two cards, the board, the pot, the betting so far (shown as an action log) and what the bot just did.
+2. Before answering, the visitor sees one stat line about the opponent, computed from the bot's actions earlier in that match (for example, "This opponent has bet or raised 80% of hands so far"). The bot's name is not shown, because neither AI was told it.
+3. The visitor answers with one of 3 buttons: **Fold / Call (Check) / Raise**. The grading only asks whether the move folded and whether it bet, so raise size is not offered.
+4. Reveal, automatic like blackjack's:
+   1. ✓/✗ appears on all three seats with a one-line reason ("Against this bot, folding a weak hand is right"). The AIs' exact actions are shown ("Coached AI: Raise pot").
+   2. The bot's hole cards flip, and the rest of the board deals out. It is rebuilt from the hand's seed with `make_deck(seed)`, even when the hand ended early.
+   3. Each AI's actual chip result for that hand ("Plain AI won 34, Coached AI lost 12"). The visitor gets no chip result, only ✓/✗.
+   4. The bot's name and habit appear ("It was the Maniac: it bets almost everything"), and the Coached AI box shows its opponent notes from that moment next to its reasoning.
+5. After 3 spots: the tally and results table with expandable reasoning, the same as blackjack.
+
+## Seats
+
+- **Plain AI** = the `plain` setup (baseline).
+- **Coached AI** = the `tools_memory` setup (the poker full harness).
+- Both are qwen2.5:7b, from the HCC P100 runs at seed 2026 (`results/poker_runs/qwen2.5-7b/`).
+
+Coached AI is not always the better player. Against the maniac it folds too often (61% right against Plain's 97% on the shared spots), and visitors will see that. This is a real finding.
+
+## Data
+
+- **Spot pool:** any decision graded by `analysis/poker_metrics.exploit_spots` (poker-metrics-v3) where both AIs faced an identical state (hole cards, board, pot, to-call, street, history). Mid-hand spots count, not only first decisions, because the station's gradable spots are all postflop. The control bot is excluded because it has no habit to grade.
+  - Checked 2026-12-01: about 281 spots for station, 970 for maniac and 543 for rock.
+- **Sample:** 100 random spots per bot, drawn with a fixed seed. They are not hand-picked, so the live board's AI scores reflect real play.
+- **Export:** a new script reads the 6 run folders (2 setups × 3 bots) and writes a committed `demo/poker_data.json`. Per spot, it precomputes:
+  - the verdict for each of the visitor's 3 buttons
+  - the bot stat line
+  - the runout and the bot's cards
+  - each AI's action, reasoning, chip result and (Coached only) notes and equity
+- **Server:** the same `scripts/demo_server.py`, with poker endpoints and its own gitignored results file and live board. The blackjack rules carry over: no personal data, and visitor data stays at the booth and never goes in the paper.
+
+## Pages and navigation
+
+- `demo/poker.html` + `demo/poker.js` are a separate page sharing `style.css` and the server. `app.js` (blackjack) stays as it is, so the working demo isn't put at risk.
+- A **home screen** has two big buttons: Blackjack and Poker. Visitors choose.
+- Each game stays on its own screen, including its own idle/attract screen, until someone presses a **Home** button. The Home button's position is undecided; mock up a few spots once the page exists.
+- There are no keyboard shortcuts for switching games.
+
+## Not doing (for now)
+
+- Poker presenter mode. If there is time after the quiz works, add a settings toggle that keeps hands off the board, without search or a hand-picked set.
+- Live play against a bot or the AI. It would need a JS poker engine or a blocking Python server.
+- The 5-handed table (`scripts/run_table_demo.py`).
+
+## Open defaults (assumed, change if wrong)
+
+- If a spot has no legal raise (for example, all-in is the only aggressive option), the Raise button maps to that option. If there is no aggressive option at all, the button is disabled.
+- An invalid or fallback AI reply shows as "no move ✗", the same as in blackjack.

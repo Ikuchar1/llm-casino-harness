@@ -49,8 +49,8 @@ One of the three players in a demo hand: the visitor, the baseline, and the full
 _Avoid_: Player slot, lane, area
 
 **Full harness**:
-The cumulative configuration with every blackjack harness component on: probability tool, strategy information, and self-evaluation.
-_Avoid_: Entire harness config, best config
+The configuration with every harness component on for that game. In blackjack: probability tool, strategy information, and self-evaluation. In poker: the tools setup (equity and pot odds, preflop chart, self-check) plus memory. Shown to visitors as "Coached AI"; the baseline is shown as "Plain AI".
+_Avoid_: Entire harness config, best config, tools_memory (in prose)
 
 **Visitor**:
 A person playing the demo at the showcase or a presentation.
