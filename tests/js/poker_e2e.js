@@ -122,6 +122,83 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
   check(reveals.length === answered, `${where}: ${reveals.length - answered} reveal(s) sent before the visitor answered`);
 }
 
+// The button the test presses against each bot, so the quiz covers Check, Call and Raise.
+const PRESS = { calling_station: "call", maniac: "call", rock: "raise" };
+
+// Watch the page's reveal phases, with what was on screen when each began.
+async function watchPhases(page) {
+  await page.evaluate(() => {
+    window.__phases = []; let last = null;
+    clearInterval(window.__phaseTimer);
+    window.__phaseTimer = setInterval(() => {
+      const ph = window.__poker.state.phase;
+      if (ph === last) return;
+      last = ph;
+      window.__phases.push({ phase: ph, down: document.querySelectorAll("#oppCards .card.down").length,
+        chips: document.querySelectorAll(".pk-chips.on").length, named: document.querySelector("#oppName").classList.contains("named"),
+        marks: document.querySelectorAll(".pk-move .m").length });
+    }, 30);
+  });
+}
+
+const ACTION = { fold: "Fold", check: "Check", call: "Call", raise_half_pot: "Raise half pot", raise_pot: "Raise pot", all_in: "All-in" };
+
+// The 4-step reveal after the visitor presses `button`, checked once it has finished.
+async function afterAnswer(page, spot, button, where, reveals, k) {
+  check(reveals.length === k + 1 && reveals[k].button === button, `${where}: reveal sent ${JSON.stringify(reveals[k])}, expected button ${button}`);
+  await page.waitForFunction(() => window.__poker.state.phase === "done", null, { timeout: 20000 });
+  await wait(150);
+  const phases = await page.evaluate(() => window.__phases);
+  const order = phases.map((p) => p.phase).filter((p) => ["verdict", "runout", "chips", "name", "done"].includes(p));
+  check(order.join() === "verdict,runout,chips,name,done", `${where}: reveal steps ran as ${order}`);
+  const at = (ph) => phases.find((p) => p.phase === ph) || {};
+  check(at("verdict").marks === 3 && at("verdict").down === 2 && !at("verdict").chips && !at("verdict").named, `${where}: step 1 showed ${JSON.stringify(at("verdict"))}`);
+  check(!at("runout").chips && !at("runout").named, `${where}: step 2 showed ${JSON.stringify(at("runout"))}`);
+  check(at("chips").chips === 2 && !at("chips").named, `${where}: step 3 showed ${JSON.stringify(at("chips"))}`);
+  check(at("name").named, `${where}: step 4 showed ${JSON.stringify(at("name"))}`);
+
+  // step 1: a mark on every seat, the reason, each AI's exact move
+  const markOf = async (sel) => page.$$eval(sel, (els) => els.map((e) => e.className));
+  const youMark = await markOf("#youMove .m");
+  check(youMark.length === 1 && youMark[0].includes(spot.buttons[button].right ? "ok" : "no"), `${where}: visitor mark is ${youMark}`);
+  check((await page.locator("#reason").textContent()).trim() === spot.reason, `${where}: reason pill reads "${await page.locator("#reason").textContent()}"`);
+  for (const seat of ["plain", "coached"]) {
+    const e = spot.seats[seat], box = `.pk-seat[data-seat="${seat}"]`;
+    const m = await markOf(`${box} .pk-move .m`);
+    check(m.length === 1 && m[0].includes(e.right ? "ok" : "no"), `${where}: ${seat} mark is ${m}`);
+    const txt = (await page.locator(`${box} .pk-move .txt`).textContent()).trim();
+    if (e.no_move) check(/no move/i.test(txt) && (await page.locator(`${box} .pk-move .txt.no-move`).count()) === 1, `${where}: ${seat} had no move but reads "${txt}"`);
+    else check(txt.startsWith(ACTION[e.action]) && (["fold", "check"].includes(e.action) || txt.includes(String(e.amount))), `${where}: ${seat} played ${e.action} ${e.amount} but reads "${txt}"`);
+  }
+  // step 2: the bot's cards face up and the whole board
+  const opp = await page.$$eval("#oppCards .card", (els) => els.map((e) => [e.dataset.card, e.classList.contains("down")]));
+  check(opp.map((c) => c[0]).join() === spot.runout.bot_hole.join() && opp.every((c) => !c[1]), `${where}: bot cards are ${JSON.stringify(opp)}, expected ${spot.runout.bot_hole}`);
+  const board = await page.$$eval("#boardCards .card", (els) => els.map((e) => e.dataset.card));
+  check(board.join() === spot.runout.board.join(), `${where}: board after the runout is ${board}, expected ${spot.runout.board}`);
+  // step 3: a chip result for each AI, none for the visitor
+  for (const seat of ["plain", "coached"]) {
+    const n = spot.seats[seat].chips, txt = (await page.locator(`.pk-seat[data-seat="${seat}"] .pk-chips.on`).textContent()).trim();
+    const want = n > 0 ? `won ${n}` : n < 0 ? `lost ${-n}` : "broke even";
+    check(txt === want, `${where}: ${seat} chip result reads "${txt}", expected "${want}"`);
+  }
+  check(!/won|lost|broke even/.test(await page.locator("#you").textContent()), `${where}: the visitor got a chip result`);
+  // step 4: the bot's name and habit; the Coached AI's notes beside its reasoning
+  check((await page.locator("#oppName").textContent()).trim() === spot.reveal.name, `${where}: opponent label is "${await page.locator("#oppName").textContent()}"`);
+  check(await page.locator("#oppHabit").isVisible() && (await page.locator("#oppHabit").textContent()).includes(spot.reveal.habit), `${where}: habit not shown`);
+  const why = page.locator("#coachedWhy.on");
+  check(await why.isVisible(), `${where}: Coached notes box not shown`);
+  const whyText = (await why.textContent()).replace(/\s+/g, " ");
+  const c = spot.seats.coached, flat = (t) => t.replace(/\s+/g, " ").trim();
+  for (const note of c.notes) check(whyText.includes(flat(note)), `${where}: Coached note "${note}" missing`);
+  check(whyText.includes(flat(c.reasoning)), `${where}: Coached reasoning missing`);
+  if (c.recheck) check(/self-check reply/i.test(whyText) && whyText.includes(flat(c.recheck)), `${where}: Coached self-check reply missing`);
+  check(!/tools_memory/.test(await page.content()), `${where}: the page says "tools_memory"`);
+  // the timed button to move on
+  const cta = page.locator("#ctas .cta.timed");
+  const want = k < 2 ? "Next spot" : "See the score";
+  check((await cta.count()) === 1 && (await cta.textContent()).trim() === want, `${where}: the button to move on is missing or not "${want}"`);
+}
+
 async function pokerBoard(port) { return (await fetch(`http://127.0.0.1:${port}/api/poker/board`)).json(); }
 
 async function run() {
@@ -158,9 +235,16 @@ async function run() {
         if (!spot) { problems.push(`${tag}: spot ${k + 1}: the visitor's cards match no dealt spot`); break; }
         seen.push(spot.bot);
         if (k === 0) await page.screenshot({ path: path.join(OUT, `${tag}-2-spot.png`) });
-        await beforeAnswer(page, spot, `${tag} spot ${k + 1} (${spot.bot})`, reveals, k);
-        if (k === 0) break;
+        const where = `${tag} spot ${k + 1} (${spot.bot})`;
+        await beforeAnswer(page, spot, where, reveals, k);
+        await watchPhases(page);
+        await page.locator(`#chips .chip[data-btn="${PRESS[spot.bot]}"]`).click();
+        await wait(300);
+        await afterAnswer(page, spot, PRESS[spot.bot], where, reveals, k);
+        if (k === 0) await page.screenshot({ path: path.join(OUT, `${tag}-3-reveal-done.png`) });
+        await page.locator("#ctas .cta").click();
       }
+      check(seen.sort().join() === "calling_station,maniac,rock", `${tag}: the quiz dealt ${seen}`);
       await page.close();
     }
   } finally {
