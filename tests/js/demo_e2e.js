@@ -46,6 +46,7 @@ function freePort() {
   return new Promise((resolve) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 }
 const problems = [];
+const INTRO = "Both AIs are the same free, open-source model. The Coached AI also gets the odds, a few tips, and a second look.";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function startServer() {
@@ -169,7 +170,18 @@ async function playAndReveal(page, tag, { chip = "stand", shots = {}, ffAt = nul
     if (!seen.has(ph)) {
       seen.add(ph);
       if (shots[ph]) { await wait(ph === "playout" ? 700 : 350); await page.screenshot({ path: path.join(OUT, `${tag}-${shots[ph]}.png`) }); }
-      if (ph === ffAt) { const vp = page.viewportSize(); await page.mouse.click(vp.width * 0.5, vp.height * 0.06); }
+      if (ph === ffAt) {
+        // tap the (disabled) chip bar: the tap must fall through to the table and speed things up
+        const bar = await page.locator("#chips.reveal").boundingBox().catch(() => null);
+        const vp = page.viewportSize();
+        if (!bar) problems.push(`${tag}: ${label} has no chip bar during the "${ph}" phase to tap`);
+        const noteShown = await page.locator("#tapnote:not(.hide)").count();
+        if (!noteShown) problems.push(`${tag}: ${label} "or tap anywhere" not shown before the tap`);
+        if (bar) await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
+        else await page.mouse.click(vp.width * 0.5, vp.height * 0.06);
+        await wait(60);
+        if (!(await page.locator("#tapnote.hide").count())) problems.push(`${tag}: ${label} a tap on the chip bar during the reveal did not fast-forward`);
+      }
     }
     await wait(40);
   }
@@ -305,6 +317,40 @@ async function settingsCheck(page, port, tag, first) {
   await page.keyboard.press("Escape");
 }
 
+// The intro copy (corner note, bigboard foot) fits its box at this size: nothing clipped or
+// running past its container, and the note stays on screen.
+async function copyFits(page, tag, where) {
+  const bad = await page.evaluate(() => {
+    const out = [], R = (el) => el.getBoundingClientRect();
+    const note = document.querySelector(".note");
+    if (note && getComputedStyle(note).display !== "none") {
+      const r = R(note);
+      // a few px of italic descender spill is not clipping (overflow is visible)
+      if (note.scrollWidth > note.clientWidth + 4 || note.scrollHeight > note.clientHeight + 4) out.push("corner note overflows");
+      if (r.left < 0 || r.bottom > innerHeight || r.top < 0) out.push("corner note off screen");
+      for (const sel of [".seat", "#chips", "#ctas .cta", ".plaque"]) for (const el of document.querySelectorAll(sel)) {
+        if (getComputedStyle(el).display === "none" || !el.offsetParent) continue;
+        const b = R(el);
+        if (b.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom && !el.closest(".attract")) {
+          const cards = el.querySelectorAll ? [...el.querySelectorAll(".card, .name")] : [];
+          if (cards.some((c) => { const q = R(c); return r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom; })) out.push(`corner note overlaps ${sel}`);
+        }
+      }
+    }
+    for (const foot of document.querySelectorAll(".bigboard .foot")) {
+      if (!foot.offsetParent) continue;
+      const bb = R(foot.closest(".bigboard"));
+      for (const sp of foot.children) {
+        const r = R(sp);
+        if (sp.scrollWidth > sp.clientWidth + 1) out.push(`bigboard foot text clipped (${foot.closest(".bigboard").id})`);
+        if (r.right > bb.right + 1 || r.bottom > bb.bottom + 1 || r.left < bb.left - 1) out.push(`bigboard foot text runs past its board (${foot.closest(".bigboard").id})`);
+      }
+    }
+    return out;
+  });
+  bad.forEach((b) => problems.push(`${tag} ${where}: ${b}`));
+}
+
 async function board(port) { return (await fetch(`http://127.0.0.1:${port}/api/board`)).json(); }
 
 async function run() {
@@ -316,6 +362,7 @@ async function run() {
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       page.on("pageerror", (e) => problems.push(`${tag} pageerror: ${e.message}`));
       page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text()}`); });
+      page.on("response", (r) => { if (r.status() === 404) problems.push(`${tag} console: 404 ${r.url()}`); });
       const before = (await board(port)).visitors;
 
       // attract with nobody on the board yet: "Be the first to play"
@@ -333,6 +380,20 @@ async function run() {
       await page.waitForSelector("#attract:not(.hide)");
       await wait(3500);
       await page.screenshot({ path: path.join(OUT, `${tag}-1-attract.png`) });
+      await copyFits(page, tag, "attract");
+      const FIX = path.join(OUT, "fixes");
+      fs.mkdirSync(FIX, { recursive: true });
+      await page.screenshot({ path: path.join(FIX, `${tag}-attract.png`) });
+      const note = (await page.locator(".note").textContent()).trim();
+      if (note !== INTRO) problems.push(`${tag}: corner note reads "${note}"`);
+      const foot = (await page.locator("#attractBoard .foot").textContent());
+      if (!foot.includes(INTRO)) problems.push(`${tag}: attract board foot is missing the intro copy`);
+      if ((await page.title()) !== "Beat the AI") problems.push(`${tag}: page title is "${await page.title()}"`);
+      const icon = await page.evaluate(async () => {
+        const l = document.querySelector('link[rel="icon"]'), r = await fetch(l.href);
+        return { type: l.type, status: r.status, ctype: r.headers.get("content-type") || "" };
+      });
+      if (icon.type !== "image/svg+xml" || icon.status !== 200 || !icon.ctype.startsWith("image/svg+xml")) problems.push(`${tag}: favicon not served as SVG (${JSON.stringify(icon)})`);
 
       // a visitor game
       // Each hand: play it, then the reveal runs on its own and "Next hand" counts down and
@@ -398,6 +459,18 @@ async function run() {
         await more.click();
       }
       await page.screenshot({ path: path.join(OUT, `${tag}-7a-results-open.png`) });
+      await page.screenshot({ path: path.join(OUT, "fixes", `${tag}-results-open.png`) });
+      await copyFits(page, tag, "results");
+      if (!(await page.locator(".res-hint").isVisible())) problems.push(`${tag}: "Tap a hand" hint not shown under the results table`);
+      if (await page.locator(".oddsline").count()) problems.push(`${tag}: the old separate odds line is still there`);
+      const odds = await page.evaluate(() => [...document.querySelectorAll("#resBody tr.detail")].map((d) => {
+        const boxes = d.querySelectorAll(".why");
+        return { base: !!boxes[0].querySelector(".odds"), full: boxes[1].querySelector(".odds") ? boxes[1].querySelector(".odds").textContent : null };
+      }));
+      odds.forEach((o, i) => {
+        if (o.base) problems.push(`${tag}: row ${i + 1} shows odds in the Plain AI box`);
+        if (o.full != null && !/^Odds it was shown: [1-9]\d*% chance to bust if it hits$/.test(o.full)) problems.push(`${tag}: row ${i + 1} odds line reads "${o.full}"`);
+      });
       // with the first hand open, every hand's row label is still on the sheet (none scrolled
       // or pushed below the bottom edge)
       const hidden = await page.evaluate(() => {
@@ -448,6 +521,16 @@ async function run() {
       await page.screenshot({ path: path.join(OUT, `${tag}-10-presenter-results.png`) });
       const prow = await page.locator("#resBody tr.row").count();
       if (prow !== 2) problems.push(`${tag}: presenter results have ${prow} rows, expected 2`);
+      // 16 vs 10 can bust: its Coached AI box shows the odds it was shown, muted, and only there
+      if (matches) {
+        await page.locator("#resBody tr.row").first().click();
+        await wait(700);
+        const oddsTxt = await page.locator("#resBody tr.detail.open .why").nth(1).locator(".odds").textContent().catch(() => null);
+        if (!oddsTxt || !/^Odds it was shown: [1-9]\d*% chance to bust if it hits$/.test(oddsTxt)) problems.push(`${tag}: 16 vs 10 shows no bust odds in the Coached AI box ("${oddsTxt}")`);
+        if (await page.locator("#resBody tr.detail.open .why").first().locator(".odds").count()) problems.push(`${tag}: odds shown in the Plain AI box`);
+        await page.screenshot({ path: path.join(OUT, "fixes", `${tag}-results-odds.png`) });
+        await page.locator("#resBody tr.row").first().click();
+      }
       if ((await board(port)).visitors !== after.visitors) problems.push(`${tag}: a presenter hand was posted to the board`);
 
       // forced deals from the presenter chart: long hands and splits on every seat

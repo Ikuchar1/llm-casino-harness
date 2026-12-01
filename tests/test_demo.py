@@ -397,6 +397,21 @@ def test_server_serves_the_page_but_not_the_results_file(board_data, tmp_path):
         stop(server)
 
 
+def test_server_serves_the_svg_favicon_the_page_links(board_data, tmp_path):
+    data_path = tmp_path / "demo_data.json"
+    data_path.write_text(json.dumps(board_data))
+    server, base = start(data_path, tmp_path / "visitor_results.jsonl")
+    try:
+        page = http(base + "/")[1].decode()
+        assert '<link rel="icon" type="image/svg+xml" href="favicon.svg">' in page
+        with urllib.request.urlopen(base + "/favicon.svg", timeout=5) as reply:
+            assert reply.status == 200
+            assert reply.headers["Content-Type"].startswith("image/svg+xml")
+            assert reply.read().lstrip().startswith(b"<svg")
+    finally:
+        stop(server)
+
+
 @pytest.mark.parametrize("path", [
     "/visitor_results.jsonl", "/./visitor_results.jsonl", "/%76isitor_results.jsonl",
     "//visitor_results.jsonl", "/x/../visitor_results.jsonl", "/visitor_results.jsonl?x=1",

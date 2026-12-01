@@ -783,6 +783,7 @@
       '<button class="more" type="button">more</button>';
     if (e.invalid) html += '<span class="flip">' + esc(plainReason(e.invalid_reason)) + ", so the hand stood.</span>";
     if (se && se.flipped) html += '<span class="flip">Flip: first said ' + esc(ACT_LABEL[se.first_action] || "nothing valid") + ", changed to " + esc(ACT_LABEL[se.second_action] || "nothing valid") + " on the re-check.</span>";
+    if (k === "full") html += oddsShown(e);
     return html + "</div>";
   }
   // the parser's invalid_reason codes (agent/parser.py), in words a visitor can read
@@ -797,11 +798,11 @@
   function plainReason(code) { return REASON[code] || "The AI's reply had no move we could use"; }
   /** The reply without its closing "ACTION: x" line (the move is shown in its own column). */
   function stripAction(t) { return String(t || "").replace(/\s*ACTION:\s*[a-z]+\s*$/i, "").trim(); }
-  /** One line of odds under the two reasoning boxes: the bust chance the Coached AI was shown. */
-  function oddsLine(s) {
-    var e = seatEntry(s, "full");
-    if (!e || !e.odds || e.odds.bust_if_hit == null) return "";
-    return '<p class="oddsline">Bust if you hit: <b>' + fmtPct(e.odds.bust_if_hit) + "</b></p>";
+  /** A muted line in the Coached AI's box: the bust chance it was shown (none when it can't bust). */
+  function oddsShown(e) {
+    var v = e.odds && e.odds.bust_if_hit;
+    if (!v) return "";
+    return '<span class="odds">Odds it was shown: ' + fmtPct(v) + " chance to bust if it hits</span>";
   }
   function fmtPct(v) { return v == null ? "—" : Math.round(v) + "%"; }
 
@@ -820,7 +821,7 @@
         '</td><td class="basic">' + ACT_LABEL[s.basic] + "</td>";
       var det = document.createElement("tr");
       det.className = "detail";
-      det.innerHTML = '<td colspan="5"><div class="detail-in"><div><div class="dgrid">' + reasoningBox(s, "baseline") + reasoningBox(s, "full") + oddsLine(s) + "</div></div></div></td>";
+      det.innerHTML = '<td colspan="5"><div class="detail-in"><div><div class="dgrid">' + reasoningBox(s, "baseline") + reasoningBox(s, "full") + "</div></div></div></td>";
       function toggle(open) { tr.classList.toggle("open", open); det.classList.toggle("open", open); }
       tr.addEventListener("click", function () { toggle(!tr.classList.contains("open")); });
       $$(".more", det).forEach(function (b) {
@@ -934,7 +935,7 @@
             '">—</span></div><div class="bar"><b style="background:' + row[2] + '"></b></div></div>';
         });
         box.innerHTML = html + '<div class="first">Be the first to play</div>' +
-          '<div class="foot"><span class="info"></span><span>Both AI players are the same small open AI model. They played these exact hands earlier.</span></div>';
+          '<div class="foot"><span class="info"></span><span>Both AIs are the same free, open-source model. The Coached AI also gets the odds, a few tips, and a second look.</span></div>';
       }
       box.classList.toggle("zero", !n);
       rows.forEach(function (row) {

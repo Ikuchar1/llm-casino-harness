@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Can You Beat the AI?</title>
-<link rel="icon" href="data:,">
+<title>Beat the AI</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -80,7 +80,7 @@
   </div>
   <div class="yourmove" id="yourMove"><b>Your move</b><small id="yourMoveSub">We grade your first move</small></div>
   <div class="tapnote hide" id="tapnote">or tap anywhere</div>
-  <div class="note">Both AI players are the same small open AI model. They played these exact hands earlier.</div>
+  <div class="note">Both AIs are the same free, open-source model. The Coached AI also gets the odds, a few tips, and a second look.</div>
 
   <div class="banner" id="banner"></div>
 
@@ -107,6 +107,7 @@
           <thead><tr><th>Hand</th><th>You</th><th>Plain AI</th><th>Coached AI</th><th>Best move</th></tr></thead>
           <tbody id="resBody"></tbody>
         </table>
+        <p class="res-hint">Tap a hand to see why each AI chose its move</p>
       </div>
       <div class="res-side">
         <div class="bigboard stack" id="resultsBoard"></div>
