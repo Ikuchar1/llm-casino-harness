@@ -140,3 +140,21 @@ As a secondary metric we report EV loss: for each decision, the expected value (
 ## Scenario run results (2026-11-22)
 
 Scenario run (330 forced cells, each graded once on its first decision): 40.9% accuracy (95% CI 35.7–46.3%), statistically indistinguishable from the natural baseline's 41.7% (38.9–44.6%). The two are reported side by side and never pooled: the natural run weights cells by how often they are dealt, while the scenario set weights every cell equally. Follow-up decisions within scenario hands (n=187, 30.5%) are reported separately. The basic-strategy reference return is now the exact enumeration, −0.457% per hand; a 3M-hand simulation gave −0.425% (95% CI −0.555% to −0.296%).
+
+## Coached vs plain scenario results, and why the coached agent is still weak (2026-12-01)
+
+Source: the two Mac scenario runs used by the demo (`runs/mac_demo_scenarios_baseline`, `runs/mac_demo_scenarios_prob_strat_self`), qwen2.5:7b (same model digest in both), run seed 2026, 330 cells each, first decision graded. Numbers computed from `demo/demo_data.json`; re-check against `scripts/analyze.py` output (and the HCC runs, if they supersede these) before they go in the paper. CIs are 95% Wilson.
+
+- **Overall:** baseline 40.3% (133/330, 35.2–45.7%); full harness (`prob_strat_self`: probability tool + strategy principles + self-evaluation) 47.0% (155/330, 41.7–52.4%). The gain is +6.7 points, and the CIs overlap.
+- **By hand type:** hard 37% → 57% (56 → 86 of 150); soft 35% → 30% (28 → 24 of 80); pairs 49% → 45% (49 → 45 of 100). All of the gain is on hard totals; soft and pair hands get slightly worse.
+- **Covered vs uncovered cells** (cells where at least one strategy principle applies, `agent/strategy_info.is_covered`):
+  - Covered (n=225): baseline 36.4% (30.4–42.9%) → full 53.8% (47.3–60.2%). Even when a principle that gives the exact right answer is in the prompt, the full harness ignores or contradicts it 46% of the time.
+  - Uncovered (n=105): baseline 48.6% (39.2–58.0%) → full 32.4% (24.2–41.8%). Where no principle applies, the harness *hurts*: the model appears to over-apply nearby principles or the odds to hands they don't cover.
+- **Clearest example, pair of 10s:** principle 2 says verbatim "Never split 10s: stand on any two 10-value cards." The full harness split 10,10 against 9 of the 10 upcards (stood only vs 10). Its reasoning, e.g. vs 5: "splitting them is a valid move. This gives you two separate hands … allowing you to potentially improve your chances." The baseline doubled 10,10 against all 10 upcards (also wrong, and the costliest error in the EV-loss analysis).
+
+**Interpretation for the discussion section:** the bottleneck is instruction following at 7B scale, not missing information. The model is given correct, applicable rules and still reasons past them, and the extra context degrades its play on hands the rules don't cover. This frames the harness result as "tools help only as far as the model can follow them."
+
+**Possible follow-ups (not run yet):**
+1. *Model scale:* the same `baseline` and `prob_strat_self` configs on a larger model (e.g. qwen2.5:14b / 32b on HCC). This isolates scale with the harness held fixed: does the covered-cell accuracy approach 100% as instruction following improves?
+2. *Targeted principles:* show only the principle(s) that cover the current cell (`covering_principles()` already computes this) instead of all 8. Caveat for the paper: on covered cells this nearly hands the model the answer, so it measures rule-following, not strategic reasoning. Report it as a separate condition, not as "the harness".
+3. Report covered vs uncovered accuracy for every harness config in the ablation, since the overall number hides opposite effects.
