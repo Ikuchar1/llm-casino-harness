@@ -16,8 +16,8 @@
     <div class="plaque" id="plaque">
       <div class="live" id="live">LIVE</div>
       <div class="stat" data-who="visitor"><div><i>Visitors</i><em>—</em></div><div class="bar"><b style="background:var(--you)"></b></div></div>
-      <div class="stat" data-who="baseline"><div><i>Baseline</i><em>—</em></div><div class="bar"><b style="background:var(--base)"></b></div></div>
-      <div class="stat" data-who="full"><div><i>Full harness</i><em>—</em></div><div class="bar"><b style="background:var(--full)"></b></div></div>
+      <div class="stat" data-who="baseline"><div><i>Plain AI</i><em>—</em></div><div class="bar"><b style="background:var(--base)"></b></div></div>
+      <div class="stat" data-who="full"><div><i>Coached AI</i><em>—</em></div><div class="bar"><b style="background:var(--full)"></b></div></div>
       <div class="n" id="plaqueN">0 visitors</div>
     </div>
     <div class="pips" id="pips"></div>
@@ -44,7 +44,7 @@
   <div class="seal" id="seal"><div><small>Best move</small><b id="sealAct">Hit</b><i>basic strategy</i></div></div>
 
   <div class="seat baseline" data-seat="baseline">
-    <div class="name"><b>Baseline</b><small>AI</small></div>
+    <div class="name"><b>Plain AI</b></div>
     <div class="think"><i></i><i></i><i></i></div>
     <div class="seat-body">
       <div class="slot"></div>
@@ -61,7 +61,7 @@
     </div>
   </div>
   <div class="seat full" data-seat="full">
-    <div class="name"><b>Full harness</b><small>AI + odds, tips, double-check</small></div>
+    <div class="name"><b>Coached AI</b><small>odds, tips, double-check</small></div>
     <div class="think"><i></i><i></i><i></i></div>
     <div class="seat-body">
       <div class="slot"></div>
@@ -104,7 +104,7 @@
     <div class="res-grid">
       <div class="res-table">
         <table>
-          <thead><tr><th>Hand</th><th>You</th><th>Baseline</th><th>Full harness</th><th>Basic strategy</th></tr></thead>
+          <thead><tr><th>Hand</th><th>You</th><th>Plain AI</th><th>Coached AI</th><th>Basic strategy</th></tr></thead>
           <tbody id="resBody"></tbody>
         </table>
       </div>
@@ -126,7 +126,7 @@
     <div class="legend">
       <span><i style="background:#8e2430"></i>Hit</span><span><i style="background:#2b3e8f"></i>Stand</span>
       <span><i style="background:#a8771a"></i>Double</span><span><i style="background:#5a2a87"></i>Split</span>
-      <span><i style="background:#2a2622"></i>Full harness not run yet</span>
+      <span><i style="background:#2a2622"></i>Coached AI not run yet</span>
     </div>
     <div class="tools">
       <button class="pb gold" id="seeResultsBtn">See results</button>

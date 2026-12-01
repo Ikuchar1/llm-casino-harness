@@ -142,7 +142,7 @@ Presentation numbers and slide charts, read from the blackjack report and the po
 
 ## Demo
 
-"Can you beat the AI?" is a blackjack table for visitors. They play 3 deals, then see their first moves next to the Baseline and Full harness Seats (qwen2.5:7b, which played these exact hands earlier) and basic strategy.
+"Can you beat the AI?" is a blackjack table for visitors. They play 3 deals, then see their first moves next to the Plain AI (baseline) and Coached AI (full harness) Seats (qwen2.5:7b, which played these exact hands earlier) and basic strategy.
 
 1. Export the agents' answers from the two scenario runs into `demo/demo_data.json`:
 

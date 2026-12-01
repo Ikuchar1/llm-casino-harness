@@ -115,6 +115,9 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .seal.on{opacity:1;transform:scale(1) rotate(-6deg);transition:transform .45s cubic-bezier(.3,1.6,.5,1),opacity .2s}
 
 /* ---------- seats ---------- */
+/* Seat names ("Plain AI", "Coached AI") hold an acronym: plain small-caps would draw
+   "AI" at full cap height next to small-cap lowercase, so name tags use normal case and
+   score/table labels use all-small-caps (every letter the same height). */
 .seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:10px;transform:translateX(-50%);z-index:6;--c:var(--you)}
 .seat.baseline{left:400px;top:372px;--c:var(--base)}
 .seat.full{left:1520px;top:340px;--c:var(--full)}
@@ -124,7 +127,7 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .name{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.5);padding:8px 22px;border-radius:999px;font-variant:small-caps;letter-spacing:.16em;font-size:30px;
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c),transparent 40%);white-space:nowrap}
 .name::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 14px var(--c)}
-.name b{color:color-mix(in srgb,var(--c),#fff 40%);font-weight:600}
+.name b{color:color-mix(in srgb,var(--c),#fff 40%);font-weight:600;font-variant:normal;letter-spacing:.05em}
 .name small{font:500 24px/1 var(--sans);font-variant:normal;color:var(--ink);letter-spacing:.01em}
 .seat.dim{opacity:.35}
 .seat-body{display:flex;align-items:center;gap:26px}
@@ -239,7 +242,7 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
   background:linear-gradient(rgba(42,32,16,.92),rgba(23,17,10,.92));border:1px solid #6d5528;box-shadow:0 12px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,150,.25)}
 .bigboard .col{display:flex;flex-direction:column;gap:8px}
 .bigboard .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.bigboard .who{font-variant:small-caps;letter-spacing:.14em;font-size:30px;color:var(--muted)}
+.bigboard .who{font-variant:all-small-caps;letter-spacing:.14em;font-size:30px;color:var(--muted)}
 .bigboard .pct{font:800 58px/1 var(--sans);font-variant-numeric:tabular-nums}
 .bigboard .bar{height:22px;background:rgba(255,255,255,.08);border-radius:11px;overflow:hidden}
 .bigboard .bar b{display:block;height:100%;width:0;border-radius:11px;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
@@ -263,7 +266,7 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .tally .row{display:grid;grid-template-columns:repeat(3,360px);gap:40px}
 .tally .who{display:flex;flex-direction:column;align-items:center;gap:6px;transform:translateY(40px);opacity:0;transition:all .6s cubic-bezier(.2,1.2,.3,1)}
 .tally .who.on{transform:none;opacity:1}
-.tally .who span{font-variant:small-caps;letter-spacing:.12em;font-size:44px;white-space:nowrap}
+.tally .who span{font-variant:all-small-caps;letter-spacing:.12em;font-size:44px;white-space:nowrap}
 .tally .who b{font:800 150px/1 var(--sans);font-variant-numeric:tabular-nums;border-radius:24px;padding:6px 24px;transition:text-shadow .4s,background .4s}
 .tally .who.win b{text-shadow:0 0 30px rgba(243,217,143,.85),0 0 4px #fff3c4;background:rgba(243,217,143,.12)}
 .tally .who b small{font-size:.45em;color:var(--gold-2)}
@@ -281,13 +284,13 @@ header{transition:opacity .5s}
 #canvas[data-mode="results"] header{opacity:0;pointer-events:none}
 .results .head{display:flex;justify-content:space-between;align-items:center;gap:30px}
 .results h2{font-variant:small-caps;letter-spacing:.24em;color:var(--gold);font-weight:400;font-size:38px;white-space:nowrap}
-.score{display:flex;gap:44px;font-size:36px;font-variant:small-caps;letter-spacing:.08em;white-space:nowrap}
+.score{display:flex;gap:44px;font-size:36px;font-variant:all-small-caps;letter-spacing:.08em;white-space:nowrap}
 .score b{font:800 48px/1 var(--sans);font-variant-numeric:tabular-nums;margin-left:12px}
 .res-grid{flex:0 1 auto;min-height:0;display:grid;grid-template-columns:1fr 470px;grid-template-rows:minmax(0,1fr);gap:34px;margin-top:22px}
 .res-table{overflow:auto;min-height:0;padding-bottom:30px;-webkit-user-select:text;user-select:text}
 .res-side{display:flex;flex-direction:column;gap:22px;padding-bottom:30px}
 table{width:100%;border-collapse:collapse;font-size:27px}
-th{font-weight:400;font-variant:small-caps;letter-spacing:.12em;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:2px solid rgba(243,217,143,.3);position:sticky;top:0;background:#183622;z-index:1}
+th{font-weight:400;font-variant:all-small-caps;letter-spacing:.12em;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:2px solid rgba(243,217,143,.3);position:sticky;top:0;background:#183622;z-index:1}
 td{padding:16px 14px;border-bottom:1px solid rgba(243,217,143,.14);vertical-align:middle}
 tr.row{cursor:pointer;transition:background .2s}
 tr.row:hover{background:rgba(243,217,143,.07)}

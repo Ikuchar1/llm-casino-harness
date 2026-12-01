@@ -21,7 +21,7 @@
   var BOARD_POLL_MS = 15000;
   var SUITS = ["♠", "♥", "♦", "♣"];
   var ACT_LABEL = { hit: "Hit", stand: "Stand", double: "Double", split: "Split" };
-  var SEAT_NAME = { you: "You", baseline: "Baseline", full: "Full harness" };
+  var SEAT_NAME = { you: "You", baseline: "Plain AI", full: "Coached AI" };
   var ABORT = { abort: true };
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -676,8 +676,8 @@
     if (sc.you > best) return "You beat the AI!";
     if (sc.you === best && sc.you === sc.n) return "Perfect. You matched basic strategy every time.";
     if (sc.you === best) return "Dead even with the AI.";
-    if (sc.full > sc.baseline) return "The Full harness takes it.";
-    if (sc.baseline > sc.full) return "Baseline takes it.";
+    if (sc.full > sc.baseline) return "The Coached AI takes it.";
+    if (sc.baseline > sc.full) return "The Plain AI takes it.";
     return "The AI takes this one.";
   }
   async function showTally(hands, g) {
@@ -764,7 +764,7 @@
   function oddsBox(s) {
     var e = seatEntry(s, "full");
     if (!e || !e.odds) return '<div class="why odds" style="--c:var(--gold)"><h4>The odds</h4>' + (e && e.odds_text ? esc(e.odds_text) : "Not available.") + "</div>";
-    var o = e.odds, html = '<div class="why odds" style="--c:var(--gold)"><h4>The odds the Full harness saw</h4>';
+    var o = e.odds, html = '<div class="why odds" style="--c:var(--gold)"><h4>The odds the Coached AI saw</h4>';
     if (o.bust_if_hit != null) html += '<div class="oddsline"><span>Bust if you hit</span><span class="bustbig">' + fmtPct(o.bust_if_hit) + "</span></div>";
     if (o.dealer && o.dealer.length) {
       html += "<div>Dealer ends on" + (o.dealer_no_blackjack ? " (if no blackjack)" : "") + '</div><div class="dist">';
@@ -894,7 +894,7 @@
     var n = b.visitors || 0;
     $("#plaque").classList.toggle("zero", !n);
     $("#plaqueN").textContent = n ? n + (n === 1 ? " visitor" : " visitors") : "Be the first to play";
-    var rows = [["visitor", "Visitors", "var(--you)"], ["baseline", "Baseline", "var(--base)"], ["full", "Full harness", "var(--full)"]];
+    var rows = [["visitor", "Visitors", "var(--you)"], ["baseline", "Plain AI", "var(--base)"], ["full", "Coached AI", "var(--full)"]];
     [$("#attractBoard"), $("#resultsBoard")].forEach(function (box) {
       if (!box.firstChild) {   // build once; later renders only move the bars
         var html = '<div class="title">Who plays it by the book? <small>First moves that match basic strategy, over the same hands</small></div>';
@@ -1014,7 +1014,7 @@
           label = label || s.label;
           var code = { hit: "H", stand: "S", double: "D", split: "P" }[s.basic];
           cells += '<td><button class="cell ' + code + '" data-id="' + esc(s.id) + '"' + (s.ready ? "" : " disabled") +
-            ' title="' + esc(s.label + " vs " + u + (s.ready ? "" : " (Full harness not run yet)")) + '">' + code + "</button></td>";
+            ' title="' + esc(s.label + " vs " + u + (s.ready ? "" : " (Coached AI not run yet)")) + '">' + code + "</button></td>";
         });
         html += '<tr><td class="rh">' + esc(label || row) + "</td>" + cells + "</tr>";
       });
@@ -1115,7 +1115,7 @@
     newFlow();
     setMode("empty");
     $("#emptyTitle").textContent = title || "No deals ready yet";
-    $("#emptyText").innerHTML = text || "Neither agent seat has a deal both of them have answered.<br>Run <code>scripts/export_demo_data.py</code> again once the Full harness run has hands in it.";
+    $("#emptyText").innerHTML = text || "Neither agent seat has a deal both of them have answered.<br>Run <code>scripts/export_demo_data.py</code> again once the Coached AI (full harness) run has hands in it.";
     $("#empty").classList.remove("hide");
   }
   function esc(t) {
