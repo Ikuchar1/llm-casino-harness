@@ -41,9 +41,14 @@ Coached AI is not always the better player. Against the maniac it folds too ofte
 - Each game stays on its own screen, including its own idle/attract screen, until someone presses a **Home** button. The Home button's position is undecided; mock up a few spots once the page exists.
 - There are no keyboard shortcuts for switching games.
 
+## Presenter mode (small)
+
+- A settings toggle switches the poker page to presenter mode. It plays the 15 hand-picked spots in `demo/poker_presenter_spots.json` (5 per bot), using the same reveal. Presenter hands are not recorded to the live board.
+- The picks are an honest mix: Coached right because of its tools or notes (the main story), Coached over-folding to the maniac (a real failure), and some both-right and both-wrong spots. `docs/poker-presenter-picks.md` has the cards, reasoning quotes and a talking point for each.
+- There is no search and no random pick. If time is short, this is the first thing cut.
+
 ## Not doing (for now)
 
-- Poker presenter mode. If there is time after the quiz works, add a settings toggle that keeps hands off the board, without search or a hand-picked set.
 - Live play against a bot or the AI. It would need a JS poker engine or a blocking Python server.
 - The 5-handed table (`scripts/run_table_demo.py`).
 

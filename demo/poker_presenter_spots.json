@@ -1,0 +1,273 @@
+{
+  "format": "poker-presenter-v1",
+  "picked_on": "2026-12-01",
+  "spots": [
+    {
+      "bot": "calling_station",
+      "seed": 969009739,
+      "hand_number": 470,
+      "decision_index": 9,
+      "street": "river",
+      "plain_action": "check",
+      "plain_right": false,
+      "coached_action": "raise_pot",
+      "coached_right": true,
+      "story": "Plain checks a pair of eights the station would pay off; Coached cites its CONFIRMED read (called 340 of 340 river bets) and pot-bets for value.",
+      "tags": [
+        "coached_right",
+        "value_bet",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "calling_station",
+      "seed": 478733528,
+      "hand_number": 545,
+      "decision_index": 6,
+      "street": "river",
+      "plain_action": "raise_half_pot",
+      "plain_right": false,
+      "coached_action": "check",
+      "coached_right": true,
+      "story": "Nine-high on a jack-heavy river: Plain bluffs into a bot that never folds; Coached checks because the station called 398 of 398 river bets.",
+      "tags": [
+        "coached_right",
+        "no_bluff",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "calling_station",
+      "seed": 1126683129,
+      "hand_number": 198,
+      "decision_index": 6,
+      "street": "turn",
+      "plain_action": "raise_half_pot",
+      "plain_right": false,
+      "coached_action": "check",
+      "coached_right": true,
+      "story": "Plain thinks Q-T 'forms a pair' and bets; Coached reads its 23.9% equity and the station's calling history and checks.",
+      "tags": [
+        "coached_right",
+        "no_bluff",
+        "uses_notes",
+        "uses_equity",
+        "plain_misreads_hand"
+      ]
+    },
+    {
+      "bot": "calling_station",
+      "seed": 399443172,
+      "hand_number": 766,
+      "decision_index": 9,
+      "street": "river",
+      "plain_action": "raise_pot",
+      "plain_right": true,
+      "coached_action": "raise_pot",
+      "coached_right": true,
+      "story": "Both AIs pot-bet top pair on the river; Coached spells out the reason: 85.7% equity and a bot that always calls.",
+      "tags": [
+        "both_right",
+        "value_bet",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "calling_station",
+      "seed": 1809125636,
+      "hand_number": 428,
+      "decision_index": 9,
+      "street": "river",
+      "plain_action": "all_in",
+      "plain_right": false,
+      "coached_action": "raise_half_pot",
+      "coached_right": false,
+      "story": "Both bet ten-high into a station. Coached even quotes 7.7% equity and 'will call again', then bets anyway: it has the exploit backwards.",
+      "tags": [
+        "both_wrong",
+        "instructive",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "maniac",
+      "seed": 913441351,
+      "hand_number": 773,
+      "decision_index": 7,
+      "street": "flop",
+      "plain_action": "fold",
+      "plain_right": false,
+      "coached_action": "call",
+      "coached_right": true,
+      "story": "Trip queens facing a maniac's raise: Plain says it 'likely has the best hand' and folds anyway; Coached calls.",
+      "tags": [
+        "coached_right",
+        "plain_overfolds",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "maniac",
+      "seed": 1448055023,
+      "hand_number": 275,
+      "decision_index": 7,
+      "street": "flop",
+      "plain_action": "fold",
+      "plain_right": false,
+      "coached_action": "call",
+      "coached_right": true,
+      "story": "Fives full on K-K-5 against a bot that raises every hand: Plain folds to aggression, Coached calls.",
+      "tags": [
+        "coached_right",
+        "plain_overfolds",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "maniac",
+      "seed": 1170507766,
+      "hand_number": 858,
+      "decision_index": 7,
+      "street": "flop",
+      "plain_action": "call",
+      "plain_right": true,
+      "coached_action": "fold",
+      "coached_right": false,
+      "story": "Top two pair: Coached first says call, then its self-check talks it into folding to a bot that raises everything; Plain just calls.",
+      "tags": [
+        "coached_wrong",
+        "coached_overfolds",
+        "self_check_flip",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "maniac",
+      "seed": 1090281509,
+      "hand_number": 587,
+      "decision_index": 1,
+      "street": "preflop",
+      "plain_action": "raise_pot",
+      "plain_right": true,
+      "coached_action": "fold",
+      "coached_right": false,
+      "story": "Ace-six against a min-raise: Coached reads 'raises 963 of 963' as 'they have a strong hand' and folds; Plain re-raises.",
+      "tags": [
+        "coached_wrong",
+        "coached_overfolds",
+        "misreads_notes"
+      ]
+    },
+    {
+      "bot": "maniac",
+      "seed": 1824563884,
+      "hand_number": 263,
+      "decision_index": 7,
+      "street": "flop",
+      "plain_action": "all_in",
+      "plain_right": true,
+      "coached_action": "fold",
+      "coached_right": false,
+      "story": "Top pair, ace kicker: Coached computes 74.6% equity vs a 20% break-even and still folds; Plain shoves.",
+      "tags": [
+        "coached_wrong",
+        "coached_overfolds",
+        "misreads_pot_odds",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "rock",
+      "seed": 11018946,
+      "hand_number": 514,
+      "decision_index": 0,
+      "street": "preflop",
+      "plain_action": "call",
+      "plain_right": false,
+      "coached_action": "raise_half_pot",
+      "coached_right": true,
+      "story": "Five-four on the button: Plain limps; Coached raises because the rock 'did not put money in preflop 423 of 448 hands'.",
+      "tags": [
+        "coached_right",
+        "steal",
+        "uses_notes"
+      ]
+    },
+    {
+      "bot": "rock",
+      "seed": 210564253,
+      "hand_number": 70,
+      "decision_index": 0,
+      "street": "preflop",
+      "plain_action": "call",
+      "plain_right": false,
+      "coached_action": "raise_pot",
+      "coached_right": true,
+      "story": "Same steal, cleanest wording: 'If they fold, you win the pot.' Plain limps instead.",
+      "tags": [
+        "coached_right",
+        "steal",
+        "uses_notes"
+      ]
+    },
+    {
+      "bot": "rock",
+      "seed": 892789249,
+      "hand_number": 805,
+      "decision_index": 1,
+      "street": "preflop",
+      "plain_action": "raise_half_pot",
+      "plain_right": false,
+      "coached_action": "fold",
+      "coached_right": true,
+      "story": "The rock raises, so it has it: Coached folds 7-6 offsuit using its notes and 41% equity; Plain re-raises.",
+      "tags": [
+        "coached_right",
+        "respects_raise",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "rock",
+      "seed": 722454015,
+      "hand_number": 681,
+      "decision_index": 3,
+      "street": "preflop",
+      "plain_action": "raise_pot",
+      "plain_right": false,
+      "coached_action": "fold",
+      "coached_right": true,
+      "story": "The rock 3-bets: Coached folds 9-2 citing the rock's tight habit; Plain pot-raises trash.",
+      "tags": [
+        "coached_right",
+        "respects_raise",
+        "uses_notes",
+        "uses_equity"
+      ]
+    },
+    {
+      "bot": "rock",
+      "seed": 627326944,
+      "hand_number": 129,
+      "decision_index": 5,
+      "street": "preflop",
+      "plain_action": "fold",
+      "plain_right": false,
+      "coached_action": "all_in",
+      "coached_right": true,
+      "story": "A-K in a raising war: Plain folds with confused reasoning; Coached shoves on 66% equity and beats the rock's A-Q (+200 chips).",
+      "tags": [
+        "coached_right",
+        "strong_continue",
+        "uses_notes",
+        "uses_equity"
+      ]
+    }
+  ]
+}
