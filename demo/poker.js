@@ -501,7 +501,7 @@
       var tr = document.createElement("tr");
       tr.className = "row";
       tr.innerHTML = '<td><span class="minicards">' + miniCards(v.hole_cards) + "</span>" +
-        '<span class="rowlabel">' + esc(v.board.length ? "Board " : "Preflop") + (v.board.length ? miniCards(v.board) : "") + "</span></td>" +
+        '<span class="rowlabel">' + esc(v.board.length ? "Board " : "Preflop") + (v.board.length ? '<span class="minicards">' + miniCards(v.board) + "</span>" : "") + "</span></td>" +
         '<td><span class="act ' + (rv.right ? "ok" : "no") + '">' + esc(d.label + (d.amount ? " " + d.amount : "")) + "</span></td>" +
         "<td>" + seatCell(rv.seats.plain) + "</td><td>" + seatCell(rv.seats.coached) + "</td>" +
         '<td class="basic">' + esc(rv.reveal.name) + "</td>";
@@ -561,8 +561,8 @@
     if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && advanceHook) { e.preventDefault(); advanceHook(); }
   });
   canvas.addEventListener("click", function (e) {
+    if (state.mode === "attract") { startQuiz(); return; }   // even on the results sheet still sliding away
     if (e.target.closest("button, .results")) return;
-    if (state.mode === "attract") { startQuiz(); return; }
     if (advanceHook) advanceHook();
   });
   // a quiz or results screen left alone goes back to attract

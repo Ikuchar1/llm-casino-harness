@@ -224,8 +224,12 @@ async function run() {
       check(!/tools_memory/.test(html), `${tag}: the page says "tools_memory"`);
 
       // a visitor quiz: 3 spots
-      const reveals = [];
-      page.on("request", (r) => { if (r.url().endsWith("/api/poker/reveal")) reveals.push(r.postDataJSON()); });
+      const reveals = [], posted = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/api/poker/reveal")) reveals.push(r.postDataJSON());
+        if (r.url().endsWith("/api/poker/results")) posted.push(r.postDataJSON());
+      });
+      const boardBefore = await pokerBoard(port);
       await page.mouse.click(w / 2, h / 2);
       const seen = [];
       for (let k = 0; k < 3; k++) {
@@ -244,7 +248,70 @@ async function run() {
         if (k === 0) await page.screenshot({ path: path.join(OUT, `${tag}-3-reveal-done.png`) });
         await page.locator("#ctas .cta").click();
       }
-      check(seen.sort().join() === "calling_station,maniac,rock", `${tag}: the quiz dealt ${seen}`);
+      check(seen.slice().sort().join() === "calling_station,maniac,rock", `${tag}: the quiz dealt ${seen}`);
+
+      // the tally, then the results table
+      await page.waitForSelector("#tally.on", { timeout: 5000 });
+      const played = seen.map((bot) => data.spots.find((s) => s.bot === bot));
+      const score = { you: 0, plain: 0, coached: 0 };
+      for (const s of played) {
+        if (s.buttons[PRESS[s.bot]].right) score.you++;
+        for (const k of ["plain", "coached"]) if (s.seats[k].right) score[k]++;
+      }
+      await page.waitForFunction(() => document.querySelectorAll("#tallyRow .who.on").length === 3, null, { timeout: 5000 });
+      await wait(300);
+      const tally = await page.$$eval("#tallyRow .who", (els) => els.map((e) => [e.dataset.k, e.querySelector("i").textContent]));
+      check(JSON.stringify(tally) === JSON.stringify([["you", String(score.you)], ["plain", String(score.plain)], ["coached", String(score.coached)]]),
+        `${tag}: tally shows ${JSON.stringify(tally)}, expected ${JSON.stringify(score)}`);
+      await page.waitForSelector("#results.on", { timeout: 10000 });
+      await wait(900);
+      check(posted.length === 1 && JSON.stringify(posted[0].answers) === JSON.stringify(reveals.map((r) => ({ spot_id: r.spot_id, button: r.button }))),
+        `${tag}: results posted ${JSON.stringify(posted)}`);
+      const rows = await page.$$eval("#resBody tr.row", (els) => els.map((e) => [...e.children].map((td) => td.textContent.trim())));
+      check(rows.length === 3, `${tag}: results table has ${rows.length} rows`);
+      played.forEach((s, i) => {
+        const r = rows[i] || [], label = s.buttons[PRESS[s.bot]].label;
+        check((r[1] || "").startsWith(label), `${tag}: results row ${i + 1} "You" reads "${r[1]}"`);
+        for (const [col, k] of [[2, "plain"], [3, "coached"]]) {
+          const e = s.seats[k];
+          check(e.no_move ? /no move/i.test(r[col]) : (r[col] || "").startsWith(ACTION[e.action]), `${tag}: results row ${i + 1} ${k} reads "${r[col]}"`);
+        }
+        check(r[4] === s.reveal.name, `${tag}: results row ${i + 1} opponent reads "${r[4]}"`);
+      });
+      check(!/tools_memory/.test(await page.content()), `${tag}: the results say "tools_memory"`);
+      await page.screenshot({ path: path.join(OUT, `${tag}-4-results.png`) });
+      // a row opens to each AI's reasoning, the Coached notes and self-check reply
+      for (let i = 0; i < 3; i++) {
+        const s = played[i];
+        await page.locator("#resBody tr.row").nth(i).click();
+        await wait(600);
+        const det = page.locator("#resBody tr.detail").nth(i);
+        check(await det.evaluate((e) => e.classList.contains("open")), `${tag}: results row ${i + 1} did not open`);
+        await det.locator(".more").evaluateAll((els) => els.forEach((b) => b.click()));
+        const t = (await det.textContent()).replace(/\s+/g, " ");
+        const flat = (x) => x.replace(/\s+/g, " ").trim();
+        check(t.includes("Plain AI said") && t.includes("Coached AI said"), `${tag}: results row ${i + 1} lacks the AI reasoning boxes`);
+        for (const k of ["plain", "coached"]) if (s.seats[k].reasoning) check(t.includes(flat(s.seats[k].reasoning)), `${tag}: results row ${i + 1} lacks the ${k} reasoning`);
+        for (const note of s.seats.coached.notes) check(t.includes(flat(note)), `${tag}: results row ${i + 1} lacks the Coached note "${note}"`);
+        if (s.seats.coached.recheck) check(/self-check reply/i.test(t) && t.includes(flat(s.seats.coached.recheck)), `${tag}: results row ${i + 1} lacks the self-check reply`);
+        check(t.includes(s.reason), `${tag}: results row ${i + 1} lacks the reason`);
+      }
+      // the board counts the game
+      const boardAfter = await pokerBoard(port);
+      check(boardAfter.visitors === boardBefore.visitors + 1, `${tag}: board visitors ${boardBefore.visitors} -> ${boardAfter.visitors}`);
+      const n = boardAfter.visitors;
+      check((await page.locator("#plaqueN").textContent()).includes(String(n)), `${tag}: plaque reads "${await page.locator("#plaqueN").textContent()}", board has ${n} visitors`);
+
+      // results left alone go back to attract; so does a quiz left mid-spot
+      await page.evaluate(() => { window.__poker.state.lastInput = 0; });
+      await page.waitForFunction(() => window.__poker.state.mode === "attract", null, { timeout: 3000 }).catch(() => problems.push(`${tag}: idle results did not go back to attract`));
+      check(await page.locator("#attract").isVisible() && !(await page.locator("#results.on").count()), `${tag}: attract not shown after idle results`);
+      await page.mouse.click(w / 2, h / 2);
+      await page.waitForFunction(() => window.__poker.state.mode === "play", null, { timeout: 10000 });
+      await page.evaluate(() => { window.__poker.state.lastInput = 0; });
+      await page.waitForFunction(() => window.__poker.state.mode === "attract", null, { timeout: 3000 }).catch(() => problems.push(`${tag}: an idle quiz did not go back to attract`));
+      check(!(await page.locator("#chips .chip:not(:disabled)").count()), `${tag}: buttons still live on the attract screen`);
+      check((await pokerBoard(port)).visitors === n, `${tag}: an abandoned quiz was counted on the board`);
       await page.close();
     }
   } finally {

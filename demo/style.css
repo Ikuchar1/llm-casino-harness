@@ -586,3 +586,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .yourmove small{display:block;font-size:22px}
 .pk-seat[data-seat="coached"] .name{display:grid;grid-template-columns:auto auto;column-gap:12px;row-gap:6px;justify-items:start;border-radius:30px}
 .pk-seat[data-seat="coached"] .name small{grid-column:2}
+#canvas.pk .rowlabel{display:block;margin-top:8px}
+#canvas.pk .rowlabel .minicards{font-size:18px;gap:3px;margin-left:4px}
+#canvas.pk .rowlabel .minicards span{padding:3px 5px}
