@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -458,3 +459,100 @@ def test_server_answers_malformed_posts_with_400(board_data, tmp_path, body, len
     finally:
         stop(server)
     assert not results_path.exists()
+
+
+# ---------- POST /api/reset: start the board over without losing anything ----------
+
+
+def post_reset(base):
+    request = urllib.request.Request(base + "/api/reset", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=5) as reply:
+        return reply.status, json.loads(reply.read())
+
+
+def test_reset_archives_the_results_and_empties_the_board(board_data, tmp_path):
+    data_path, results_path = tmp_path / "demo_data.json", tmp_path / "visitor_results.jsonl"
+    data_path.write_text(json.dumps(board_data))
+    server, base = start(data_path, results_path)
+    try:
+        assert http(base + "/api/results", {"deals": [{"id": "a", "action": "hit"}]})[0] == 200
+        assert http(base + "/api/results", {"deals": [{"id": "b", "action": "hit"}]})[0] == 200
+        before = results_path.read_text()
+        status, reply = post_reset(base)
+        assert status == 200
+        assert reply["board"]["visitors"] == 0 and reply["board"]["visitor"]["accuracy"] is None
+        archives = sorted(tmp_path.glob("visitor_results.*.jsonl"))
+        assert len(archives) == 1 and reply["archived"] == archives[0].name
+        assert re.fullmatch(r"visitor_results\.\d{8}-\d{6}\.jsonl", archives[0].name)
+        # nothing deleted: the archive holds every line, byte for byte
+        assert archives[0].read_text() == before
+        assert not results_path.exists()
+        assert json.loads(http(base + "/api/board")[1])["visitors"] == 0
+        # the board counts again from the next visitor, and a second reset keeps both archives
+        assert http(base + "/api/results", {"deals": [{"id": "a", "action": "stand"}]})[0] == 200
+        assert json.loads(http(base + "/api/board")[1])["visitors"] == 1
+        assert post_reset(base)[1]["archived"] is not None
+        assert len(list(tmp_path.glob("visitor_results.*.jsonl"))) == 2
+        # an archive is a .jsonl, so the static handler never serves it
+        assert http(base + "/" + archives[0].name)[0] == 404
+    finally:
+        stop(server)
+
+
+@pytest.mark.parametrize("contents", [None, ""])
+def test_reset_with_a_missing_or_empty_file_archives_nothing(board_data, tmp_path, contents):
+    data_path, results_path = tmp_path / "demo_data.json", tmp_path / "visitor_results.jsonl"
+    data_path.write_text(json.dumps(board_data))
+    if contents is not None:
+        results_path.write_text(contents)
+    server, base = start(data_path, results_path)
+    try:
+        status, reply = post_reset(base)
+        assert status == 200 and reply["archived"] is None and reply["board"]["visitors"] == 0
+    finally:
+        stop(server)
+    assert not list(tmp_path.glob("visitor_results.*.jsonl"))
+    assert results_path.exists() == (contents is not None)
+
+
+def test_reset_never_overwrites_an_archive_from_the_same_second(tmp_path, monkeypatch):
+    results_path = tmp_path / "visitor_results.jsonl"
+    store = server_mod.DemoStore(tmp_path / "demo_data.json", results_path)
+
+    class FixedNow:
+        @staticmethod
+        def now():
+            from datetime import datetime
+            return datetime(2026, 12, 1, 9, 30, 0)
+
+    monkeypatch.setattr(server_mod, "datetime", FixedNow)
+    names = []
+    for k in range(3):
+        results_path.write_text(f'{{"deals": ["a"], "correct": [true], "k": {k}}}\n')
+        names.append(store.reset().name)
+    assert names == ["visitor_results.20261201-093000.jsonl", "visitor_results.20261201-093000-2.jsonl",
+                     "visitor_results.20261201-093000-3.jsonl"]
+    assert [json.loads((tmp_path / n).read_text())["k"] for n in names] == [0, 1, 2]
+
+
+def test_reset_and_posts_at_the_same_time_lose_no_visitor(board_data, tmp_path):
+    data_path, results_path = tmp_path / "demo_data.json", tmp_path / "visitor_results.jsonl"
+    data_path.write_text(json.dumps(board_data))
+    server, base = start(data_path, results_path)
+    try:
+        def post():
+            for _ in range(10):
+                assert http(base + "/api/results", {"deals": [{"id": "a", "action": "hit"}]})[0] == 200
+
+        workers = [threading.Thread(target=post) for _ in range(4)]
+        for w in workers:
+            w.start()
+        for _ in range(5):
+            post_reset(base)
+        for w in workers:
+            w.join()
+    finally:
+        stop(server)
+    files = list(tmp_path.glob("visitor_results*.jsonl"))
+    assert sum(len(server_mod.read_results(f)) for f in files) == 40

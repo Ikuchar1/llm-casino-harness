@@ -443,3 +443,36 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 }
 
 #againBtn.timed{display:flex;justify-content:center}
+
+/* ---------- operator settings (gear, bottom-right; Shift+Alt+S) ---------- */
+/* the gear sits in the empty corner below the table's curve, clear of the header board,
+   the controls and the results sheet; low contrast so visitors don't notice it */
+.gear{position:absolute;right:14px;bottom:12px;width:44px;height:44px;z-index:90;display:grid;place-items:center;padding:0;
+  border:none;border-radius:50%;background:transparent;color:#d8cdb0;opacity:.16;cursor:pointer;transition:opacity .25s,background .25s}
+.gear svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gear:hover,.gear:focus-visible,.gear[aria-expanded="true"]{opacity:.85;background:rgba(42,32,16,.8);outline:none}
+.settings-catch{position:absolute;inset:0;z-index:89;display:none}
+.settings-catch.on{display:block}
+.settings{position:absolute;right:14px;bottom:66px;width:560px;z-index:91;display:flex;flex-direction:column;gap:18px;padding:24px 26px 22px;
+  font-family:var(--sans);border-radius:16px;background:linear-gradient(#1d150b,#120d07);border:1px solid #6d5528;
+  box-shadow:0 20px 60px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,220,150,.2);
+  opacity:0;transform:translateY(12px);visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.settings.on{opacity:1;transform:none;visibility:visible;transition:opacity .2s,transform .2s,visibility 0s}
+.settings h3{display:flex;justify-content:space-between;align-items:baseline;font:400 30px/1 var(--serif);font-variant:small-caps;letter-spacing:.2em;color:var(--gold)}
+.settings kbd{font:600 16px/1 var(--sans);letter-spacing:.04em;color:var(--muted);border:1px solid #4a3a1c;border-radius:5px;padding:3px 6px;font-variant:normal}
+.settings .srow{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-top:16px;border-top:1px solid #3a2c14}
+.settings .srow b{display:block;font:700 22px/1.2 var(--sans);color:var(--ink)}
+.settings .srow small{display:block;margin-top:5px;font:18px/1.35 var(--sans);color:#d8d0bc}
+.settings .srow small kbd{margin-left:4px}
+.switch{position:relative;flex:none;width:76px;height:40px;border-radius:999px;border:1px solid #6d5528;background:#0b0805;cursor:pointer;padding:0;transition:background .2s}
+.switch i{position:absolute;left:4px;top:4px;width:30px;height:30px;border-radius:50%;background:#8a8070;transition:transform .2s,background .2s}
+.switch[aria-checked="true"]{background:linear-gradient(#6d5528,#3a2c14);border-color:var(--gold)}
+.switch[aria-checked="true"] i{transform:translateX(36px);background:var(--gold-2)}
+.settings button.pb{flex:none;font:700 20px/1 var(--sans);padding:14px 18px;border-radius:10px;border:1px solid #6d5528;background:#2a2010;color:var(--gold-2);cursor:pointer;white-space:nowrap;min-width:210px}
+.settings button.pb:hover{background:#3a2c14}
+.settings button.pb:disabled{opacity:.5;cursor:default}
+.settings button.pb.armed{background:#7a1a22;border-color:#ff8a7a;color:#fff;animation:armed 1s ease-in-out infinite}
+@keyframes armed{50%{box-shadow:0 0 0 4px rgba(255,106,90,.3)}}
+.settings .smsg{font:18px/1.35 var(--sans);color:var(--gold-2);min-height:24px;word-break:break-word}
+.settings .smsg.err{color:#ff8a7a}
+.settings .smsg:empty{display:none}

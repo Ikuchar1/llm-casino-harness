@@ -4,7 +4,7 @@ Usage (from the repo root):
     .venv/bin/python scripts/demo_server.py            # http://localhost:8000
     .venv/bin/python scripts/demo_server.py --port 8080
 
-Serves demo/ (the page is demo/index.html) on localhost only, plus two endpoints:
+Serves demo/ (the page is demo/index.html) on localhost only, plus three endpoints:
 
     POST /api/results   {"deals": [{"id": "hard16_vs_10", "action": "hit"}, ...]}
         One visitor's graded first decisions. The server re-grades each one against
@@ -14,6 +14,12 @@ Serves demo/ (the page is demo/index.html) on localhost only, plus two endpoints
     GET  /api/board
         Visitor accuracy, and the baseline and full harness seats' accuracy over the
         same deals (each deal counted once per visitor who played it), with counts.
+    POST /api/reset
+        Start the live board over (the page's settings popup, gear in the bottom-right
+        corner or Shift+Alt+S). Nothing is deleted: the results file is renamed to
+        visitor_results.<YYYYmmdd-HHMMSS>.jsonl in the same folder (an empty or missing
+        file is left alone), so the board reads as empty. Replies with
+        {"archived": <new file name or null>, "board": ...}.
 
 The board is recomputed from the jsonl file on every request, so it survives a
 restart. demo_data.json is re-read when its modification time changes, so a fresh
@@ -159,6 +165,30 @@ class DemoStore:
                 handle.write(json.dumps(row) + "\n")
                 handle.flush()
 
+    def reset(self) -> Optional[Path]:
+        """Move the results file aside so the board starts over. Returns where it went.
+
+        visitor_results.jsonl becomes visitor_results.<YYYYmmdd-HHMMSS>.jsonl next to it
+        (with -2, -3, ... if that name is taken). Nothing is deleted or overwritten. An
+        empty or missing file is left as it is and None is returned. Holds the same lock as
+        append(), so a visitor's POST lands either in the archive or in the new file.
+        """
+        with self.lock:
+            path = self.results_path
+            try:
+                if path.stat().st_size == 0:
+                    return None
+            except FileNotFoundError:
+                return None
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            target = path.with_name(f"{path.stem}.{stamp}{path.suffix}")
+            n = 2
+            while target.exists():
+                target = path.with_name(f"{path.stem}.{stamp}-{n}{path.suffix}")
+                n += 1
+            path.rename(target)
+            return target
+
     def board(self) -> dict[str, Any]:
         data = self.data()
         with self.lock:
@@ -169,7 +199,8 @@ class DemoStore:
 class DemoHandler(SimpleHTTPRequestHandler):
     store: DemoStore  # set by make_server
 
-    # The results file lives in demo/ but is never served, nor is any other .jsonl or a
+    # The results file lives in demo/ but is never served, nor is any other .jsonl (the
+    # archives /api/reset leaves, visitor_results.<stamp>.jsonl, included) or a
     # half-written .tmp. Checked on the resolved file path, so "/./x" or "%76" spellings
     # of a hidden name are caught too.
     HIDDEN_SUFFIXES = (".jsonl", ".tmp")
@@ -204,7 +235,10 @@ class DemoHandler(SimpleHTTPRequestHandler):
         super().do_HEAD()
 
     def do_POST(self) -> None:
-        if self.path.split("?", 1)[0] != "/api/results":
+        path = self.path.split("?", 1)[0]
+        if path == "/api/reset":
+            return self._reset()
+        if path != "/api/results":
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -216,6 +250,20 @@ class DemoHandler(SimpleHTTPRequestHandler):
             return self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         self.store.append(row)
         return self._json(HTTPStatus.OK, {"stored": row, "board": self.store.board()})
+
+    def _reset(self) -> None:
+        # the body is not used; read it (if small) so the connection stays clean
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if 0 < length <= MAX_BODY_BYTES:
+            self.rfile.read(length)
+        archived = self.store.reset()
+        if archived is not None:
+            sys.stderr.write(f"Live board reset: old results kept in {archived}\n")
+        return self._json(HTTPStatus.OK, {"archived": archived.name if archived else None,
+                                          "board": self.store.board()})
 
     def _json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -257,6 +305,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     board = server.store.board()  # type: ignore[attr-defined]
     print(f"Demo at http://localhost:{args.port}/  ({board['visitors']} visitors so far, results in {args.results})")
     print("Presenter mode: Shift+Alt+P on the page, or open http://localhost:%d/#presenter" % args.port)
+    print("Settings (presenter toggle, reset the live board): gear in the bottom-right corner, or Shift+Alt+S")
     print("Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()

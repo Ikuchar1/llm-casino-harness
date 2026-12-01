@@ -12,6 +12,11 @@
 //   results -> forced deals from the presenter chart (a 9-card hand, split hands, agent
 //   splits, a long dealer hand, a pair of 10s, a soft hand, a double, an AI reply with no
 //   move) with a geometry check that nothing overlaps. Also an attract screen with an empty board.
+//   Then the settings popup (gear / Shift+Alt+S): it clears the header board, the table and
+//   the controls; Escape and a click outside close it without starting a game; its switch
+//   turns presenter mode on and off; "Reset live board" needs two taps, then the board
+//   (header and attract) reads empty and the old results sit in an archive file next to the
+//   throwaway results file. Settings screenshots go to <out>/settings/.
 // Fails on any page error or console error, if the board did not count exactly the
 // one visitor game, if a presenter hand was posted, if a reveal needed a tap, or if any
 // badge, name label, seat or control overlaps another. Screenshots go to --out.
@@ -171,6 +176,135 @@ async function playAndReveal(page, tag, { chip = "stand", shots = {}, ffAt = nul
   return Date.now() - start;
 }
 
+// The operator settings popup. Leaves the board empty (the next size counts from there).
+async function settingsCheck(page, port, tag, first) {
+  const SHOTS = path.join(OUT, "settings");
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const isOpen = () => page.locator("#settings.on").count().then(Boolean);
+  const mode = () => page.evaluate(() => window.__demo.state.mode);
+  await page.goto("about:blank");
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForSelector("#attract:not(.hide)");
+  await wait(1500);
+
+  // the gear is on screen and clear of the header board, the table and the controls
+  const clash = await page.evaluate(() => {
+    const R = (el) => el.getBoundingClientRect(), out = [];
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const g = R(document.querySelector("#gearBtn"));
+    if (g.left < 0 || g.top < 0 || g.right > innerWidth || g.bottom > innerHeight || g.width < 10) out.push("gear off screen");
+    for (const [n, sel] of [["header board", ".plaque"], ["table", ".table"], ["chips", "#chips"], ["note", ".note"], ["attract board", "#attractBoard"]]) {
+      const el = document.querySelector(sel);
+      if (el && hit(g, R(el))) out.push(`gear overlaps the ${n}`);
+    }
+    return out;
+  });
+  if (clash.length) problems.push(`${tag}: ${clash.join("; ")}`);
+
+  // Shift+Alt+S opens it; Escape closes it and does not start a game
+  await page.keyboard.press("Shift+Alt+KeyS");
+  await page.waitForSelector("#settings.on");
+  await wait(300);
+  const popup = await page.evaluate(() => {
+    const r = document.querySelector("#settings").getBoundingClientRect(), p = document.querySelector(".plaque").getBoundingClientRect();
+    return { off: r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight, coversBoard: r.left < p.right && p.left < r.right && r.top < p.bottom && p.top < r.bottom };
+  });
+  if (popup.off) problems.push(`${tag}: settings popup runs off screen`);
+  if (popup.coversBoard) problems.push(`${tag}: settings popup covers the header board`);
+  if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "false") problems.push(`${tag}: presenter switch is on outside presenter mode`);
+  await page.screenshot({ path: path.join(SHOTS, `${tag}-1-open-attract.png`) });
+  await page.keyboard.press("Escape");
+  await wait(300);
+  if (await isOpen()) problems.push(`${tag}: Escape did not close the settings popup`);
+  if ((await mode()) !== "attract") problems.push(`${tag}: Escape on the settings popup started a game`);
+  await page.keyboard.press("Shift+Alt+KeyS");
+  await page.waitForSelector("#settings.on");
+  await page.keyboard.press("Shift+Alt+KeyS");
+  await wait(300);
+  if (await isOpen()) problems.push(`${tag}: Shift+Alt+S did not close the settings popup`);
+
+  // the gear opens it; the switch turns presenter mode on, then off
+  await page.locator("#gearBtn").click();
+  await page.waitForSelector("#settings.on");
+  await page.locator("#presSwitch").click();
+  await page.waitForFunction(() => window.__demo.state.presenter && document.querySelector("#panel.on"));
+  await wait(700);
+  if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "true") problems.push(`${tag}: presenter switch did not turn on`);
+  if (!(await isOpen())) problems.push(`${tag}: the settings popup closed when presenter mode turned on`);
+  await page.screenshot({ path: path.join(SHOTS, `${tag}-2-open-presenter-on.png`) });
+  await page.locator("#presSwitch").click();
+  await page.waitForFunction(() => !window.__demo.state.presenter && window.__demo.state.mode === "attract");
+  if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "false") problems.push(`${tag}: presenter switch did not turn off`);
+  if (await page.locator("#panel.on").count()) problems.push(`${tag}: presenter panel still open after the switch turned it off`);
+  // Shift+Alt+P still works, and the switch follows it
+  await page.keyboard.press("Shift+Alt+KeyP");
+  await page.waitForFunction(() => window.__demo.state.presenter);
+  if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "true") problems.push(`${tag}: switch does not follow Shift+Alt+P`);
+  await page.keyboard.press("Shift+Alt+KeyP");
+  await page.waitForFunction(() => !window.__demo.state.presenter && window.__demo.state.mode === "attract");
+
+  // a click outside closes it and does not start a game
+  const vp = page.viewportSize();
+  await page.mouse.click(vp.width * 0.3, vp.height * 0.5);
+  await wait(300);
+  if (await isOpen()) problems.push(`${tag}: a click outside did not close the settings popup`);
+  if ((await mode()) !== "attract") problems.push(`${tag}: the click that closed the settings popup started a game`);
+
+  // reset: two taps; the board empties everywhere; the old results are archived, not deleted
+  const archives = () => fs.readdirSync(OUT).filter((f) => /^visitor_results\.\d{8}-\d{6}(-\d+)?\.jsonl$/.test(f));
+  const results = path.join(OUT, "visitor_results.jsonl");
+  const had = fs.existsSync(results) ? fs.readFileSync(results, "utf8") : "";
+  const archivedBefore = archives().length;
+  const before = (await board(port)).visitors;
+  if (!before) problems.push(`${tag}: nothing on the board to reset`);
+  await page.locator("#gearBtn").click();
+  await page.waitForSelector("#settings.on");
+  await page.locator("#resetBtn").click();
+  await wait(300);
+  if ((await page.locator("#resetBtn").textContent()).trim() !== "Tap again to reset") problems.push(`${tag}: reset did not ask for a second tap`);
+  if ((await board(port)).visitors !== before) problems.push(`${tag}: one tap reset the board`);
+  await page.screenshot({ path: path.join(SHOTS, `${tag}-3-reset-armed.png`) });
+  if (first) {
+    await wait(4300);
+    if ((await page.locator("#resetBtn").textContent()).trim() !== "Reset live board") problems.push(`${tag}: armed reset did not time out`);
+    await page.locator("#resetBtn").click();
+  }
+  await page.locator("#resetBtn").click();
+  await page.waitForFunction(() => /Board reset/.test(document.querySelector("#settingsMsg").textContent), null, { timeout: 5000 })
+    .catch(() => problems.push(`${tag}: no message after the reset`));
+  await wait(600);
+  await page.screenshot({ path: path.join(SHOTS, `${tag}-4-reset-done.png`) });
+  const afterBoard = await board(port);
+  if (afterBoard.visitors !== 0) problems.push(`${tag}: board has ${afterBoard.visitors} visitors after the reset`);
+  if ((await page.locator("#plaqueN").textContent()).trim() !== "Be the first to play") problems.push(`${tag}: header board did not empty after the reset`);
+  if (!(await page.locator("#attractBoard.zero").count())) problems.push(`${tag}: attract board did not empty after the reset`);
+  const made = archives().length - archivedBefore;
+  if (made !== 1) problems.push(`${tag}: reset made ${made} archive files, expected 1`);
+  else {
+    const newest = archives().map((f) => [f, fs.statSync(path.join(OUT, f)).mtimeMs]).sort((a, b) => b[1] - a[1])[0][0];
+    if (fs.readFileSync(path.join(OUT, newest), "utf8") !== had) problems.push(`${tag}: archive ${newest} does not hold the old results`);
+    const msg = await page.locator("#settingsMsg").textContent();
+    if (!msg.includes(newest)) problems.push(`${tag}: reset message "${msg}" does not name ${newest}`);
+  }
+  if (fs.existsSync(results) && fs.readFileSync(results, "utf8")) problems.push(`${tag}: results file not empty after the reset`);
+
+  // no server (the fetch fails): only this screen's results are cleared
+  if (first) {
+    const mark = problems.length;
+    await page.route("**/api/reset", (r) => r.abort());
+    await page.locator("#resetBtn").click();
+    await page.locator("#resetBtn").click();
+    await page.waitForFunction(() => /this screen/.test(document.querySelector("#settingsMsg").textContent), null, { timeout: 5000 })
+      .catch(() => problems.push(`${tag}: offline reset gave no "this screen" message`));
+    if (archives().length - archivedBefore !== 1) problems.push(`${tag}: offline reset touched the server's files`);
+    await page.unroute("**/api/reset");
+    // the aborted request logs one expected "Failed to load resource" console error
+    const expected = problems.slice(mark).findIndex((x) => / console: Failed to load resource: net::ERR_FAILED/.test(x));
+    if (expected >= 0) problems.splice(mark + expected, 1);
+  }
+  await page.keyboard.press("Escape");
+}
+
 async function board(port) { return (await fetch(`http://127.0.0.1:${port}/api/board`)).json(); }
 
 async function run() {
@@ -247,6 +381,11 @@ async function run() {
       await wait(1500);
       if (await page.locator("#resBody tr.row.open").count()) problems.push(`${tag}: a results row opened on its own (all should start collapsed)`);
       await page.screenshot({ path: path.join(OUT, `${tag}-7-results.png`) });
+      const gearOnSheet = await page.evaluate(() => {
+        const a = document.querySelector("#gearBtn").getBoundingClientRect(), b = document.querySelector("#results").getBoundingClientRect();
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      });
+      if (gearOnSheet) problems.push(`${tag}: the settings gear overlaps the results sheet`);
       await page.locator("#resBody tr.row").first().click();
       await wait(700);
       if (!(await page.locator("#resBody tr.row").first().evaluate((r) => r.classList.contains("open")))) problems.push(`${tag}: first results row did not open on a tap`);
@@ -364,6 +503,8 @@ async function run() {
       const cells = await page.locator("#chart button.cell").count();
       if (cells !== 330) problems.push(`${tag}: presenter chart has ${cells} cells, expected 330`);
       console.log(`${tag}: ok (${cells - pending} deals ready, ${pending} pending)`);
+
+      await settingsCheck(page, port, tag, tag === `${SIZES[0][0]}x${SIZES[0][1]}`);
       await page.close();
     }
   } finally {

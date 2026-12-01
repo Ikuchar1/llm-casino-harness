@@ -162,7 +162,9 @@ Presentation numbers and slide charts, read from the blackjack report and the po
 
 Presenter mode: press **Shift+Alt+P** (or open http://localhost:8000/#presenter). You pick deals from a search box or the strategy chart, play as many as you like, then press See results. Presenter hands are not posted to the live board.
 
-Visitor results go to `demo/visitor_results.jsonl`, which git ignores. A browser check of the whole flow (needs Playwright and Chrome):
+Settings: a faint gear in the bottom-right corner (or **Shift+Alt+S**) opens a small popup with a Presenter mode switch and **Reset live board** (tap it twice). A reset deletes nothing: the server renames `demo/visitor_results.jsonl` to `demo/visitor_results.<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename (or concatenate) the archive back to `visitor_results.jsonl`.
+
+Visitor results go to `demo/visitor_results.jsonl`; it and the reset archives are git-ignored and never served. A browser check of the whole flow (needs Playwright and Chrome):
 
 ```
 NODE_PATH=<node_modules with playwright> node tests/js/demo_e2e.js --out /tmp/demo-shots

@@ -6,8 +6,10 @@
  * is done, the same table reveals, with no taps, what each agent chose, what basic
  * strategy says, and how each Seat's hand played out; then the next hand starts on its own.
  *
- * Data: demo_data.json (scripts/export_demo_data.py). Live board: /api/board and
- * /api/results (scripts/demo_server.py). Engine: engine.js (window.BJ).
+ * Data: demo_data.json (scripts/export_demo_data.py). Live board: /api/board,
+ * /api/results and /api/reset (scripts/demo_server.py). Engine: engine.js (window.BJ).
+ * Operator settings (presenter toggle, reset the board): the gear in the bottom-right
+ * corner or Shift+Alt+S.
  *
  * Every async flow (a game, the reveal, attract mode) runs under a generation number;
  * starting a new flow bumps it and every pending wait in the old flow throws ABORT.
@@ -944,6 +946,8 @@
       $(".foot .info", box).textContent = (state.online ? "Live board" : "Board offline: this screen only") + " · " + n + (n === 1 ? " visitor" : " visitors") +
         " · " + (b.deals_played || 0) + " hands";
     });
+    $("#boardInfo").textContent = n + (n === 1 ? " visitor" : " visitors") + " · " + (b.deals_played || 0) + " hands" +
+      (state.online ? "" : " · offline, this screen only");
   }
 
   // ---------- attract mode ----------
@@ -974,6 +978,7 @@
   // ---------- presenter mode ----------
   function setPresenterUi(on) {
     $("#presTag").classList.toggle("hide", !on);
+    $("#presSwitch").setAttribute("aria-checked", on ? "true" : "false");
   }
   async function enterPresenter() {
     if (!DATA) return;
@@ -1094,6 +1099,84 @@
   $("#closePanelBtn").addEventListener("click", closePanel);
   $("#exitPresBtn").addEventListener("click", exitPresenter);
   $("#panel").addEventListener("click", function (e) { e.stopPropagation(); });
+
+  // ---------- operator settings: presenter toggle, reset the live board ----------
+  var settingsMsgTimer = 0, resetArmTimer = 0;
+  function settingsOpen() { return $("#settings").classList.contains("on"); }
+  function openSettings() {
+    $("#presSwitch").setAttribute("aria-checked", state.presenter ? "true" : "false");
+    disarmReset(); settingsMsg("");
+    $("#settings").classList.add("on"); $("#settingsCatch").classList.add("on");
+    $("#gearBtn").setAttribute("aria-expanded", "true");
+    $("#presSwitch").focus({ preventScroll: true });
+  }
+  function closeSettings() {
+    if (!settingsOpen()) return;
+    disarmReset();
+    $("#settings").classList.remove("on"); $("#settingsCatch").classList.remove("on");
+    $("#gearBtn").setAttribute("aria-expanded", "false");
+    if ($("#settings").contains(document.activeElement)) document.activeElement.blur();
+  }
+  function settingsMsg(text, err) {
+    clearTimeout(settingsMsgTimer);
+    var m = $("#settingsMsg");
+    m.textContent = text || ""; m.classList.toggle("err", !!err);
+    if (text) settingsMsgTimer = setTimeout(function () { m.textContent = ""; }, 8000);
+  }
+  function disarmReset() {
+    clearTimeout(resetArmTimer);
+    var b = $("#resetBtn");
+    b.classList.remove("armed"); b.textContent = "Reset live board";
+  }
+  // two taps: the first arms the button for 4 s, the second resets
+  function resetClicked() {
+    var b = $("#resetBtn");
+    if (!b.classList.contains("armed")) {
+      b.classList.add("armed"); b.textContent = "Tap again to reset";
+      clearTimeout(resetArmTimer);
+      resetArmTimer = setTimeout(disarmReset, 4000);
+      return;
+    }
+    disarmReset();
+    b.disabled = true;
+    resetBoard().then(function (text) { settingsMsg(text); }, function (err) { settingsMsg(err.message, true); })
+      .then(function () { b.disabled = false; });
+  }
+  // The server moves the results file aside (nothing is deleted). With no server
+  // (file://), only this screen's results are cleared.
+  function resetBoard() {
+    return fetch("api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) {
+      if (!r.ok) throw Object.assign(new Error("Reset failed: the server answered " + r.status), { server: true });
+      return r.json();
+    }).then(function (res) {
+      state.localResults = [];
+      state.board = res.board; state.online = true; renderBoard();
+      return res.archived ? "Board reset. Old results kept in " + res.archived : "Board reset (it was already empty).";
+    }, function (err) {
+      if (err && err.server) throw err;
+      state.localResults = [];
+      state.online = false; state.board = localBoard(); renderBoard();
+      return "Board reset on this screen (no server).";
+    });
+  }
+  $("#gearBtn").addEventListener("click", function (e) { e.stopPropagation(); if (settingsOpen()) closeSettings(); else openSettings(); });
+  $("#settingsCatch").addEventListener("click", function (e) { e.stopPropagation(); closeSettings(); });
+  $("#settings").addEventListener("click", function (e) { e.stopPropagation(); });
+  $("#presSwitch").addEventListener("click", function () { if (state.presenter) exitPresenter(); else enterPresenter(); });
+  $("#resetBtn").addEventListener("click", resetClicked);
+  // runs before the page's own keys: Shift+Alt+S toggles the popup; while it is open,
+  // Escape closes it and other keys (but Shift+Alt+P) stay in the popup instead of
+  // starting a game or playing a chip
+  document.addEventListener("keydown", function (e) {
+    if (e.shiftKey && e.altKey && e.code === "KeyS") {
+      e.preventDefault(); e.stopPropagation();
+      if (settingsOpen()) closeSettings(); else openSettings();
+      return;
+    }
+    if (!settingsOpen()) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSettings(); return; }
+    if (!(e.shiftKey && e.altKey && e.code === "KeyP")) e.stopPropagation();
+  }, true);
 
   // ---------- input ----------
   function touch() {
