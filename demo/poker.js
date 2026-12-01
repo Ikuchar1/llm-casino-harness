@@ -224,6 +224,7 @@
     state.phase = "name";
     $("#oppName").textContent = rv.reveal.name;
     $("#oppName").classList.add("named");
+    $("#oppStat").classList.add("gone");   // the habit takes the stat line's place
     $("#oppHabit").textContent = rv.reveal.habit;
     $("#oppHabit").classList.add("on");
     var why = $("#coachedWhy");
@@ -301,6 +302,7 @@
     $("#oppName").textContent = "Opponent";
     $("#oppName").classList.remove("named");
     $("#oppHabit").classList.remove("on");
+    $("#oppStat").classList.remove("gone");
     $("#coachedWhy").classList.remove("on");
     $("#reason").classList.remove("on");
     $$(".pk-move .txt").forEach(function (t) { t.textContent = ""; t.classList.remove("no-move"); });
