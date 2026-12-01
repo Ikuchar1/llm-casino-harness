@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beat the AI: Poker</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="canvas" class="pk">
+  <div class="lamp"></div>
+
+  <header>
+    <div class="brand"><b>Beat</b> the AI<span class="game">Poker</span></div>
+    <div class="plaque" id="plaque">
+      <div class="live" id="live">LIVE</div>
+      <div class="stat" data-who="visitor"><div><i>Visitors</i><em>—</em></div><div class="bar"><b style="background:var(--you)"></b></div></div>
+      <div class="stat" data-who="plain"><div><i>Plain AI</i><em>—</em></div><div class="bar"><b style="background:var(--base)"></b></div></div>
+      <div class="stat" data-who="coached"><div><i>Coached AI</i><em>—</em></div><div class="bar"><b style="background:var(--full)"></b></div></div>
+      <div class="n" id="plaqueN">0 visitors</div>
+    </div>
+    <div class="pips" id="pips"></div>
+  </header>
+
+  <div class="table"><div class="felt"></div></div>
+
+  <!-- the opponent: a leak bot whose name stays hidden until the reveal -->
+  <div class="pk-opp" id="opp">
+    <div class="cards" id="oppCards"></div>
+    <div class="lbl" id="oppName">Opponent</div>
+    <div class="pk-stat" id="oppStat"></div>
+    <div class="pk-habit" id="oppHabit"></div>
+  </div>
+  <div class="pk-just" id="justDid"><small>Opponent just</small><b id="justText"></b></div>
+
+  <div class="pk-board">
+    <div class="cards" id="boardCards"></div>
+    <div class="pk-pot" id="pot"></div>
+  </div>
+  <div class="pk-reason" id="reason"></div>
+
+  <div class="pk-log" id="log"><h4>Betting so far</h4><ol id="logList"></ol></div>
+
+  <div class="pk-seat" data-seat="plain" style="--c:var(--base)">
+    <div class="name"><b>Plain AI</b></div>
+    <div class="pk-move"><span class="think on"><i></i><i></i><i></i></span><span class="txt"></span></div>
+    <div class="pk-chips"></div>
+  </div>
+  <div class="pk-seat" data-seat="coached" style="--c:var(--full)">
+    <div class="name"><b>Coached AI</b><small>odds, chart, notes, double-check</small></div>
+    <div class="pk-move"><span class="think on"><i></i><i></i><i></i></span><span class="txt"></span></div>
+    <div class="pk-chips"></div>
+    <div class="pk-why" id="coachedWhy"></div>
+  </div>
+
+  <div class="pk-you" id="you">
+    <div class="cards" id="youCards"></div>
+    <div class="pk-youside"><div class="name" style="--c:var(--you)"><b>You</b></div><div class="pk-move" id="youMove"><span class="txt"></span></div></div>
+  </div>
+
+  <div class="controls" id="controls">
+    <div class="chips" id="chips" style="display:flex;gap:40px">
+      <button class="chip fold" data-btn="fold" disabled><span>Fold</span></button>
+      <button class="chip call" data-btn="call" disabled><span>Call</span></button>
+      <button class="chip raise" data-btn="raise" disabled><span>Raise</span></button>
+    </div>
+    <div id="ctas" style="display:flex;gap:30px;align-items:center"></div>
+  </div>
+  <div class="yourmove" id="yourMove"><b>Your move</b><small>Fold, call or raise against this opponent</small></div>
+  <div class="note">Both AIs are the same free, open-source model. The Coached AI also gets the odds, a hand chart, notes on the opponent, and a second look.</div>
+
+  <div class="attract hide" id="attract">
+    <div class="call"><h1>Can you beat the AI at poker?</h1><p>Tap to play</p></div>
+    <div class="bigboard" id="attractBoard"></div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="tally" id="tally">
+    <h2>The score</h2>
+    <div class="row" id="tallyRow"></div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="head">
+      <h2>How everyone played</h2>
+      <div class="score" id="score"></div>
+    </div>
+    <div class="res-grid">
+      <div class="res-table">
+        <table>
+          <thead><tr><th>Spot</th><th>You</th><th>Plain AI</th><th>Coached AI</th><th>Opponent</th></tr></thead>
+          <tbody id="resBody"></tbody>
+        </table>
+        <p class="res-hint">Tap a spot to see why each AI chose its move</p>
+      </div>
+      <div class="res-side">
+        <div class="bigboard stack" id="resultsBoard"></div>
+        <button class="cta next" id="againBtn">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="empty hide" id="empty"><div><h2 id="emptyTitle"></h2><p id="emptyText"></p></div></div>
+</div>
+<script src="poker.js"></script>
+</body>
+</html>
