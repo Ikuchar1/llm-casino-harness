@@ -231,8 +231,9 @@ def test_presenter_spots_are_added_and_flagged(runs, tmp_path):
              {"bot": "maniac", "seed": pool[0][0], "hand_number": pool[0][1], "decision_index": pool[0][2]}]
     data = build(runs, tmp_path, presenter=presenter_file(tmp_path, picks), per_bot=1)
     by_key = {(s["seed"], s["hand_number"], s["decision_index"]): s for s in data["spots"] if s["bot"] == "maniac"}
-    assert by_key[outside]["presenter"] and not by_key[outside]["pool"]
-    assert by_key[pool[0]]["presenter"] and by_key[pool[0]]["pool"]
+    # presenter is the pick's 1-based rank in the picks file (the order docs/poker-presenter-picks.md numbers)
+    assert by_key[outside]["presenter"] == 1 and not by_key[outside]["pool"]
+    assert by_key[pool[0]]["presenter"] == 2 and by_key[pool[0]]["pool"]
     assert data["counts"]["presenter"]["maniac"] == 2
     assert data["counts"]["pool"]["maniac"] == 1
 
@@ -463,9 +464,9 @@ def test_real_runs_export_has_the_pool_and_every_presenter_spot(tmp_path):
         assert data["counts"]["pool"][bot] == 100
         assert data["counts"]["presenter"][bot] == 5
     by_key = {(s["bot"], s["seed"], s["hand_number"], s["decision_index"]): s for s in data["spots"]}
-    for pick in picks:
+    for rank, pick in enumerate(picks, start=1):
         spot = by_key[(pick["bot"], pick["seed"], pick["hand_number"], pick["decision_index"])]
-        assert spot["presenter"]
+        assert spot["presenter"] == rank
         assert spot["seats"]["plain"]["action"] == pick["plain_action"]
         assert spot["seats"]["coached"]["right"] == pick["coached_right"]
     station = next(p for p in picks if p["bot"] == "calling_station")

@@ -166,7 +166,7 @@ Settings: a faint gear in the bottom-right corner (or **Shift+Alt+S**) opens a s
 
 Poker spot quiz (same server; data from `.venv/bin/python scripts/export_poker_demo_data.py` → `demo/poker_data.json`, which holds the answers and is never served as a file). The page uses these endpoints; spot ids are opaque hashes so the page cannot tell the bot before the reveal:
 
-- `GET /api/poker/deal`: 3 spots, one per leak bot, random order, view-only (`id`, `view`, `stat`, `buttons`). `?presenter=1` gives the 15 presenter spots instead.
+- `GET /api/poker/deal`: 3 spots, one per leak bot, random order, view-only (`id`, `view`, `stat`, `buttons`). `?presenter=1` gives the 15 presenter spots instead, in pick order, each with `pick` (its number in `docs/poker-presenter-picks.md`).
 - `POST /api/poker/reveal` `{"spot_id", "button"}`: the verdict, reason, both seats, runout and bot name for one spot. Not recorded.
 - `POST /api/poker/results` `{"answers": [{"spot_id", "button"} x3]}`: re-graded on the server and appended to the git-ignored `demo/poker_visitor_results.jsonl`.
 - `GET /api/poker/board`, `POST /api/poker/reset` (archives like the blackjack reset).

@@ -23,7 +23,7 @@ Serves demo/ (the page is demo/index.html) on localhost only, plus three endpoin
 
 Poker spot quiz (data: demo/poker_data.json, never served as a file; spot ids are opaque):
 
-    GET  /api/poker/deal[?presenter=1]   3 view-only spots, one per bot (or the presenter spots)
+    GET  /api/poker/deal[?presenter=1]   3 view-only spots, one per bot (or the presenter spots in pick order, with "pick")
     POST /api/poker/reveal  {"spot_id", "button"}   the full answer for one spot, not stored
     POST /api/poker/results {"answers": [{"spot_id", "button"} x3]}   re-graded, appended to
         demo/poker_visitor_results.jsonl; replies {"correct": [...], "board": ...}
@@ -196,7 +196,8 @@ def deal_spots(data: dict[str, Any], rng: random.Random) -> list[dict[str, Any]]
 
 
 def presenter_spots(data: dict[str, Any]) -> list[dict[str, Any]]:
-    return [s for s in data.get("spots", []) if s.get("presenter")]
+    """The presenter picks, ordered by their rank (the numbering in docs/poker-presenter-picks.md)."""
+    return sorted((s for s in data.get("spots", []) if s.get("presenter")), key=lambda s: s["presenter"])
 
 
 def poker_spot_index(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -402,12 +403,18 @@ class DemoHandler(SimpleHTTPRequestHandler):
     # of a hidden name are caught too.
     HIDDEN_SUFFIXES = (".jsonl", ".tmp")
 
+    # Names are compared lower-cased: macOS's file system ignores case, so /POKER_DATA.JSON
+    # opens poker_data.json. A path realpath cannot resolve (an encoded null) is hidden too.
     def _hidden(self) -> bool:
-        real = os.path.realpath(self.translate_path(self.path))
+        try:
+            real = os.path.realpath(self.translate_path(self.path)).lower()
+            secret = {os.path.realpath(p).lower() for p in
+                      (self.store.results_path, self.poker.data_path, self.poker.results_path)}
+        except ValueError:
+            return True
         if real.endswith(self.HIDDEN_SUFFIXES) or os.path.basename(real) in POKER_SECRET_FILES:
             return True
-        return real in (os.path.realpath(self.store.results_path), os.path.realpath(self.poker.data_path),
-                        os.path.realpath(self.poker.results_path))
+        return real in secret
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
@@ -514,11 +521,14 @@ class DemoHandler(SimpleHTTPRequestHandler):
             return self._json(HTTPStatus.OK, self.poker.board())
         query = parse_qs(urlsplit(self.path).query)
         presenter = query.get("presenter", [""])[0] not in ("", "0", "false")
+        if presenter:
+            spots = [{**public_spot(s), "pick": s["presenter"]} for s in presenter_spots(data)]
+            return self._json(HTTPStatus.OK, {"presenter": True, "spots": spots})
         try:
-            spots = presenter_spots(data) if presenter else deal_spots(data, self.rng)
+            dealt = deal_spots(data, self.rng)
         except ValueError as error:
             return self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)})
-        return self._json(HTTPStatus.OK, {"presenter": presenter, "spots": [public_spot(s) for s in spots]})
+        return self._json(HTTPStatus.OK, {"presenter": False, "spots": [public_spot(s) for s in dealt]})
 
     def _poker_post(self, path: str) -> None:
         data = self.poker.data()
@@ -535,6 +545,8 @@ class DemoHandler(SimpleHTTPRequestHandler):
         return self._json(HTTPStatus.OK, {"correct": row["correct"], "board": self.poker.board()})
 
     def _poker_reset(self) -> None:
+        if self.poker.data() is None:
+            return self._poker_unavailable()
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:

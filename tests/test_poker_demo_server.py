@@ -58,10 +58,10 @@ def spot(id_, bot, *, pool=True, presenter=False, fold=False, call=True, raise_=
 def poker_data():
     return {"format": "poker-demo-data-v1", "spots": [
         spot("calling_station-1-0", "calling_station", raise_=True, plain=True, coached=False),
-        spot("calling_station-2-0", "calling_station", presenter=True, raise_=False, plain=False, coached=True),
+        spot("calling_station-2-0", "calling_station", presenter=2, raise_=False, plain=False, coached=True),
         spot("maniac-1-0", "maniac", fold=False, call=True, plain=True, coached=True),
         spot("rock-1-0", "rock", fold=True, call=False, raise_=False, plain=False, coached=True),
-        spot("rock-9-9", "rock", pool=False, presenter=True, plain=True, coached=True),
+        spot("rock-9-9", "rock", pool=False, presenter=1, plain=True, coached=True),
     ]}
 
 
@@ -156,8 +156,8 @@ def test_deal_draws_one_pool_spot_per_bot_in_random_order(poker_data):
     assert seen_cs == {"calling_station-1-0", "calling_station-2-0"}
 
 
-def test_presenter_spots_are_the_presenter_flagged_ones_in_file_order(poker_data):
-    assert [s["id"] for s in server_mod.presenter_spots(poker_data)] == ["calling_station-2-0", "rock-9-9"]
+def test_presenter_spots_follow_the_pick_rank_not_the_data_file_order(poker_data):
+    assert [s["id"] for s in server_mod.presenter_spots(poker_data)] == ["rock-9-9", "calling_station-2-0"]
 
 
 def test_grade_poker_submission_regrades_and_ignores_client_verdicts(poker_data):
@@ -260,7 +260,7 @@ def test_deal_leaks_no_answer(live, presenter):
     text = json.dumps(reply)
     assert not any(bot in text for bot in BOTS)
     for s in reply["spots"]:
-        assert set(s) == {"id", "view", "stat", "buttons"}
+        assert set(s) == {"id", "view", "stat", "buttons"} | ({"pick"} if presenter else set())
 
 
 def test_deal_gives_three_spots_one_per_bot(live):
@@ -271,18 +271,28 @@ def test_deal_gives_three_spots_one_per_bot(live):
     assert reply["presenter"] is False
 
 
-def test_presenter_deal_gives_every_presenter_spot_in_file_order(live):
+def test_presenter_deal_follows_the_pick_numbers(live):
     status, reply = get(live + "/api/poker/deal?presenter=1")
     assert status == 200 and reply["presenter"] is True
-    assert [real_id(live, s["id"]) for s in reply["spots"]] == ["calling_station-2-0", "rock-9-9"]
+    assert [real_id(live, s["id"]) for s in reply["spots"]] == ["rock-9-9", "calling_station-2-0"]
+    assert [s["pick"] for s in reply["spots"]] == [1, 2]
 
 
 @pytest.mark.parametrize("path", ["/poker_data.json", "/./poker_data.json", "/%70oker_data.json",
                                   "/x/../poker_data.json", "/poker_data.json?x=1", "/poker_presenter_spots.json",
-                                  "/poker_visitor_results.jsonl"])
+                                  "/poker_visitor_results.jsonl",
+                                  # macOS's file system ignores case, so these open the same files
+                                  "/POKER_DATA.JSON", "/Poker_Data.json", "/poker_data.JSON",
+                                  "/Poker_Presenter_Spots.json", "/POKER_PRESENTER_SPOTS.JSON",
+                                  "/POKER_VISITOR_RESULTS.JSONL", "/VISITOR_RESULTS.20261201-140104.JSONL",
+                                  "/Visitor_Results.jsonl",
+                                  # an encoded null makes realpath raise; still a clean 404
+                                  "/poker_data.json%00", "/poker_data.json%00.html"])
 def test_poker_data_is_never_served_as_a_file(paths, live, path):
     (paths["dir"] / "poker_presenter_spots.json").write_text("{}")
     paths["results"].write_text("{}\n")
+    (paths["dir"] / "visitor_results.20261201-140104.jsonl").write_text("{}\n")
+    paths["bj_results"].write_text("{}\n")
     assert http(live + "/demo_data.json")[0] == 200
     assert http(live + path)[0] == 404
     with pytest.raises(urllib.error.HTTPError) as error:
@@ -474,6 +484,7 @@ def test_missing_poker_data_gives_503_but_the_server_runs(paths):
         assert http(base + "/api/poker/board")[0] == 503
         assert http(base + "/api/poker/reveal", {"spot_id": "x", "button": "call"})[0] == 503
         assert http(base + "/api/poker/results", {"answers": []})[0] == 503
+        assert http(base + "/api/poker/reset", {})[0] == 503
     finally:
         stop(server)
 
@@ -484,7 +495,7 @@ def test_poker_data_is_reloaded_when_it_changes(paths, poker_data):
         assert len(get(base + "/api/poker/deal?presenter=1")[1]["spots"]) == 2
         for s in poker_data["spots"]:
             s["presenter"] = False
-        poker_data["spots"][0]["presenter"] = True
+        poker_data["spots"][0]["presenter"] = 1
         paths["data"].write_text(json.dumps(poker_data))
         stamp = time.time() + 5
         import os

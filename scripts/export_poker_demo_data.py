@@ -320,7 +320,8 @@ def seat_entry(row: dict[str, Any], right: bool, hand: dict[str, Any], match: di
 
 
 def build_spot(bot: str, key: Key, graded: dict[str, Any], matches: dict[str, dict[str, Any]],
-               stat: Callable[[int], dict[str, Any]], pool: bool, presenter: bool) -> dict[str, Any]:
+               stat: Callable[[int], dict[str, Any]], pool: bool, presenter: Any) -> dict[str, Any]:
+    """presenter is the pick's 1-based rank in the picks file, or False for a pool-only spot."""
     seed, hand_number, decision_index = key
     row = graded["plain"][0]
     hand = matches["plain"]["hands"][hand_number]
@@ -388,17 +389,17 @@ def build_poker_demo_data(runs: Path, presenter: Path, per_bot: int = DEFAULT_PE
                                    **{key: metadata.get(key) for key in SOURCE_KEYS}}
         eligible = eligible_spots(matches["plain"], matches["coached"], bot)
         pool = set(sample_pool(eligible, per_bot, sample_seed))
-        chosen = set()
-        for pick in (p for p in picks if p["bot"] == bot):
+        chosen: dict[Key, int] = {}
+        for rank, pick in ((r, p) for r, p in enumerate(picks, start=1) if p["bot"] == bot):
             key = (pick["seed"], pick["hand_number"], pick["decision_index"])
             if key not in eligible:
                 raise ValueError(f"presenter spot {bot} seed {key[0]} hand {key[1]} decision {key[2]} "
                                  "is not an eligible spot")
             _check_presenter(pick, eligible[key])
-            chosen.add(key)
+            chosen[key] = rank
         stat = stat_lines(matches["coached"], bot)
-        for key in sorted(pool | chosen, key=lambda k: (k[1], k[2])):
-            spots.append(build_spot(bot, key, eligible[key], matches, stat, key in pool, key in chosen))
+        for key in sorted(pool | set(chosen), key=lambda k: (k[1], k[2])):
+            spots.append(build_spot(bot, key, eligible[key], matches, stat, key in pool, chosen.get(key, False)))
         counts["eligible"][bot] = len(eligible)
         counts["pool"][bot] = len(pool)
         counts["presenter"][bot] = len(chosen)
