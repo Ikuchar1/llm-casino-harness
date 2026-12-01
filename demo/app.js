@@ -813,6 +813,7 @@
       return '<span style="color:var(--' + (k === "you" ? "you" : k === "baseline" ? "base" : "full") + ')">' + SEAT_NAME[k] + "<b>" + sc[k] + "/" + sc.n + "</b></span>";
     }).join("");
     var body = $("#resBody"); body.innerHTML = "";
+    $(".res-hint").classList.remove("hide");
     hands.forEach(function (h) {
       var s = h.s, tr = document.createElement("tr");
       tr.className = "row";
@@ -822,7 +823,10 @@
       var det = document.createElement("tr");
       det.className = "detail";
       det.innerHTML = '<td colspan="5"><div class="detail-in"><div><div class="dgrid">' + reasoningBox(s, "baseline") + reasoningBox(s, "full") + "</div></div></div></td>";
-      function toggle(open) { tr.classList.toggle("open", open); det.classList.toggle("open", open); }
+      function toggle(open) {
+        tr.classList.toggle("open", open); det.classList.toggle("open", open);
+        if (open) $(".res-hint").classList.add("hide");   // they found it: the hint has done its job
+      }
       tr.addEventListener("click", function () { toggle(!tr.classList.contains("open")); });
       $$(".more", det).forEach(function (b) {
         b.addEventListener("click", function (ev) {
@@ -1144,17 +1148,20 @@
       .then(function () { b.disabled = false; });
   }
   // The server moves the results file aside (nothing is deleted). With no server
-  // (file://), only this screen's results are cleared.
+  // (file://, or the board is already offline), only this screen's results are cleared.
+  // Any other failure leaves the board as it is.
   function resetBoard() {
+    var failed = new Error("Reset failed \u2014 board not changed");
+    function offline() { return location.protocol === "file:" || !state.online; }
     return fetch("api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) {
-      if (!r.ok) throw Object.assign(new Error("Reset failed: the server answered " + r.status), { server: true });
-      return r.json();
+      if (!r.ok) throw Object.assign(failed, { server: true });
+      return r.json().catch(function () { throw Object.assign(failed, { server: true }); });
     }).then(function (res) {
       state.localResults = [];
       state.board = res.board; state.online = true; renderBoard();
       return res.archived ? "Board reset. Old results kept in " + res.archived : "Board reset (it was already empty).";
     }, function (err) {
-      if (err && err.server) throw err;
+      if ((err && err.server) || !offline()) { console.warn(err); throw failed; }
       state.localResults = [];
       state.online = false; state.board = localBoard(); renderBoard();
       return "Board reset on this screen (no server).";
@@ -1163,11 +1170,13 @@
   $("#gearBtn").addEventListener("click", function (e) { e.stopPropagation(); if (settingsOpen()) closeSettings(); else openSettings(); });
   $("#settingsCatch").addEventListener("click", function (e) { e.stopPropagation(); closeSettings(); });
   $("#settings").addEventListener("click", function (e) { e.stopPropagation(); });
-  $("#presSwitch").addEventListener("click", function () { if (state.presenter) exitPresenter(); else enterPresenter(); });
+  // close the popup first: left open it would sit over the presenter panel
+  $("#presSwitch").addEventListener("click", function () { closeSettings(); if (state.presenter) exitPresenter(); else enterPresenter(); });
   $("#resetBtn").addEventListener("click", resetClicked);
   // runs before the page's own keys: Shift+Alt+S toggles the popup; while it is open,
-  // Escape closes it and other keys (but Shift+Alt+P) stay in the popup instead of
-  // starting a game or playing a chip
+  // Escape closes it, and keys aimed at the popup (focus inside it, or on nothing) stay
+  // there instead of starting a game or playing a chip. Keys typed into anything else
+  // (the presenter search box) are left alone.
   document.addEventListener("keydown", function (e) {
     if (e.shiftKey && e.altKey && e.code === "KeyS") {
       e.preventDefault(); e.stopPropagation();
@@ -1176,7 +1185,8 @@
     }
     if (!settingsOpen()) return;
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSettings(); return; }
-    if (!(e.shiftKey && e.altKey && e.code === "KeyP")) e.stopPropagation();
+    var t = e.target, inPopup = t === document.body || t === document.documentElement || $("#settings").contains(t);
+    if (inPopup && !(e.shiftKey && e.altKey && e.code === "KeyP")) e.stopPropagation();
   }, true);
 
   // ---------- input ----------
@@ -1191,6 +1201,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.shiftKey && e.altKey && e.code === "KeyP") {
       e.preventDefault();
+      closeSettings();
       if (state.presenter) exitPresenter(); else enterPresenter();
       return;
     }

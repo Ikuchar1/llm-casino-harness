@@ -13,10 +13,11 @@
 //   splits, a long dealer hand, a pair of 10s, a soft hand, a double, an AI reply with no
 //   move) with a geometry check that nothing overlaps. Also an attract screen with an empty board.
 //   Then the settings popup (gear / Shift+Alt+S): it clears the header board, the table and
-//   the controls; Escape and a click outside close it without starting a game; its switch
-//   turns presenter mode on and off; "Reset live board" needs two taps, then the board
+//   the controls; its text is >= 14px on screen; Escape and a click outside close it without
+//   starting a game; its switch turns presenter mode on (closing the popup, so "16 vs 10" +
+//   Enter in the search box deals) and off; "Reset live board" needs two taps, then the board
 //   (header and attract) reads empty and the old results sit in an archive file next to the
-//   throwaway results file. Settings screenshots go to <out>/settings/.
+//   throwaway results file; a server error on reset leaves the board alone. Settings screenshots go to <out>/settings/.
 // Fails on any page error or console error, if the board did not count exactly the
 // one visitor game, if a presenter hand was posted, if a reveal needed a tap, or if any
 // badge, name label, seat or control overlaps another. Screenshots go to --out.
@@ -224,6 +225,13 @@ async function settingsCheck(page, port, tag, first) {
   if (popup.off) problems.push(`${tag}: settings popup runs off screen`);
   if (popup.coversBoard) problems.push(`${tag}: settings popup covers the header board`);
   if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "false") problems.push(`${tag}: presenter switch is on outside presenter mode`);
+  // its smallest text is readable on screen (canvas px times the canvas scale)
+  const smallest = await page.evaluate(() => {
+    const scale = document.querySelector("#settings").getBoundingClientRect().width / document.querySelector("#settings").offsetWidth;
+    return Math.min(...[...document.querySelectorAll("#settings h3, #settings kbd, #settings b, #settings small, #settings button")]
+      .filter((el) => el.textContent.trim()).map((el) => parseFloat(getComputedStyle(el).fontSize) * scale));
+  });
+  if (smallest < 14) problems.push(`${tag}: settings popup text renders at ${smallest.toFixed(1)}px (< 14px)`);
   await page.screenshot({ path: path.join(SHOTS, `${tag}-1-open-attract.png`) });
   await page.keyboard.press("Escape");
   await wait(300);
@@ -235,17 +243,29 @@ async function settingsCheck(page, port, tag, first) {
   await wait(300);
   if (await isOpen()) problems.push(`${tag}: Shift+Alt+S did not close the settings popup`);
 
-  // the gear opens it; the switch turns presenter mode on, then off
+  // the gear opens it; the switch turns presenter mode on and closes the popup, so the
+  // panel's search box gets its keys ("16 vs 10" + Enter deals); the switch turns it off again
   await page.locator("#gearBtn").click();
   await page.waitForSelector("#settings.on");
   await page.locator("#presSwitch").click();
   await page.waitForFunction(() => window.__demo.state.presenter && document.querySelector("#panel.on"));
   await wait(700);
   if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "true") problems.push(`${tag}: presenter switch did not turn on`);
-  if (!(await isOpen())) problems.push(`${tag}: the settings popup closed when presenter mode turned on`);
-  await page.screenshot({ path: path.join(SHOTS, `${tag}-2-open-presenter-on.png`) });
+  if (await isOpen()) problems.push(`${tag}: the settings popup stayed open over the presenter panel`);
+  await page.screenshot({ path: path.join(SHOTS, `${tag}-2-presenter-via-switch.png`) });
+  await page.locator("#search").click();
+  await page.keyboard.type("16 vs 10");
+  await wait(300);
+  if (!(await page.locator("#matches button:not([disabled])").count())) problems.push(`${tag}: typing in the presenter search found no ready "16 vs 10" deal`);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__demo.state.presenter && window.__demo.state.mode === "play" && !document.querySelector("#panel.on"), null, { timeout: 5000 })
+    .catch(() => problems.push(`${tag}: Enter in the presenter search did not deal (after turning presenter on from the settings popup)`));
+  await wait(400);
+  await page.locator("#gearBtn").click();
+  await page.waitForSelector("#settings.on");
   await page.locator("#presSwitch").click();
   await page.waitForFunction(() => !window.__demo.state.presenter && window.__demo.state.mode === "attract");
+  if (await isOpen()) problems.push(`${tag}: the settings popup stayed open after the switch turned presenter mode off`);
   if ((await page.locator("#presSwitch").getAttribute("aria-checked")) !== "false") problems.push(`${tag}: presenter switch did not turn off`);
   if (await page.locator("#panel.on").count()) problems.push(`${tag}: presenter panel still open after the switch turned it off`);
   // Shift+Alt+P still works, and the switch follows it
@@ -255,7 +275,18 @@ async function settingsCheck(page, port, tag, first) {
   await page.keyboard.press("Shift+Alt+KeyP");
   await page.waitForFunction(() => !window.__demo.state.presenter && window.__demo.state.mode === "attract");
 
+  // Shift+Alt+P with the popup open closes it too (it would sit over the panel)
+  await page.locator("#gearBtn").click();
+  await page.waitForSelector("#settings.on");
+  await page.keyboard.press("Shift+Alt+KeyP");
+  await page.waitForFunction(() => window.__demo.state.presenter);
+  if (await isOpen()) problems.push(`${tag}: Shift+Alt+P left the settings popup open over the presenter panel`);
+  await page.keyboard.press("Shift+Alt+KeyP");
+  await page.waitForFunction(() => !window.__demo.state.presenter && window.__demo.state.mode === "attract");
+
   // a click outside closes it and does not start a game
+  await page.locator("#gearBtn").click();
+  await page.waitForSelector("#settings.on");
   const vp = page.viewportSize();
   await page.mouse.click(vp.width * 0.3, vp.height * 0.5);
   await wait(300);
@@ -300,9 +331,42 @@ async function settingsCheck(page, port, tag, first) {
   }
   if (fs.existsSync(results) && fs.readFileSync(results, "utf8")) problems.push(`${tag}: results file not empty after the reset`);
 
-  // no server (the fetch fails): only this screen's results are cleared
+  // a server error: the board is left as it is and the popup says so
+  if (first) {
+    const errMark = problems.length;
+    await page.route("**/api/reset", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' }));
+    const archivedNow = archives().length;
+    await page.locator("#resetBtn").click();
+    await page.locator("#resetBtn").click();
+    await page.waitForFunction(() => /Reset failed .* board not changed/.test(document.querySelector("#settingsMsg").textContent), null, { timeout: 5000 })
+      .catch(async () => problems.push(`${tag}: a server error on reset said "${await page.locator("#settingsMsg").textContent()}"`));
+    if (!(await page.locator("#settingsMsg.err").count())) problems.push(`${tag}: reset error not shown as an error`);
+    if (!(await page.evaluate(() => window.__demo.state.online))) problems.push(`${tag}: a server error on reset marked the board offline`);
+    if (archives().length !== archivedNow) problems.push(`${tag}: failed reset touched the server's files`);
+    await page.screenshot({ path: path.join(SHOTS, `${tag}-5-reset-server-error.png`) });
+    await page.unroute("**/api/reset");
+    // the 500 logs one expected "Failed to load resource" console error
+    const e500 = problems.slice(errMark).findIndex((x) => / console: Failed to load resource: the server responded with a status of 500/.test(x));
+    if (e500 >= 0) problems.splice(errMark + e500, 1);
+  }
+
+  // network failure while online: not offline, so the board is not changed either
   if (first) {
     const mark = problems.length;
+    await page.route("**/api/reset", (r) => r.abort());
+    await page.locator("#resetBtn").click();
+    await page.locator("#resetBtn").click();
+    await page.waitForFunction(() => /board not changed/.test(document.querySelector("#settingsMsg").textContent), null, { timeout: 5000 })
+      .catch(() => problems.push(`${tag}: a failed reset while online did not say "board not changed"`));
+    await page.unroute("**/api/reset");
+    const expected = problems.slice(mark).findIndex((x) => / console: Failed to load resource: net::ERR_FAILED/.test(x));
+    if (expected >= 0) problems.splice(mark + expected, 1);
+  }
+
+  // no server (the board is offline, the fetch fails): only this screen's results are cleared
+  if (first) {
+    const mark = problems.length;
+    await page.evaluate(() => { window.__demo.state.online = false; });
     await page.route("**/api/reset", (r) => r.abort());
     await page.locator("#resetBtn").click();
     await page.locator("#resetBtn").click();
@@ -447,9 +511,11 @@ async function run() {
         return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       });
       if (gearOnSheet) problems.push(`${tag}: the settings gear overlaps the results sheet`);
+      if (!(await page.locator(".res-hint").isVisible())) problems.push(`${tag}: "Tap a hand" hint not shown under the results table`);
       await page.locator("#resBody tr.row").first().click();
       await wait(700);
       if (!(await page.locator("#resBody tr.row").first().evaluate((r) => r.classList.contains("open")))) problems.push(`${tag}: first results row did not open on a tap`);
+      if (await page.locator(".res-hint").isVisible()) problems.push(`${tag}: "Tap a hand" hint still shown after a hand was opened`);
       // a long reply shows its first sentence; "more" shows the whole reply
       const more = page.locator("#resBody tr.detail.open .why .more").first();
       if (await more.count()) {
@@ -461,7 +527,6 @@ async function run() {
       await page.screenshot({ path: path.join(OUT, `${tag}-7a-results-open.png`) });
       await page.screenshot({ path: path.join(OUT, "fixes", `${tag}-results-open.png`) });
       await copyFits(page, tag, "results");
-      if (!(await page.locator(".res-hint").isVisible())) problems.push(`${tag}: "Tap a hand" hint not shown under the results table`);
       if (await page.locator(".oddsline").count()) problems.push(`${tag}: the old separate odds line is still there`);
       const odds = await page.evaluate(() => [...document.querySelectorAll("#resBody tr.detail")].map((d) => {
         const boxes = d.querySelectorAll(".why");

@@ -21,6 +21,10 @@ Serves demo/ (the page is demo/index.html) on localhost only, plus three endpoin
         file is left alone), so the board reads as empty. Replies with
         {"archived": <new file name or null>, "board": ...}.
 
+Both POSTs must be sent as Content-Type: application/json (else 415), and a POST whose
+Origin header names another site is refused with 403, so a page from elsewhere open in
+the booth browser cannot reset or pad the board. No Origin header (curl) is fine.
+
 The board is recomputed from the jsonl file on every request, so it survives a
 restart. demo_data.json is re-read when its modification time changes, so a fresh
 scripts/export_demo_data.py shows up without restarting the server.
@@ -234,8 +238,34 @@ class DemoHandler(SimpleHTTPRequestHandler):
             return
         super().do_HEAD()
 
+    def _foreign_origin(self) -> bool:
+        """True when a browser says this POST comes from a page on another site.
+
+        A page from anywhere open in the booth browser could otherwise POST to
+        localhost and reset the board. Requests with no Origin header (curl, the
+        tests) are allowed; a browser always sends one on a POST.
+        """
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return False
+        port = self.server.server_address[1]
+        allowed = {f"http://localhost:{port}", f"http://127.0.0.1:{port}"}
+        host = self.server.server_address[0]
+        if host not in ("0.0.0.0", "::", ""):
+            allowed.add(f"http://{host}:{port}")
+        return origin.rstrip("/") not in allowed
+
+    def _is_json(self) -> bool:
+        kind = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        return kind == "application/json"
+
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
+        if path in ("/api/reset", "/api/results"):
+            if self._foreign_origin():
+                return self._json(HTTPStatus.FORBIDDEN, {"error": "cross-site request refused"})
+            if not self._is_json():
+                return self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "send Content-Type: application/json"})
         if path == "/api/reset":
             return self._reset()
         if path != "/api/results":

@@ -571,3 +571,68 @@ def test_reset_and_posts_at_the_same_time_lose_no_visitor(board_data, tmp_path):
         stop(server)
     files = list(tmp_path.glob("visitor_results*.jsonl"))
     assert sum(len(server_mod.read_results(f)) for f in files) == 40
+
+
+# ---------- POSTs only from the demo's own page ----------
+
+
+def post(base, path, body, headers):
+    request = urllib.request.Request(base + path, data=json.dumps(body).encode(), method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            return reply.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+VISIT = {"deals": [{"id": "a", "action": "hit"}]}
+JSON = {"Content-Type": "application/json"}
+
+
+@pytest.mark.parametrize("origin", ["https://evil.example", "http://localhost:1", "http://127.0.0.1.evil.example", "null"])
+def test_posts_from_another_site_are_refused_and_change_nothing(board_data, tmp_path, origin):
+    data_path, results_path = tmp_path / "demo_data.json", tmp_path / "visitor_results.jsonl"
+    data_path.write_text(json.dumps(board_data))
+    results_path.write_text('{"deals": ["a"], "correct": [true]}\n')
+    before = results_path.read_text()
+    server, base = start(data_path, results_path)
+    try:
+        assert post(base, "/api/results", VISIT, {**JSON, "Origin": origin}) == 403
+        assert post(base, "/api/reset", {}, {**JSON, "Origin": origin}) == 403
+    finally:
+        stop(server)
+    assert results_path.read_text() == before
+    assert not list(tmp_path.glob("visitor_results.*.jsonl"))
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", None])
+def test_posts_from_the_demo_page_or_with_no_origin_are_allowed(board_data, tmp_path, host):
+    data_path, results_path = tmp_path / "demo_data.json", tmp_path / "visitor_results.jsonl"
+    data_path.write_text(json.dumps(board_data))
+    server, base = start(data_path, results_path)
+    port = server.server_address[1]
+    headers = dict(JSON) if host is None else {**JSON, "Origin": f"http://{host}:{port}"}
+    try:
+        assert post(base, "/api/results", VISIT, headers) == 200
+        assert len(server_mod.read_results(results_path)) == 1
+        assert post(base, "/api/reset", {}, headers) == 200
+        assert len(list(tmp_path.glob("visitor_results.*.jsonl"))) == 1
+    finally:
+        stop(server)
+
+
+@pytest.mark.parametrize("kind", [None, "text/plain", "application/x-www-form-urlencoded"])
+def test_posts_that_are_not_json_are_refused(board_data, tmp_path, kind):
+    data_path, results_path = tmp_path / "demo_data.json", tmp_path / "visitor_results.jsonl"
+    data_path.write_text(json.dumps(board_data))
+    results_path.write_text('{"deals": ["a"], "correct": [true]}\n')
+    before = results_path.read_text()
+    server, base = start(data_path, results_path)
+    headers = {} if kind is None else {"Content-Type": kind}
+    try:
+        assert post(base, "/api/results", VISIT, headers) == 415
+        assert post(base, "/api/reset", {}, headers) == 415
+        assert post(base, "/api/results", VISIT, {"Content-Type": "application/json; charset=utf-8"}) == 200
+    finally:
+        stop(server)
+    assert results_path.read_text().startswith(before)
