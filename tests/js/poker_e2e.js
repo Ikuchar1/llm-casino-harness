@@ -53,6 +53,10 @@ function fixture() {
   const rock = pick((s) => s.bot === "rock" && s.buttons.call.label === "Call" && s.buttons.raise.action !== null && s.buttons.fold.action !== null, "facing a bet");
   // an AI reply with no usable move shows as "no move"
   Object.assign(rock.seats.plain, { action: null, amount: 0, button: null, right: false, no_move: true, parse_status: "fallback" });
+  // the station spot carries the longest Coached reasoning in the pool, so its reveal box overflows
+  const words = (s) => [s.seats.coached.reasoning, s.seats.coached.recheck, ...(s.seats.coached.notes || [])].join(" ").length;
+  const longest = pool.reduce((a, s) => (words(s) > words(a) ? s : a));
+  for (const k of ["reasoning", "recheck", "notes"]) station.seats.coached[k] = JSON.parse(JSON.stringify(longest.seats.coached[k]));
   return { ...data, spots: [station, maniac, rock] };
 }
 
@@ -199,6 +203,75 @@ async function afterAnswer(page, spot, button, where, reveals, k) {
   check((await cta.count()) === 1 && (await cta.textContent()).trim() === want, `${where}: the button to move on is missing or not "${want}"`);
 }
 
+// Overlap and off-screen problems on the spot table (after the blackjack test's layoutProblems).
+async function layoutProblems(page) {
+  return page.evaluate(() => {
+    const out = [], pad = 2;
+    const R = (el) => el.getBoundingClientRect();
+    const shown = (el) => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).opacity !== "0";
+    const union = (els) => els.filter(shown).map(R).reduce((a, b) => a ? { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) } : b, null);
+    const hit = (a, b) => a && b && a.left < b.right - pad && b.left < a.right - pad && a.top < b.bottom - pad && b.top < a.bottom - pad;
+    const one = (sel) => { const el = document.querySelector(sel); return shown(el) ? R(el) : null; };
+    const boxes = [
+      ["opponent cards", union([...document.querySelectorAll("#oppCards .card")])], ["opponent name", one("#oppName")],
+      ["stat line", one("#oppStat")], ["habit", one("#oppHabit")], ["just did", one("#justDid")],
+      ["board", union([...document.querySelectorAll("#boardCards > *")])], ["pot", one("#pot")], ["reason", one("#reason")],
+      ["log", one("#log")], ["Plain AI seat", one('.pk-seat[data-seat="plain"]')], ["Coached AI seat", one('.pk-seat[data-seat="coached"]')],
+      ["visitor cards", union([...document.querySelectorAll("#youCards .card")])], ["visitor move", one(".pk-youside")],
+      ["buttons", union([...document.querySelectorAll("#chips .chip")])], ["next button", union([...document.querySelectorAll("#ctas .cta")])],
+    ];
+    for (let i = 0; i < boxes.length; i++) {
+      const [ni, ri] = boxes[i];
+      if (!ri) continue;
+      if (ri.left < -pad || ri.top < -pad || ri.right > innerWidth + pad || ri.bottom > innerHeight + pad) out.push(`${ni} off screen`);
+      for (let j = i + 1; j < boxes.length; j++) if (hit(ri, boxes[j][1])) out.push(`${ni} overlaps ${boxes[j][0]}`);
+    }
+    return out;
+  });
+}
+
+// The spot with the longest Coached text, once its reveal is done: the visitor can read all of it.
+// Returns once the page has moved on by itself.
+async function readCoached(page, where) {
+  const issues = await layoutProblems(page);
+  check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
+  const why = page.locator("#coachedWhy");
+  const look = await why.evaluate((box) => {
+    const canvas = document.querySelector("#canvas"), scale = canvas.getBoundingClientRect().height / canvas.offsetHeight;
+    const texts = [...box.querySelectorAll("h5, p, li")].map((e) => parseFloat(getComputedStyle(e).fontSize) * scale);
+    const sc = [box, ...box.querySelectorAll("*")].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY));
+    return { minPx: Math.min(...texts), overflows: !!sc && sc.scrollHeight > sc.clientHeight + 2 };
+  });
+  check(look.minPx >= 15.5, `${where}: Coached reveal text is ${look.minPx.toFixed(1)}px on screen, under 16px`);
+  check(look.overflows, `${where}: the longest Coached text does not overflow its box, so the scroll cue is untested`);
+  const cue = page.locator("#coachedWhy .pk-more");
+  check((await cue.count()) === 1 && (await cue.isVisible()) && (await cue.evaluate((e) => getComputedStyle(e).opacity)) !== "0", `${where}: no "scroll for more" cue on an overflowing Coached box`);
+  // the pointer over the box holds the Next-spot countdown, and a tap in the box does not move on
+  await why.hover();
+  await wait(10500);
+  check((await page.evaluate(() => window.__poker.state.phase)) === "done" && (await page.locator("#ctas .cta.timed").count()) === 1, `${where}: the countdown ran out while the visitor was over the Coached box`);
+  await why.click();
+  await wait(600);
+  check((await page.evaluate(() => window.__poker.state.phase)) === "done", `${where}: a tap in the Coached box moved on to the next spot`);
+  // the box scrolls to the end, and the cue goes once it has
+  for (let n = 0; n < 30; n++) {
+    await page.mouse.wheel(0, 150);
+    await wait(60);
+  }
+  await wait(400);
+  const end = await why.evaluate((box) => {
+    const sc = [box, ...box.querySelectorAll("*")].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY));
+    return sc ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2 : false;
+  });
+  check(end, `${where}: the Coached box did not scroll to the end`);
+  check((await page.evaluate(() => window.__poker.state.phase)) === "done", `${where}: scrolling the Coached box moved on`);
+  check(!(await cue.isVisible()) || (await cue.evaluate((e) => getComputedStyle(e).opacity)) === "0", `${where}: "scroll for more" cue still shown at the end of the box`);
+  // once the visitor leaves the box, the countdown resumes by itself
+  await page.mouse.move(5, 5);
+  await page.waitForFunction(() => window.__poker.state.phase !== "done", null, { timeout: 15000 })
+    .catch(() => problems.push(`${where}: the countdown did not resume after the visitor left the Coached box`));
+}
+
 async function pokerBoard(port) { return (await fetch(`http://127.0.0.1:${port}/api/poker/board`)).json(); }
 
 async function run() {
@@ -245,8 +318,14 @@ async function run() {
         await page.locator(`#chips .chip[data-btn="${PRESS[spot.bot]}"]`).click();
         await wait(300);
         await afterAnswer(page, spot, PRESS[spot.bot], where, reveals, k);
-        if (k === 0) await page.screenshot({ path: path.join(OUT, `${tag}-3-reveal-done.png`) });
-        await page.locator("#ctas .cta").click();
+        if (spot.bot === "calling_station") {
+          await page.screenshot({ path: path.join(OUT, `${tag}-3-reveal-done.png`) });
+          await readCoached(page, where);
+        } else {
+          const issues = await layoutProblems(page);
+          check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
+          await page.locator("#ctas .cta").click();
+        }
       }
       check(seen.slice().sort().join() === "calling_station,maniac,rock", `${tag}: the quiz dealt ${seen}`);
 

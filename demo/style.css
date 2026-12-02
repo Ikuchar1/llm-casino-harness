@@ -544,10 +544,16 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-chips{font:700 26px/1 var(--sans);padding:8px 16px;border-radius:10px;color:#fff;opacity:0;transform:scale(.6);transition:opacity .3s,transform .4s cubic-bezier(.2,1.6,.4,1)}
 .pk-chips.on{opacity:1;transform:none}
 .pk-chips.won{background:#138a5f}.pk-chips.lost{background:#a3262e}.pk-chips.even{background:#6d6b66}
-.pk-why{display:none;width:100%;max-height:420px;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(243,217,143,.45) transparent;
-  background:rgba(0,0,0,.3);border-left:5px solid var(--c);border-radius:12px;padding:12px 16px;font:21px/1.35 var(--sans);color:#ece6d6}
-.pk-why.on{display:grid;grid-template-columns:1fr;gap:10px}
-.pk-why h5{font:700 18px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--c),#fff 25%);margin-bottom:4px}
+/* the Coached AI's notes and reasoning: 24px text (16px on a 1280x720 screen), scrolls, with a cue while more is below */
+.pk-why{display:none;position:relative;width:100%;background:rgba(0,0,0,.3);border-left:5px solid var(--c);border-radius:12px;overflow:hidden}
+.pk-why.on{display:block}
+.pk-why-in{display:grid;grid-template-columns:1fr;gap:10px;max-height:540px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(243,217,143,.45) transparent;
+  padding:12px 16px 14px;font:24px/1.35 var(--sans);color:#ece6d6}
+.pk-more{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 10px;text-align:center;font:700 24px/1 var(--sans);color:var(--gold-2);pointer-events:none;
+  background:linear-gradient(to bottom,transparent,rgba(12,10,6,.95) 55%);opacity:0;transition:opacity .3s}
+.pk-why.more .pk-more{opacity:1}
+.pk-more::after{content:" ▾"}
+.pk-why h5{font:700 24px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--c),#fff 25%);margin-bottom:4px}
 .pk-why ul{list-style:none;display:flex;flex-direction:column;gap:4px}
 .pk-why li::before{content:"• ";color:var(--gold-2)}
 .pk-why .recheck{color:#cfc7b2;border-top:1px solid rgba(255,255,255,.1);padding-top:8px}
@@ -567,6 +573,8 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .chip.pressed:disabled{opacity:1;filter:none;box-shadow:0 0 0 4px rgba(0,0,0,.35),0 0 0 10px var(--you),0 0 40px 8px rgba(42,120,214,.7),0 18px 26px rgba(0,0,0,.6),inset 0 0 0 14px var(--chip)}
 #canvas.pk .chip.off:disabled{opacity:.18;filter:grayscale(1)}
 #canvas.pk .chip.off span{text-decoration:line-through;text-decoration-thickness:3px}
+/* the countdown ring stops while the visitor reads the Coached box */
+#canvas.pk .cta.timed.paused .ring .prog{animation-play-state:paused}
 
 /* attract: the table sits empty behind the call */
 #canvas.pk[data-mode="attract"] .pk-seat,#canvas.pk[data-mode="attract"] .pk-you,#canvas.pk[data-mode="attract"] .pk-log,

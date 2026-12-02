@@ -227,9 +227,11 @@
     $("#oppStat").classList.add("gone");   // the habit takes the stat line's place
     $("#oppHabit").textContent = rv.reveal.habit;
     $("#oppHabit").classList.add("on");
-    var why = $("#coachedWhy");
-    why.innerHTML = coachedNotes(rv.seats.coached);
+    var why = $("#coachedWhy"), whyIn = $("#coachedWhyIn");
+    whyIn.innerHTML = coachedNotes(rv.seats.coached);
+    whyIn.scrollTop = 0;
     why.classList.add("on");
+    moreCue();
     await sleep(STEP_MS, g);
     state.phase = "done";
   }
@@ -298,12 +300,13 @@
 
   function clearSpot() {
     chipResolve = null;
-    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhy", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
+    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
     $("#oppName").textContent = "Opponent";
     $("#oppName").classList.remove("named");
     $("#oppHabit").classList.remove("on");
     $("#oppStat").classList.remove("gone");
-    $("#coachedWhy").classList.remove("on");
+    $("#coachedWhy").classList.remove("on", "more");
+    readHolds.over = readHolds.scroll = false;
     $("#reason").classList.remove("on");
     $$(".pk-move .txt").forEach(function (t) { t.textContent = ""; t.classList.remove("no-move"); });
     $$(".pk-move .m").forEach(function (m) { m.remove(); });
@@ -336,6 +339,32 @@
     if (e.recheck) html += '<div class="recheck"><h5>Self-check reply</h5><p>' + esc(e.recheck) + "</p></div>";
     return html;
   }
+  /** "Scroll for more" shows while the Coached box has text below the fold. */
+  function moreCue() {
+    var sc = $("#coachedWhyIn");
+    $("#coachedWhy").classList.toggle("more", sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4);
+  }
+  // While the visitor reads the Coached box (pointer over it, touching or scrolling it) the
+  // Next-spot countdown holds; it resumes once they leave.
+  var READ_SCROLL_MS = 1500;
+  var readHolds = { over: false, scroll: false }, scrollTimer = null;
+  function syncHold() {
+    if (!countdown) return;
+    if (readHolds.over || readHolds.scroll) countdown.pause(); else countdown.resume();
+  }
+  (function () {
+    var why = $("#coachedWhy"), sc = $("#coachedWhyIn");
+    why.addEventListener("pointerenter", function () { readHolds.over = true; syncHold(); });
+    why.addEventListener("pointerleave", function () { readHolds.over = false; syncHold(); });
+    why.addEventListener("pointercancel", function () { readHolds.over = false; syncHold(); });
+    sc.addEventListener("scroll", function () {
+      moreCue();
+      state.lastInput = Date.now();
+      readHolds.scroll = true; syncHold();
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(function () { readHolds.scroll = false; syncHold(); }, READ_SCROLL_MS);
+    }, { passive: true });
+  })();
 
   // ---------- cards ----------
   var SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
@@ -367,12 +396,13 @@
     p.innerHTML = html;
   }
   var advanceHook = null;
+  var countdown = null;         // {pause, resume} for the running timed button
   /** The big Next button (or a tap anywhere); opts.countdown advances on its own. */
   function waitAdvance(label, g, opts) {
     opts = opts || {};
     return new Promise(function (resolve, reject) {
-      var timer = null;
-      var entry = { reject: function (e) { clearTimeout(timer); advanceHook = null; hideCtas(); reject(e); } };
+      var timer = null, left = opts.countdown, startedAt = 0;
+      var entry = { reject: function (e) { clearTimeout(timer); advanceHook = null; countdown = null; hideCtas(); reject(e); } };
       pending.push(entry);
       var el = document.createElement("button");
       el.className = "cta next";
@@ -381,7 +411,22 @@
         el.classList.add("timed");
         el.style.setProperty("--count", opts.countdown + "ms");
         el.insertAdjacentHTML("beforeend", RING);
-        timer = setTimeout(go, opts.countdown);
+        countdown = {
+          pause: function () {
+            if (timer === null) return;
+            clearTimeout(timer); timer = null;
+            left = Math.max(0, left - (Date.now() - startedAt));
+            el.classList.add("paused");
+          },
+          resume: function () {
+            if (timer !== null) return;
+            startedAt = Date.now();
+            timer = setTimeout(go, left);
+            el.classList.remove("paused");
+          },
+        };
+        countdown.resume();
+        syncHold();
       }
       el.addEventListener("click", function (e) { e.stopPropagation(); go(); });
       hideCtas();
@@ -391,7 +436,7 @@
         if (g !== gen) return;
         clearTimeout(timer);
         pending = pending.filter(function (p) { return p !== entry; });
-        advanceHook = null; hideCtas();
+        advanceHook = null; countdown = null; hideCtas();
         resolve();
       }
     });
@@ -564,7 +609,7 @@
   });
   canvas.addEventListener("click", function (e) {
     if (state.mode === "attract") { startQuiz(); return; }   // even on the results sheet still sliding away
-    if (e.target.closest("button, .results")) return;
+    if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
     if (advanceHook) advanceHook();
   });
   // a quiz or results screen left alone goes back to attract
