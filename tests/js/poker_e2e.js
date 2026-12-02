@@ -111,9 +111,9 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
   check(!(await page.locator(".pk-move .txt:not(:empty)").count()), `${where}: an AI move shows before the visitor answers`);
   for (const name of ["fold", "call", "raise"]) {
     const b = spot.buttons[name], el = page.locator(`#chips .chip[data-btn="${name}"]`);
-    const enabled = b.action !== null, label = (await el.textContent()).trim();
+    const enabled = b.action !== null, label = (await el.textContent()).trim(), want = chipLabel(v, b, name);
     check((await el.isEnabled()) === enabled, `${where}: ${name} button enabled=${!enabled}, deal says ${enabled}`);
-    check(label.startsWith(b.label), `${where}: ${name} button reads "${label}", deal says "${b.label}"`);
+    check(label.startsWith(want), `${where}: ${name} button reads "${label}", expected "${want}"`);
     if (enabled && b.amount) check(label.includes(String(b.amount)), `${where}: ${name} button "${label}" lacks its amount ${b.amount}`);
     if (!enabled) {
       const look = await el.evaluate((e) => ({ op: parseFloat(getComputedStyle(e).opacity) }));
@@ -126,9 +126,11 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
       check((await page.evaluate(() => window.__poker.state.mode)) === "play", `${where}: pressing the disabled ${name} button left the spot`);
     }
   }
-  // Check when nothing is owed, Call otherwise
+  // Check and Bet when nothing is owed, Call and Raise otherwise
   const call = (await page.locator('#chips .chip[data-btn="call"]').textContent()).trim();
   check(v.to_call === 0 ? call.startsWith("Check") : call.startsWith("Call"), `${where}: to_call ${v.to_call} but the button reads "${call}"`);
+  const raise = (await page.locator('#chips .chip[data-btn="raise"]').textContent()).trim();
+  if (spot.buttons.raise.action !== null) check(v.to_call === 0 ? /^Bet/.test(raise) : /^Raise/.test(raise), `${where}: to_call ${v.to_call} but the raise button reads "${raise}"`);
   check(reveals.length === answered, `${where}: ${reveals.length - answered} reveal(s) sent before the visitor answered`);
 }
 
@@ -152,6 +154,10 @@ async function watchPhases(page) {
 }
 
 const ACTION = { fold: "Fold", check: "Check", call: "Call", raise_half_pot: "Raise half pot", raise_pot: "Raise pot", all_in: "All-in" };
+// An aggressive move reads as a bet when nothing is owed ("Bet pot (32)"); all-in stays all-in.
+const moveLabel = (view, action) => (view.to_call === 0 ? ACTION[action].replace(/^Raise/, "Bet") : ACTION[action]);
+// The visitor's chip: "Bet" when nothing is owed, "Raise" otherwise.
+const chipLabel = (view, b, name) => (name === "raise" && b.action !== null && view.to_call === 0 ? "Bet" : b.label);
 
 // The 4-step reveal after the visitor presses `button`, checked once it has finished.
 async function afterAnswer(page, spot, button, where, reveals, k) {
@@ -178,7 +184,7 @@ async function afterAnswer(page, spot, button, where, reveals, k) {
     check(m.length === 1 && m[0].includes(e.right ? "ok" : "no"), `${where}: ${seat} mark is ${m}`);
     const txt = (await page.locator(`${box} .pk-move .txt`).textContent()).trim();
     if (e.no_move) check(/no move/i.test(txt) && (await page.locator(`${box} .pk-move .txt.no-move`).count()) === 1, `${where}: ${seat} had no move but reads "${txt}"`);
-    else check(txt.startsWith(ACTION[e.action]) && (["fold", "check"].includes(e.action) || txt.includes(String(e.amount))), `${where}: ${seat} played ${e.action} ${e.amount} but reads "${txt}"`);
+    else check(txt.startsWith(moveLabel(spot.view, e.action)) && (["fold", "check"].includes(e.action) || txt.includes(String(e.amount))), `${where}: ${seat} played ${e.action} ${e.amount} but reads "${txt}"`);
   }
   // step 2: the bot's cards face up and the whole board
   const opp = await page.$$eval("#oppCards .card", (els) => els.map((e) => [e.dataset.card, e.classList.contains("down")]));
@@ -701,11 +707,11 @@ async function run() {
       const rows = await page.$$eval("#resBody tr.row", (els) => els.map((e) => [...e.children].map((td) => td.textContent.trim())));
       check(rows.length === 3, `${tag}: results table has ${rows.length} rows`);
       played.forEach((s, i) => {
-        const r = rows[i] || [], label = s.buttons[PRESS[s.bot]].label;
+        const r = rows[i] || [], label = chipLabel(s.view, s.buttons[PRESS[s.bot]], PRESS[s.bot]);
         check((r[1] || "").startsWith(label), `${tag}: results row ${i + 1} "You" reads "${r[1]}"`);
         for (const [col, k] of [[2, "plain"], [3, "coached"]]) {
           const e = s.seats[k];
-          check(e.no_move ? /no move/i.test(r[col]) : (r[col] || "").startsWith(ACTION[e.action]), `${tag}: results row ${i + 1} ${k} reads "${r[col]}"`);
+          check(e.no_move ? /no move/i.test(r[col]) : (r[col] || "").startsWith(moveLabel(s.view, e.action)), `${tag}: results row ${i + 1} ${k} reads "${r[col]}"`);
         }
         check(r[4] === s.reveal.name, `${tag}: results row ${i + 1} opponent reads "${r[4]}"`);
       });

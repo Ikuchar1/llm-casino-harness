@@ -198,7 +198,7 @@
       var e = rv.seats[seat], box = seatBox(seat);
       $(".think", box).classList.remove("on");
       var txt = $(".pk-move .txt", box);
-      txt.textContent = e.no_move ? "No move" : actionLabel(e.action, e.amount);
+      txt.textContent = e.no_move ? "No move" : actionLabel(e.action, e.amount, spot.view);
       txt.classList.toggle("no-move", !!e.no_move);
       mark($(".pk-move", box), e.right === true);
     });
@@ -278,7 +278,7 @@
       b.classList.remove("pressed");
       b.classList.toggle("off", !d.enabled);
       b.disabled = true;   // armed below
-      b.innerHTML = "<span>" + esc(d.label) + (d.enabled && d.amount ? "<small>" + d.amount + "</small>" : "") + "</span>";
+      b.innerHTML = "<span>" + esc(chipLabel(spot, b.dataset.btn)) + (d.enabled && d.amount ? "<small>" + d.amount + "</small>" : "") + "</span>";
     });
     armChips(spot);
     $("#chips").style.display = "flex";
@@ -312,7 +312,7 @@
         el.classList.add("pressed");
         $("#yourMove").classList.remove("on");
         var d = spot.buttons[name];
-        $("#youMove .txt").textContent = d.label + (d.amount ? " " + d.amount : "");
+        $("#youMove .txt").textContent = chipLabel(spot, name) + (d.amount ? " " + d.amount : "");
         resolve(name);
       };
     });
@@ -353,10 +353,19 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { m.classList.add("on"); }); });
   }
   var ACTION = { fold: "Fold", check: "Check", call: "Call", raise_half_pot: "Raise half pot", raise_pot: "Raise pot", all_in: "All-in" };
-  function actionLabel(action, amount) {
+  /** An AI's move; an aggressive one reads as a bet when nothing is owed ("Bet pot (32)"). */
+  function actionLabel(action, amount, view) {
     if (action === "fold" || action === "check") return ACTION[action];
     if (action === "call") return "Call " + amount;
-    return (ACTION[action] || action) + " (" + amount + ")";
+    var word = ACTION[action] || action;
+    if (view && view.to_call === 0) word = word.replace(/^Raise/, "Bet");
+    return word + " (" + amount + ")";
+  }
+  /** A chip's word: the data says "Raise", which reads "Bet" when nothing is owed. */
+  function chipLabel(spot, name) {
+    var d = spot.buttons[name];
+    if (name === "raise" && d.enabled && spot.view.to_call === 0) return "Bet";
+    return d.label;
   }
   function chipsText(n) { return n > 0 ? "won " + n : n < 0 ? "lost " + -n : "broke even"; }
   /** The Coached AI's box at the last reveal step: its notes on this opponent, then its reasoning. */
@@ -540,9 +549,9 @@
       return '<span class="' + (s === "♥" || s === "♦" ? "r" : "") + '">' + rankOf(c) + s + "</span>";
     }).join("");
   }
-  function seatCell(e) {
+  function seatCell(e, view) {
     if (e.no_move) return '<span class="act inv">no move ✗</span>';
-    return '<span class="act ' + (e.right ? "ok" : "no") + '">' + esc(actionLabel(e.action, e.amount)) + "</span>";
+    return '<span class="act ' + (e.right ? "ok" : "no") + '">' + esc(actionLabel(e.action, e.amount, view)) + "</span>";
   }
   var SHORT_MAX = 140;
   function firstSentence(t) {
@@ -578,8 +587,8 @@
       tr.className = "row";
       tr.innerHTML = '<td><span class="minicards">' + miniCards(v.hole_cards) + "</span>" +
         '<span class="rowlabel">' + esc(v.board.length ? "Board " : "Preflop") + (v.board.length ? '<span class="minicards">' + miniCards(v.board) + "</span>" : "") + "</span></td>" +
-        '<td><span class="act ' + (rv.right ? "ok" : "no") + '">' + esc(d.label + (d.amount ? " " + d.amount : "")) + "</span></td>" +
-        "<td>" + seatCell(rv.seats.plain) + "</td><td>" + seatCell(rv.seats.coached) + "</td>" +
+        '<td><span class="act ' + (rv.right ? "ok" : "no") + '">' + esc(chipLabel(p.spot, p.button) + (d.amount ? " " + d.amount : "")) + "</span></td>" +
+        "<td>" + seatCell(rv.seats.plain, v) + "</td><td>" + seatCell(rv.seats.coached, v) + "</td>" +
         '<td class="basic">' + esc(rv.reveal.name) + "</td>";
       var det = document.createElement("tr");
       det.className = "detail";
