@@ -272,6 +272,22 @@ async function readCoached(page, where) {
     .catch(() => problems.push(`${where}: the countdown did not resume after the visitor left the Coached box`));
 }
 
+// After a server error or timeout mid-quiz: a short "Connection lost" message (not the export
+// script), then attract, after a few seconds or on a tap.
+async function lostThenAttract(page, where, tap) {
+  const shown = await page.waitForFunction(() => /connection lost/i.test(document.querySelector("#empty:not(.hide)")?.textContent || ""), null, { timeout: 14000 })
+    .then(() => true, () => false);
+  check(shown, `${where}: no "Connection lost" message (mode ${await page.evaluate(() => window.__poker.state.mode)})`);
+  if (!shown) return;
+  check(!/export_poker_demo_data/.test(await page.locator("#empty").textContent()), `${where}: the message tells staff to rerun the export`);
+  const at = Date.now();
+  if (tap) await page.mouse.click(20, 300);
+  await page.waitForFunction(() => window.__poker.state.mode === "attract", null, { timeout: 8000 })
+    .catch(() => problems.push(`${where}: did not go back to attract`));
+  if (tap) check(Date.now() - at < 1500, `${where}: a tap on the message did not go straight back to attract`);
+  check(await page.locator("#attract").isVisible() && !(await page.locator("#empty").isVisible()), `${where}: attract not shown after the error`);
+}
+
 async function pokerBoard(port) { return (await fetch(`http://127.0.0.1:${port}/api/poker/board`)).json(); }
 
 async function run() {
@@ -281,9 +297,10 @@ async function run() {
     for (const [w, h] of SIZES) {
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
+      let serverFaults = false;   // while the test breaks the server on purpose, its errors are expected
       page.on("pageerror", (e) => problems.push(`${tag} pageerror: ${e.message}`));
-      page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text()}`); });
-      page.on("response", (r) => { if (r.status() >= 400) problems.push(`${tag} console: ${r.status()} ${r.url()}`); });
+      page.on("console", (m) => { if (m.type() === "error" && !serverFaults) problems.push(`${tag} console: ${m.text()}`); });
+      page.on("response", (r) => { if (r.status() >= 400 && !serverFaults) problems.push(`${tag} console: ${r.status()} ${r.url()}`); });
 
       // attract: the call to play and the live poker board
       await page.goto(`http://127.0.0.1:${port}/poker.html`);
@@ -391,6 +408,22 @@ async function run() {
       await page.waitForFunction(() => window.__poker.state.mode === "attract", null, { timeout: 3000 }).catch(() => problems.push(`${tag}: an idle quiz did not go back to attract`));
       check(!(await page.locator("#chips .chip:not(:disabled)").count()), `${tag}: buttons still live on the attract screen`);
       check((await pokerBoard(port)).visitors === n, `${tag}: an abandoned quiz was counted on the board`);
+
+      // a server error mid-quiz says so briefly, then goes back to attract by itself
+      serverFaults = true;
+      await page.route("**/api/poker/reveal", (r) => r.fulfill({ status: 500, body: "boom" }));
+      await page.mouse.click(w / 2, h / 2);
+      await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 10000 });
+      await page.locator("#chips .chip:not(:disabled)").first().click();
+      await lostThenAttract(page, `${tag}: a 500 on reveal`, false);
+      await page.unroute("**/api/poker/reveal");
+      // a deal that never answers times out, and a tap on the message goes straight back
+      await page.route("**/api/poker/deal*", () => {});   // never fulfilled
+      await page.mouse.click(w / 2, h / 2);
+      await lostThenAttract(page, `${tag}: a hung deal`, true);
+      await page.unroute("**/api/poker/deal*");
+      serverFaults = false;
+      check((await pokerBoard(port)).visitors === n, `${tag}: a quiz cut short by a server error was counted on the board`);
       await page.close();
     }
   } finally {

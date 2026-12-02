@@ -27,7 +27,7 @@
   var canvas = $("#canvas");
   canvas.addEventListener("scroll", function () { canvas.scrollTop = 0; canvas.scrollLeft = 0; });
   var state = {
-    mode: "loading",       // loading | attract | play | reveal | tally | results | empty
+    mode: "loading",       // loading | attract | play | reveal | tally | results | lost | empty
     phase: null,           // in a spot: spot | asking | verdict | runout | chips | name | done; then summary
     board: null, online: false, presenter: false,
     played: [],            // {spot, button, rv}: filled only after each press
@@ -149,15 +149,22 @@
     } catch (e) {
       if (e === ABORT) return;
       console.warn(e);
-      showEmpty("Poker is not ready", "The spot quiz could not load. Run <code>scripts/export_poker_demo_data.py</code> and restart the demo server.");
+      // only a server with no poker data (503 on the deal) needs staff; anything else starts over
+      if (e.status === 503 && state.phase === "deal") {
+        showEmpty("Poker is not ready", "The spot quiz could not load. Run <code>scripts/export_poker_demo_data.py</code> and restart the demo server.");
+      } else connectionLost(g);
     }
   }
 
+  var FETCH_TIMEOUT_MS = 10000;
   async function getJson(url, body, g) {
-    var r = await fetch(url, body === null ? { cache: "no-store" } :
-      { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, FETCH_TIMEOUT_MS), r;
+    try {
+      r = await fetch(url, body === null ? { cache: "no-store", signal: ctl.signal } :
+        { method: "POST", cache: "no-store", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } finally { clearTimeout(t); }
     ck(g);
-    if (!r.ok) throw new Error(url + " " + r.status);
+    if (!r.ok) { var err = new Error(url + " " + r.status); err.status = r.status; throw err; }
     var out = await r.json();
     ck(g);
     return out;
@@ -596,6 +603,20 @@
     $("#emptyText").innerHTML = html;
     $("#empty").classList.remove("hide");
   }
+  /** A server error or timeout mid-quiz: say so, then back to attract after a few seconds or a tap. */
+  var LOST_MS = 4000;
+  async function connectionLost(g) {
+    if (g !== gen) return;
+    leaveOverlays(); hideCtas(); clearSpot();
+    $("#chips").style.display = "none";
+    setPips(null, null);
+    setMode("lost");
+    $("#emptyTitle").textContent = "Connection lost";
+    $("#emptyText").textContent = "Starting over…";
+    $("#empty").classList.remove("hide");
+    try { await sleep(LOST_MS, g); } catch (e) { return; }
+    startAttract();
+  }
 
   // ---------- input ----------
   function touch() { state.lastInput = Date.now(); }
@@ -605,10 +626,12 @@
   document.addEventListener("keydown", function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey || /^(Shift|Alt|Meta|Control|CapsLock|Tab)$/.test(e.key)) return;
     if (state.mode === "attract") { e.preventDefault(); startQuiz(); return; }
+    if (state.mode === "lost") { e.preventDefault(); startAttract(); return; }
     if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && advanceHook) { e.preventDefault(); advanceHook(); }
   });
   canvas.addEventListener("click", function (e) {
     if (state.mode === "attract") { startQuiz(); return; }   // even on the results sheet still sliding away
+    if (state.mode === "lost") { startAttract(); return; }
     if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
     if (advanceHook) advanceHook();
   });

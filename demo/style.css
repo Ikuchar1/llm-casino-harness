@@ -483,7 +483,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 
 /* ================= poker spot quiz (demo/poker.html) =================
  * Every rule below is scoped to #canvas.pk or a .pk-* class, so the blackjack page is untouched. */
-.brand .game{margin-left:16px;font-variant:all-small-caps;color:var(--ink);letter-spacing:.2em}
+#canvas.pk .brand .game{margin-left:16px;font-variant:all-small-caps;color:var(--ink);letter-spacing:.2em}
 #canvas.pk .card{--cw:96px}
 #canvas.pk .cards{min-width:0;min-height:0;gap:12px}
 #canvas.pk .cards .card + .card{margin-left:0}
@@ -566,7 +566,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-youside .pk-move{--c:var(--you)}
 
 /* the three answer buttons */
-.chip.fold{--chip:var(--hit)}.chip.call{--chip:var(--stand)}.chip.raise{--chip:var(--double)}
+#canvas.pk .chip.fold{--chip:var(--hit)}#canvas.pk .chip.call{--chip:var(--stand)}#canvas.pk .chip.raise{--chip:var(--double)}
 #canvas.pk .chip span{flex-direction:column;gap:6px}
 #canvas.pk .chip span small{font:700 20px/1 var(--sans);text-transform:none;letter-spacing:.02em}
 #canvas.pk .chip span{display:flex;align-items:center;justify-content:center}
