@@ -599,3 +599,31 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .rowlabel .minicards span{padding:3px 5px}
 .pk-board .cards{--cw:96px}
 .pk-stat.gone{display:none}
+
+/* ---------- home screen (home.html): two halves, each a dimmed table of its game ---------- */
+.home-half{position:absolute;top:0;width:960px;height:1080px;overflow:hidden;cursor:pointer;color:inherit;text-decoration:none;display:block}
+.home-half[data-game="bj"]{left:0}
+.home-half[data-game="pk"]{left:960px}
+/* a full 1920px table shifted so each half shows its middle */
+.home-scene{position:absolute;left:-480px;top:0;width:1920px;height:1080px;pointer-events:none;filter:saturate(.8) brightness(.5);transition:filter .3s}
+.home-half:hover .home-scene{filter:saturate(1) brightness(.65)}
+.home-half::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 62% 40% at 50% 52%,rgba(0,0,0,.72),rgba(0,0,0,.15) 100%)}
+.home-cards{position:absolute;left:960px;top:100px;transform:translateX(-50%);display:flex}
+.home-cards.bj{--cw:124px}
+.home-cards.bj .card + .card{margin-left:-62px}
+.home-cards.pk{--cw:88px;gap:12px}
+.home-lbl{position:absolute;left:0;right:0;top:330px;text-align:center;z-index:2}
+.home-lbl .suit{display:block;font-size:90px;line-height:1;color:#fff;opacity:.9;margin-bottom:10px;text-shadow:0 6px 30px #000}
+.home-lbl h2{font-weight:600;font-variant:small-caps;letter-spacing:.12em;font-size:130px;line-height:1;color:var(--gold-2);text-shadow:0 6px 0 rgba(0,0,0,.4),0 14px 50px #000}
+.home-lbl .sub{margin-top:20px;font:30px/1.3 var(--sans);color:var(--ink);text-shadow:0 2px 8px #000}
+.home-lbl .cta{display:inline-block;margin-top:44px}
+.home-line{position:absolute;left:0;right:0;top:900px;text-align:center;z-index:2;font:28px/1 var(--sans);color:#e8dcbc}
+.home-line b{font-weight:700}
+.home-line b.you{color:#5b9cf0}
+.home-line b.full{color:var(--full)}
+.home-split{position:absolute;left:957px;top:0;width:6px;height:1080px;z-index:3;pointer-events:none;
+  background:linear-gradient(transparent,var(--gold) 15%,var(--gold) 85%,transparent);box-shadow:0 0 30px rgba(216,178,90,.6)}
+.home-badge{position:absolute;left:50%;top:40px;transform:translateX(-50%);z-index:4;pointer-events:none;white-space:nowrap;
+  padding:14px 40px;border-radius:999px;background:rgba(8,6,3,.85);border:2px solid #6d5528;
+  font-variant:all-small-caps;letter-spacing:.2em;font-size:40px;color:var(--gold)}
+.home-badge b{color:var(--gold-2);font-weight:600}
