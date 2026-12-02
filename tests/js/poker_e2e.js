@@ -29,6 +29,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : dflt; };
 const OUT = opt("--out", fs.mkdtempSync(path.join(os.tmpdir(), "poker-e2e-")));
+const SHOTS = opt("--shots", OUT);   // where the presenter screenshots go
 // a git worktree (.claude/worktrees/<name>) has no .venv of its own: fall back to the main checkout's
 const PY = opt("--python", [path.join(ROOT, ".venv", "bin", "python"), path.join(ROOT, "..", "..", "..", ".venv", "bin", "python")]
   .find((p) => fs.existsSync(p)) || "python3");
@@ -36,6 +37,7 @@ const SIZES = opt("--sizes", "1280x720,1920x1080").split(",").map((s) => s.split
 // --only quiz | presenter runs one part (both by default)
 const ONLY = opt("--only", "");
 fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(SHOTS, { recursive: true });
 
 const problems = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -299,6 +301,27 @@ async function pokerBoard(port) { return (await fetch(`http://127.0.0.1:${port}/
 const presenterOn = (page) => page.evaluate(() => window.__poker.state.presenter);
 const pipsText = async (page) => (await page.locator("#pips").textContent()).replace(/\s+/g, " ").trim();
 
+// Presenter header: the switcher, the presenter tag hung under it (it tucks onto the switcher's
+// bottom edge by design, as in blackjack), the plaque and "Pick N of 15" must not touch or leave the screen. On the end screen, the two buttons must not either.
+async function presenterLayout(page) {
+  return page.evaluate(() => {
+    const out = [], pad = 1;
+    const shown = (el) => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+    const R = (el) => el.getBoundingClientRect();
+    const boxes = [["switcher", "header .gameswitch"], ["presenter tag", "#presTag"], ["plaque", "#plaque"], ["header text", "#pips"],
+      ["Start over", "#results.on #againBtn"], ["Exit presenter", "#results.on #exitPresBtn"]]
+      .map(([n, sel]) => [n, document.querySelector(sel)]).filter(([, el]) => shown(el)).map(([n, el]) => [n, R(el)]);
+    const hit = (a, b) => a.left < b.right - pad && b.left < a.right - pad && a.top < b.bottom - pad && b.top < a.bottom - pad;
+    boxes.forEach(([n, r], i) => {
+      if (r.left < -pad || r.top < -pad || r.right > innerWidth + pad || r.bottom > innerHeight + pad) out.push(`${n} off screen`);
+      boxes.slice(i + 1).forEach(([m, q]) => { if (hit(r, q) && !(n === "switcher" && m === "presenter tag")) out.push(`${n} overlaps ${m}`); });
+    });
+    const pips = document.querySelector("#pips");
+    if (shown(pips) && pips.scrollWidth > pips.clientWidth + 2) out.push("header text is cut off");
+    return out;
+  });
+}
+
 // Open a fresh page with a controllable clock, so the reveals and the hold times can be run
 // through in an instant. Errors are collected like the quiz page's.
 async function presenterPage(browser, w, h, tag, url) {
@@ -330,7 +353,7 @@ async function enterByToggle(page, where) {
 
 // Play the presenter picks in order: each is the next pick, under "Pick N of 15", with the same
 // 4-step reveal; its Next button has no countdown, and nothing moves on until it is tapped.
-async function playPicks(page, deal, tag) {
+async function playPicks(page, deal, tag, shots) {
   const n = deal.spots.length;
   check(n === 15 && deal.spots.every((s, i) => s.pick === i + 1), `${tag} presenter: the deal holds picks ${deal.spots.map((s) => s.pick)}`);
   for (let k = 0; k < n; k++) {
@@ -347,6 +370,11 @@ async function playPicks(page, deal, tag) {
     await watchPhases(page);
     await page.locator("#chips .chip:not(:disabled)").first().click();
     await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 }).catch(() => problems.push(`${where}: no reveal after the press`));
+    if (k === 0) {
+      // mid-reveal: step the clock until the opponent's chips are on the table
+      for (let t = 0; t < 60 && !["chips", "name", "done"].includes(await page.evaluate(() => window.__poker.state.phase)); t++) await page.clock.runFor(250);
+      await page.screenshot({ path: path.join(shots, `${tag}-presenter-mid-reveal.png`) });
+    }
     await page.clock.runFor(15000);
     const order = (await page.evaluate(() => window.__phases)).map((p) => p.phase).filter((p) => ["verdict", "runout", "chips", "name", "done"].includes(p));
     check(order.join() === "verdict,runout,chips,name,done", `${where}: reveal steps ran as ${order}`);
@@ -362,6 +390,8 @@ async function playPicks(page, deal, tag) {
       const st = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase }));
       check(st.mode === "reveal" && st.phase === "done" && (await cta.count()) === 1, `${where}: left alone, the pick moved on (${JSON.stringify(st)})`);
       check((await pipsText(page)) === `Presenter · Pick ${k + 1} of 15`, `${where}: left alone, the header reads "${await pipsText(page)}"`);
+      const issues = [...await layoutProblems(page), ...await presenterLayout(page)];
+      check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
     }
     await cta.click();
   }
@@ -370,7 +400,9 @@ async function playPicks(page, deal, tag) {
 
 // After pick 15: the tally and the 15-row results table, waiting on the presenter; nothing posted,
 // the results file and the live board as they were; "Exit presenter" and "Start over".
-async function presenterEnd(page, port, results, boardBefore, posted, tag) {
+const fileSize = (f) => (fs.existsSync(f) ? fs.statSync(f).size : 0);
+
+async function presenterEnd(page, port, results, sizeBefore, boardBefore, posted, tag, shots, viaButton) {
   const where = `${tag} presenter end`;
   const shown = await page.waitForSelector("#tally.on", { timeout: 5000 }).then(() => true, () => false);
   check(shown, `${where}: no tally after pick 15`);
@@ -381,34 +413,64 @@ async function presenterEnd(page, port, results, boardBefore, posted, tag) {
   await page.locator("#ctas .cta").click();
   await page.waitForSelector("#results.on", { timeout: 5000 }).catch(() => problems.push(`${where}: no results table`));
   await page.clock.runFor(1500);
+  await wait(1500);   // the sheet slides in on a CSS transition, which runs on real time
   check((await page.locator("#resBody tr.row").count()) === 15, `${where}: results table has ${await page.locator("#resBody tr.row").count()} rows`);
   const again = page.locator("#againBtn"), exit = page.locator("#exitPresBtn");
   check(await again.isVisible() && (await again.textContent()).trim() === "Start over", `${where}: no "Start over" button`);
   check((await exit.count()) === 1 && (await exit.isVisible()) && (await exit.textContent()).trim() === "Exit presenter", `${where}: no "Exit presenter" button`);
+  check(/^Presenter$/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
+  const issues = await presenterLayout(page);
+  check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
+  await page.screenshot({ path: path.join(shots, `${tag}-presenter-end.png`) });
   // results never time out in presenter mode
   await page.evaluate(() => { window.__poker.state.lastInput = 0; });
   await page.clock.runFor(60000);
   check((await page.evaluate(() => window.__poker.state.mode)) === "results", `${where}: the results timed out`);
   // nothing recorded
   check(!posted.length, `${where}: results were posted (${posted.join(", ")})`);
-  check(!fs.existsSync(results) || fs.statSync(results).size === 0, `${where}: the poker results file changed`);
+  check(fileSize(results) === sizeBefore, `${where}: the poker results file changed (${sizeBefore} -> ${fileSize(results)} bytes)`);
   const boardAfter = await pokerBoard(port);
   check(JSON.stringify(boardAfter) === JSON.stringify(boardBefore), `${where}: the live board changed: ${JSON.stringify(boardBefore)} -> ${JSON.stringify(boardAfter)}`);
-  // "Start over" plays the picks again from pick 1
+  if (viaButton) {
+    // "Exit presenter" goes back to the visitor attract screen
+    await exit.click();
+    await backToNormal(page, `${where} "Exit presenter"`);
+    return;
+  }
+  // "Start over" plays the picks again from pick 1; Shift+Alt+P then leaves mid-pick
   await again.click();
   await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
     .catch(() => problems.push(`${where}: "Start over" did not deal pick 1`));
   check((await pipsText(page)) === "Presenter · Pick 1 of 15" && (await presenterOn(page)), `${where}: after "Start over" the header reads "${await pipsText(page)}"`);
+  await page.keyboard.press("Shift+Alt+KeyP");
+  await backToNormal(page, `${where} Shift+Alt+P`);
 }
 
-async function presenterChecks(browser, port, results, tag, w, h) {
+// Out of presenter mode: the visitor attract screen, no tag, switch off, no #presenter in the URL,
+// and the visitor quiz (with its countdown) on the next tap.
+async function backToNormal(page, where) {
+  const ok = await page.waitForFunction(() => window.__poker.state.mode === "attract" && !window.__poker.state.presenter, null, { timeout: 5000 })
+    .then(() => true, () => false);
+  check(ok, `${where}: not back to attract (${JSON.stringify(await page.evaluate(() => ({ mode: window.__poker.state.mode, presenter: window.__poker.state.presenter })))})`);
+  if (!ok) return;
+  check(await page.locator("#attract").isVisible() && !(await page.locator("#results.on").count()), `${where}: attract not shown`);
+  check(!(await page.locator("#presTag").isVisible()), `${where}: presenter tag still shown`);
+  check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "false", `${where}: the switch still shows on`);
+  check(!page.url().includes("#presenter"), `${where}: the URL still has #presenter`);
+  await page.mouse.click(page.viewportSize().width / 2, page.viewportSize().height / 2);
+  await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: a tap after exit did not start the visitor quiz`));
+  check(!(await presenterOn(page)) && !/Presenter/.test(await pipsText(page)), `${where}: the visitor quiz after exit reads "${await pipsText(page)}"`);
+}
+
+async function presenterChecks(browser, port, results, tag, w, h, shots, viaButton) {
   // the toggle
   let where = `${tag} presenter (toggle)`;
   let page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
   const deals = [], posted = [];
   page.on("response", async (r) => { if (r.url().includes("/api/poker/deal?presenter=1")) deals.push(await r.json()); });
   page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/poker/results")) posted.push(r.url()); });
-  const boardBefore = await pokerBoard(port);
+  const boardBefore = await pokerBoard(port), sizeBefore = fileSize(results);
   if (await enterByToggle(page, where)) {
     await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
       .catch(() => problems.push(`${where}: the switch did not start presenter mode`));
@@ -416,7 +478,7 @@ async function presenterChecks(browser, port, results, tag, w, h) {
     check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "true", `${where}: the switch does not show on`);
     check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
     if (deals.length !== 1) problems.push(`${where}: ${deals.length} presenter deals fetched`);
-    else if (await playPicks(page, deals[0], tag)) await presenterEnd(page, port, results, boardBefore, posted, tag);
+    else if (await playPicks(page, deals[0], tag, shots)) await presenterEnd(page, port, results, sizeBefore, boardBefore, posted, tag, shots, viaButton);
   }
   await page.close();
   // the #presenter hash
@@ -425,6 +487,14 @@ async function presenterChecks(browser, port, results, tag, w, h) {
   await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
     .catch(() => problems.push(`${where}: the page did not start in presenter mode`));
   check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
+  const issues = await presenterLayout(page);
+  check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
+  // the gear switch turns it off mid-pick
+  await page.locator("#gearBtn").click();
+  await wait(300);
+  check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "true", `${where}: the switch shows off in presenter mode`);
+  await page.locator("#presSwitch").click();
+  await backToNormal(page, `${where} switch off`);
   await page.close();
 }
 
@@ -433,7 +503,7 @@ async function run() {
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
     for (const [w, h] of SIZES) {
-      if (ONLY !== "quiz") await presenterChecks(browser, port, results, `${w}x${h}`, w, h);
+      if (ONLY !== "quiz") await presenterChecks(browser, port, results, `${w}x${h}`, w, h, SHOTS, w >= 1920);
       if (ONLY === "presenter") continue;
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });

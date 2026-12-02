@@ -200,6 +200,14 @@ async function gameScreens(page, port, files, tag, w, h) {
   await wait(600);
   await page.screenshot({ path: path.join(OUT, `${tag}-bj-presenter.png`) });
   await switcherLayout(page, "bj", `${tag} Blackjack presenter`, w, h);
+  // poker presenter mode: the same, with "Presenter · Pick 1 of 15" in the header
+  await openGame(page, port, "pk", "#presenter");
+  await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
+    .catch(() => problems.push(`${tag}: poker presenter mode did not start`));
+  await wait(600);
+  await page.screenshot({ path: path.join(OUT, `${tag}-pk-presenter.png`) });
+  check(await page.locator("#presTag").isVisible(), `${tag} Poker presenter: no presenter tag`);
+  await switcherLayout(page, "pk", `${tag} Poker presenter`, w, h);
 }
 
 // A game that can't load shows its "not ready" screen; the switcher must stay above it.
