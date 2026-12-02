@@ -613,6 +613,9 @@
       body.appendChild(tr); body.appendChild(det);
     });
     renderBoard();
+    $("#resultsBoard").classList.toggle("hide", state.presenter);
+    $("#presBoard").classList.toggle("hide", !state.presenter);
+    if (state.presenter) renderPresBoard(sc);
     $("#scrim").classList.add("on");
     $("#results").classList.add("on");
     hideCtas();
@@ -620,6 +623,15 @@
     $("#againBtn").textContent = state.presenter ? "Start over" : "Play again";
     $("#exitPresBtn").classList.toggle("hide", !state.presenter);
     state.lastInput = Date.now();
+  }
+  /** Presenter results sidebar: this run's scores over the picks, in place of the visitor live board. */
+  function renderPresBoard(sc) {
+    $("#presBoard").innerHTML = '<div class="title">This run <small>Right moves over the ' + sc.n + " picks</small></div>" +
+      ["you", "plain", "coached"].map(function (k) {
+        return '<div class="col"><div class="top"><span class="who">' + SEAT_NAME[k] + '</span><span class="pct" style="color:' + SEAT_COLOR[k] + '">' +
+          sc[k] + "/" + sc.n + '</span></div><div class="bar"><b style="background:' + SEAT_COLOR[k] + ";width:" + (sc.n ? Math.round(sc[k] / sc.n * 100) : 0) + '%"></b></div></div>';
+      }).join("") +
+      '<div class="foot"><span>' + esc($(".note").textContent) + "</span></div>";
   }
   function leaveOverlays() {
     $("#results").classList.remove("on");

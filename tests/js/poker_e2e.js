@@ -431,6 +431,13 @@ async function presenterEnd(page, port, results, sizeBefore, boardBefore, posted
   await page.clock.runFor(1500);
   await wait(1500);   // the sheet slides in on a CSS transition, which runs on real time
   check((await page.locator("#resBody tr.row").count()) === 15, `${where}: results table has ${await page.locator("#resBody tr.row").count()} rows`);
+  // the sidebar shows this run's 15-pick scores and the models line, not the visitor live board
+  const side = (await page.locator("#results .res-side").innerText()).replace(/\s+/g, " ");
+  const head = (await page.locator("#score").innerText()).replace(/\s+/g, " ");
+  const scores = head.match(/\d+\/15/g) || [];
+  check(!/be the first to play|live board|board offline|visitors?\b/i.test(side), `${where}: the presenter sidebar shows the live board: "${side}"`);
+  check(scores.length === 3 && scores.every((x) => side.includes(x)) && /Both AIs are the same free, open-source model/.test(side),
+    `${where}: the presenter sidebar lacks the scores ${scores} or the models line: "${side}"`);
   const you10 = (await page.locator("#resBody tr.row").nth(9).locator("td").nth(1).textContent()).trim();
   check(/^All-in \d+$/.test(you10), `${where}: pick 10's "You" cell reads "${you10}", expected "All-in N"`);
   const again = page.locator("#againBtn"), exit = page.locator("#exitPresBtn");
@@ -717,6 +724,8 @@ async function run() {
         `${tag}: results posted ${JSON.stringify(posted)}`);
       const rows = await page.$$eval("#resBody tr.row", (els) => els.map((e) => [...e.children].map((td) => td.textContent.trim())));
       check(rows.length === 3, `${tag}: results table has ${rows.length} rows`);
+      const side = (await page.locator("#results .res-side").innerText()).replace(/\s+/g, " ");
+      check(/Who reads the opponent best/.test(side) && /Live board|Board offline/.test(side), `${tag}: the visitor results sidebar lacks the live board: "${side}"`);
       played.forEach((s, i) => {
         const r = rows[i] || [], label = chipLabel(s.view, s.buttons[PRESS[s.bot]], PRESS[s.bot]);
         check((r[1] || "").startsWith(label), `${tag}: results row ${i + 1} "You" reads "${r[1]}"`);
