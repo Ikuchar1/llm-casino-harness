@@ -28,10 +28,20 @@ button{font:inherit;color:inherit}
 @keyframes flicker{0%,100%{opacity:1}47%{opacity:.93}50%{opacity:1}52%{opacity:.96}}
 
 /* ---------- header ---------- */
-header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;z-index:30}
-.brand{font-variant:all-small-caps;letter-spacing:.16em;font-size:30px;color:var(--gold);white-space:nowrap}
-.brand b{color:var(--gold-2);font-weight:600}
-.brand .pres{display:inline-block;margin-left:18px;font:700 16px/1 var(--sans);letter-spacing:.2em;color:#1b1208;background:var(--gold-2);padding:7px 12px;border-radius:6px;vertical-align:middle}
+header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;z-index:36}   /* above the attract overlay (z35) so the game switcher takes taps there */
+.brand{position:relative;display:flex;align-items:center;white-space:nowrap;flex:none}
+/* game switcher: [house | Blackjack | Poker], the current game filled gold */
+.gameswitch{display:flex;align-items:center;height:72px;padding:5px;border-radius:999px;flex:none;
+  background:rgba(20,14,6,.75);border:2px solid #6d5528;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.gameswitch a{display:flex;align-items:center;gap:10px;height:58px;padding:0 22px;border-radius:999px;text-decoration:none;
+  font:600 26px/1 var(--serif);letter-spacing:.12em;font-variant:all-small-caps;color:var(--gold);transition:background .2s,color .2s}
+.gameswitch a i{font-style:normal;font-size:24px;letter-spacing:0}
+.gameswitch a.home{width:62px;padding:0;justify-content:center;border-radius:999px 0 0 999px;border-right:2px solid #6d5528;margin-right:5px}
+.gameswitch a.home svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.gameswitch a:hover{color:var(--gold-2)}
+.gameswitch a.on{background:linear-gradient(#f6dd93,#c8973c);color:#1b1208;box-shadow:inset 0 2px 0 #fff8dd}
+/* the presenter tag hangs just under the switcher, so the header row keeps room for the board and "Presenter · Hand N" */
+.brand .pres{position:absolute;left:50%;top:100%;transform:translate(-50%,-6px);font:700 16px/1 var(--sans);letter-spacing:.2em;color:#1b1208;background:var(--gold-2);padding:7px 12px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
 .pips{font-size:26px;letter-spacing:.18em;font-variant:small-caps;color:var(--gold-2);white-space:nowrap;min-width:260px;text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:0}
 .pips > span{display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid var(--gold);margin-left:10px;vertical-align:-2px;transition:background .4s}
 .pips > span.on{background:var(--gold)}
@@ -483,7 +493,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 
 /* ================= poker spot quiz (demo/poker.html) =================
  * Every rule below is scoped to #canvas.pk or a .pk-* class, so the blackjack page is untouched. */
-#canvas.pk .brand .game{margin-left:16px;font-variant:all-small-caps;color:var(--ink);letter-spacing:.2em}
 #canvas.pk .card{--cw:96px}
 #canvas.pk .cards{min-width:0;min-height:0;gap:12px}
 #canvas.pk .cards .card + .card{margin-left:0}

@@ -8,6 +8,11 @@
 // quiz so both live boards have numbers. At each window size:
 //   home: two halves (Blackjack, Poker), each with its live-board line; a tap anywhere on a
 //   half opens that game.
+// blackjack and poker: the game switcher (house | Blackjack | Poker) sits top-left on attract and
+//   mid-hand / mid-quiz with the current game filled, never overlapping the live board or the
+//   hand/spot dots (also in blackjack presenter mode); house goes home, the other segment opens
+//   the other game; leaving mid-hand / mid-quiz posts nothing; left idle, a game goes back to its
+//   own attract screen, not home.
 // Fails on any page error or console error. Screenshots go to --out.
 "use strict";
 const { spawn } = require("child_process");
@@ -105,8 +110,98 @@ async function homeScreen(page, port, tag, w, h) {
   }
 }
 
+const sizeOf = (f) => (fs.existsSync(f) ? fs.statSync(f).size : 0);
+const GAMES = {
+  bj: { url: "/index.html", api: "/api/results", hook: "__demo", title: "Blackjack",
+    playing: () => window.__demo.state.mode === "play" && !!document.querySelector("#chips button:not(:disabled)") },
+  pk: { url: "/poker.html", api: "/api/poker/results", hook: "__poker", title: "Poker",
+    playing: () => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)") },
+};
+
+async function openGame(page, port, game, hash = "") {
+  await page.goto(`http://127.0.0.1:${port}${GAMES[game].url}${hash}`);
+  if (!hash) await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  await wait(400);
+}
+
+// The switcher: three segments, the current game filled; ~72px tall on the 1920 canvas; clear of
+// the live board and the dots.
+async function switcherLayout(page, game, where, w, h) {
+  const nav = page.locator("header .gameswitch");
+  if (!(await nav.count()) || !(await nav.isVisible())) { problems.push(`${where}: no game switcher`); return false; }
+  const segs = await nav.locator("a").evaluateAll((as) => as.map((a) => ({ game: a.dataset.game || "home", on: a.classList.contains("on"), href: a.getAttribute("href"), text: a.textContent.trim() })));
+  check(segs.map((s) => s.game).join(",") === "home,bj,pk", `${where}: switcher segments are ${JSON.stringify(segs)}`);
+  check(segs.filter((s) => s.on).map((s) => s.game).join(",") === game, `${where}: switcher highlights ${JSON.stringify(segs.filter((s) => s.on))}`);
+  const scale = Math.min(w / 1920, h / 1080);
+  const sw = await nav.boundingBox();
+  check(Math.abs(sw.height / scale - 72) <= 4, `${where}: switcher is ${Math.round(sw.height / scale)}px tall on the canvas, expected about 72`);
+  for (const sel of [".plaque", ".pips"]) {
+    const loc = page.locator(`header ${sel}`);
+    if (!(await loc.count()) || !(await loc.first().isVisible())) continue;
+    const b = await loc.first().boundingBox();
+    const hit = sw.x < b.x + b.width && b.x < sw.x + sw.width && sw.y < b.y + b.height && b.y < sw.y + sw.height;
+    check(!hit, `${where}: switcher ${JSON.stringify(sw)} overlaps ${sel} ${JSON.stringify(b)}`);
+  }
+  check(sw.x >= 0 && sw.y >= 0 && sw.x + sw.width <= w, `${where}: switcher off screen ${JSON.stringify(sw)}`);
+  return true;
+}
+
+async function gameScreens(page, port, files, tag, w, h) {
+  const other = { bj: "pk", pk: "bj" };
+  for (const game of ["bj", "pk"]) {
+    const g = GAMES[game], name = `${tag} ${g.title}`;
+    // attract
+    await openGame(page, port, game);
+    await page.screenshot({ path: path.join(OUT, `${tag}-${game}-attract.png`) });
+    if (!(await switcherLayout(page, game, `${name} attract`, w, h))) continue;
+    // house -> home, from attract (and it must not start a game on the way)
+    await page.locator("header .gameswitch a:not([data-game])").click();
+    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 5000 }).catch(() => problems.push(`${name}: the house segment went to ${page.url()}`));
+    // the other game, straight from attract
+    await openGame(page, port, game);
+    await page.locator(`header .gameswitch a[data-game="${other[game]}"]`).click();
+    await page.waitForURL(`**${GAMES[other[game]].url}`, { timeout: 5000 }).catch(() => problems.push(`${name}: the ${GAMES[other[game]].title} segment went to ${page.url()}`));
+    // the current game's own segment keeps the visitor here
+    await openGame(page, port, game);
+    // mid-hand / mid-quiz: still there, still clear; leaving posts nothing
+    const before = [sizeOf(files.bj), sizeOf(files.pk)];
+    const posts = [];
+    const onReq = (r) => { if (r.method() === "POST" && /\/api\/(poker\/)?results$/.test(r.url())) posts.push(r.url()); };
+    page.on("request", onReq);
+    await page.mouse.click(w / 2, h / 2);
+    await page.waitForFunction(g.playing, null, { timeout: 15000 }).catch(() => problems.push(`${name}: the game did not start`));
+    await wait(700);
+    await page.screenshot({ path: path.join(OUT, `${tag}-${game}-playing.png`) });
+    await switcherLayout(page, game, `${name} mid-game`, w, h);
+    const chip = page.locator(game === "bj" ? "#chips button:not(:disabled)" : "#chips .chip:not(:disabled)").first();
+    await chip.click();     // one decision made, the rest abandoned
+    await wait(300);
+    await page.locator(`header .gameswitch a[data-game="${other[game]}"]`).click();
+    await page.waitForURL(`**${GAMES[other[game]].url}`, { timeout: 5000 }).catch(() => problems.push(`${name}: switching mid-game went to ${page.url()}`));
+    await wait(500);
+    page.off("request", onReq);
+    check(!posts.length, `${name}: leaving mid-game posted ${posts.join(", ")}`);
+    check(sizeOf(files.bj) === before[0] && sizeOf(files.pk) === before[1], `${name}: leaving mid-game changed a results file`);
+    // left idle mid-game, the game goes back to its own attract screen, not home
+    await openGame(page, port, game);
+    await page.mouse.click(w / 2, h / 2);
+    await page.waitForFunction(g.playing, null, { timeout: 15000 }).catch(() => {});
+    await page.evaluate((k) => { window[k].state.lastInput = 0; }, g.hook);
+    await page.waitForFunction((k) => window[k].state.mode === "attract", g.hook, { timeout: 4000 }).catch(() => problems.push(`${name}: an idle game did not go back to attract`));
+    await wait(1500);
+    check(new URL(page.url()).pathname === g.url, `${name}: idle went to ${page.url()}`);
+    await switcherLayout(page, game, `${name} attract after idle`, w, h);
+  }
+  // blackjack presenter mode: the presenter tag still fits beside the switcher
+  await openGame(page, port, "bj", "#presenter");
+  await page.waitForFunction(() => window.__demo.state.presenter, null, { timeout: 5000 }).catch(() => problems.push(`${tag}: presenter mode did not start`));
+  await wait(600);
+  await page.screenshot({ path: path.join(OUT, `${tag}-bj-presenter.png`) });
+  await switcherLayout(page, "bj", `${tag} Blackjack presenter`, w, h);
+}
+
 async function run() {
-  const { proc, port } = await startServer();
+  const { proc, port, files } = await startServer();
   await seedBoards(port);
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -117,6 +212,7 @@ async function run() {
       page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text()}`); });
       page.on("response", (r) => { if (r.status() >= 400) problems.push(`${tag} console: ${r.status()} ${r.url()}`); });
       await homeScreen(page, port, tag, w, h);
+      await gameScreens(page, port, files, tag, w, h);
       await page.close();
     }
   } finally {

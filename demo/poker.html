@@ -12,7 +12,14 @@
   <div class="lamp"></div>
 
   <header>
-    <div class="brand"><b>Beat</b> the AI<span class="game">Poker</span></div>
+    <div class="brand">
+      <!-- game switcher: house goes home, the other game opens it; stopPropagation keeps the tap from starting a game here -->
+      <nav class="gameswitch" aria-label="Switch game" onclick="event.stopPropagation()">
+        <a class="home" href="./" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2"/><path d="M5.5 9.6V20h4.8v-5.6h3.4V20h4.8V9.6"/></svg></a>
+        <a data-game="bj" href="index.html"><i>♠</i>Blackjack</a>
+        <a data-game="pk" href="poker.html" class="on" aria-current="page"><i>♥</i>Poker</a>
+      </nav>
+    </div>
     <div class="plaque" id="plaque">
       <div class="live" id="live">LIVE</div>
       <div class="stat" data-who="visitor"><div><i>Visitors</i><em>—</em></div><div class="bar"><b style="background:var(--you)"></b></div></div>
