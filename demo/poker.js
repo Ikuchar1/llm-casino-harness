@@ -361,9 +361,11 @@
     if (view && view.to_call === 0) word = word.replace(/^Raise/, "Bet");
     return word + " (" + amount + ")";
   }
-  /** A chip's word: the data says "Raise", which reads "Bet" when nothing is owed. */
+  /** A chip's word: the data says "Raise", which reads "All-in" when it takes the whole stack
+   * (the page is not told the move, but only an all-in reaches the stack) and "Bet" when nothing is owed. */
   function chipLabel(spot, name) {
     var d = spot.buttons[name];
+    if (name === "raise" && d.enabled && d.amount >= spot.view.stack) return "All-in";
     if (name === "raise" && d.enabled && spot.view.to_call === 0) return "Bet";
     return d.label;
   }

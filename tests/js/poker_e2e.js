@@ -156,8 +156,8 @@ async function watchPhases(page) {
 const ACTION = { fold: "Fold", check: "Check", call: "Call", raise_half_pot: "Raise half pot", raise_pot: "Raise pot", all_in: "All-in" };
 // An aggressive move reads as a bet when nothing is owed ("Bet pot (32)"); all-in stays all-in.
 const moveLabel = (view, action) => (view.to_call === 0 ? ACTION[action].replace(/^Raise/, "Bet") : ACTION[action]);
-// The visitor's chip: "Bet" when nothing is owed, "Raise" otherwise.
-const chipLabel = (view, b, name) => (name === "raise" && b.action !== null && view.to_call === 0 ? "Bet" : b.label);
+// The visitor's chip: "All-in" when that is its only aggressive move, else "Bet" when nothing is owed.
+const chipLabel = (view, b, name) => (name !== "raise" || b.action === null ? b.label : b.action === "all_in" ? "All-in" : view.to_call === 0 ? "Bet" : "Raise");
 
 // The 4-step reveal after the visitor presses `button`, checked once it has finished.
 async function afterAnswer(page, spot, button, where, reveals, k) {
@@ -373,8 +373,14 @@ async function playPicks(page, deal, tag, shots) {
     const board = await page.$$eval("#boardCards .card", (els) => els.map((e) => e.dataset.card));
     check(cards.join() === spot.view.hole_cards.join() && board.join() === spot.view.board.join(), `${where}: the table shows ${cards} | ${board}, not pick ${spot.pick}`);
     check((await page.locator("#oppName").textContent()).trim() === "Opponent", `${where}: the opponent is named before the answer`);
+    if (k === 9) {
+      // pick 10's only aggressive move is all-in: its chip says so
+      const raise = (await page.locator('#chips .chip[data-btn="raise"]').textContent()).trim();
+      check(raise === `All-in${spot.buttons.raise.amount}`, `${where}: the raise chip reads "${raise}", expected "All-in${spot.buttons.raise.amount}"`);
+    }
     await watchPhases(page);
-    await page.locator("#chips .chip:not(:disabled)").first().click();
+    // pick 10 is answered all-in, so the results table shows it; the rest take the first chip
+    await (k === 9 ? page.locator('#chips .chip[data-btn="raise"]') : page.locator("#chips .chip:not(:disabled)").first()).click();
     await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 }).catch(() => problems.push(`${where}: no reveal after the press`));
     if (k === 0) {
       // mid-reveal: step the clock until the opponent's chips are on the table
@@ -422,6 +428,8 @@ async function presenterEnd(page, port, results, sizeBefore, boardBefore, posted
   await page.clock.runFor(1500);
   await wait(1500);   // the sheet slides in on a CSS transition, which runs on real time
   check((await page.locator("#resBody tr.row").count()) === 15, `${where}: results table has ${await page.locator("#resBody tr.row").count()} rows`);
+  const you10 = (await page.locator("#resBody tr.row").nth(9).locator("td").nth(1).textContent()).trim();
+  check(/^All-in \d+$/.test(you10), `${where}: pick 10's "You" cell reads "${you10}", expected "All-in N"`);
   const again = page.locator("#againBtn"), exit = page.locator("#exitPresBtn");
   check(await again.isVisible() && (await again.textContent()).trim() === "Start over", `${where}: no "Start over" button`);
   check((await exit.count()) === 1 && (await exit.isVisible()) && (await exit.textContent()).trim() === "Exit presenter", `${where}: no "Exit presenter" button`);
