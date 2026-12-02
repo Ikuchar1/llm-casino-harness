@@ -37,8 +37,10 @@ Coached AI is not always the better player. Against the maniac it folds too ofte
 ## Pages and navigation
 
 - `demo/poker.html` + `demo/poker.js` are a separate page sharing `style.css` and the server. `app.js` (blackjack) stays as it is, so the working demo isn't put at risk.
-- A **home screen** has two big buttons: Blackjack and Poker. Visitors choose.
-- Each game stays on its own screen, including its own idle/attract screen, until someone presses a **Home** button. The Home button's position is undecided; mock up a few spots once the page exists.
+- A **home screen** (`demo/home.html` + `home.js`, Option C of the mockups) splits the screen in two: each half is a dimmed table of its game with a suit, the title, a one-line subtitle, a "Tap to play" button and that game's live-board line. A gold divider runs between them and a "Beat the AI" badge sits at the top. A tap anywhere on a half opens that game.
+- Routing: the server serves the home screen at `/`; blackjack is `/index.html`, poker `/poker.html`.
+- **Game switcher**: on every blackjack and poker screen, attract included, the brand at top-left is a pill [house | ♠ Blackjack | ♥ Poker] with the current game filled gold (about 72px tall on the 1920 canvas). The house goes home; the other game's segment opens that game directly. On the tally and results screens it sits under the overlay (the results screen fades the header out), so it can only be tapped once the game is back on attract or a hand.
+- Each game stays on its own screen, including its own idle/attract screen, until someone presses the switcher. Idle timeouts go back to that game's attract screen, never home. Leaving mid-hand or mid-quiz abandons it and posts nothing.
 - There are no keyboard shortcuts for switching games.
 
 ## Presenter mode (small)
@@ -54,7 +56,7 @@ Each step is built test-first, by the same layers as blackjack: Python tests for
 1. **Export script**: run logs → `demo/poker_data.json`. Every other step depends on this data.
 2. **Server endpoints**: poker grading, the poker live board, and the poker results file.
 3. **Poker page**: quiz flow, reveal and results table, reusing the blackjack look.
-4. **Home screen**: two game buttons, plus a Home button in each game. Decide the layout from 2–3 mockups.
+4. **Home screen**: two game halves, plus the game switcher in each game (done: Option C).
 5. **Presenter mode**: the 15 curated spots. It comes last so it can be cut.
 
 ## Not doing (for now)

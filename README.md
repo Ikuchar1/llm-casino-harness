@@ -158,9 +158,9 @@ Presentation numbers and slide charts, read from the blackjack report and the po
    .venv/bin/python scripts/demo_server.py
    ```
 
-3. Open http://localhost:8000. After about 30 seconds idle it falls back to the attract screen.
+3. Open http://localhost:8000. That is the home screen: two halves, Blackjack and Poker, each with its live board; a tap on a half opens that game. Blackjack is at `/index.html`, poker at `/poker.html`. On every game screen the top-left switcher (house · Blackjack · Poker) goes home or straight to the other game; leaving mid-game posts nothing. Each game stays on its own screen: after about 30 seconds idle it falls back to that game's attract screen, not home.
 
-Presenter mode: press **Shift+Alt+P** (or open http://localhost:8000/#presenter). You pick deals from a search box or the strategy chart, play as many as you like, then press See results. Presenter hands are not posted to the live board.
+Presenter mode: press **Shift+Alt+P** (or open http://localhost:8000/index.html#presenter). You pick deals from a search box or the strategy chart, play as many as you like, then press See results. Presenter hands are not posted to the live board.
 
 Settings: a faint gear in the bottom-right corner (or **Shift+Alt+S**) opens a small popup with a Presenter mode switch and **Reset live board** (tap it twice). A reset deletes nothing: the server renames `demo/visitor_results.jsonl` to `demo/visitor_results.<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename (or concatenate) the archive back to `visitor_results.jsonl`.
 
@@ -177,4 +177,6 @@ Visitor results go to `demo/visitor_results.jsonl`; it and the reset archives ar
 
 ```
 NODE_PATH=<node_modules with playwright> node tests/js/demo_e2e.js --out /tmp/demo-shots
+NODE_PATH=<node_modules with playwright> node tests/js/poker_e2e.js --out /tmp/poker-shots
+NODE_PATH=<node_modules with playwright> node tests/js/home_e2e.js --out /tmp/home-shots
 ```
