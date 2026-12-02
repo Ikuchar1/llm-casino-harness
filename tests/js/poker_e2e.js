@@ -108,6 +108,9 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
   check(log.length === v.log.length && v.log.every((e, i) => log[i].includes(e.text)), `${where}: action log is ${JSON.stringify(log)}`);
   const lastOpp = [...v.log].reverse().find((e) => e.who === "opponent");
   if (lastOpp) check((await page.locator("#justText").textContent()).includes(lastOpp.text.replace(/^Opponent /, "")), `${where}: "just did" bubble reads "${await page.locator("#justText").textContent()}"`);
+  // the bubble reads "OPPONENT / raises to 4", with no "just"
+  const bubble = (await page.locator("#justDid").innerText()).replace(/\s+/g, " ").trim();
+  check((await page.locator("#justDid small").textContent()).trim() === "Opponent" && !/\bjust\b/i.test(bubble), `${where}: the opponent bubble reads "${bubble}"`);
   check(!(await page.locator(".pk-move .txt:not(:empty)").count()), `${where}: an AI move shows before the visitor answers`);
   for (const name of ["fold", "call", "raise"]) {
     const b = spot.buttons[name], el = page.locator(`#chips .chip[data-btn="${name}"]`);
