@@ -143,7 +143,9 @@
       if (!spots.length) throw new Error("empty deal");
       for (var k = 0; k < spots.length; k++) {
         await playSpot(spots[k], k, spots.length, g);
-        await waitAdvance(k + 1 < spots.length ? "Next spot" : "See the score", g, { countdown: HOLD_MS });
+        // the presenter sets the pace: no countdown, Next waits for a tap
+        var last = k + 1 === spots.length;
+        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g, state.presenter ? {} : { countdown: HOLD_MS });
       }
       postResults();
       await runSummary(g);
@@ -465,7 +467,7 @@
   async function runSummary(g) {
     state.lastInput = Date.now();
     state.phase = "summary";
-    setPips(null, null);
+    setPips(null, null, state.presenter ? "Presenter" : null);
     await showTally(g);
     showResults();
   }
@@ -510,7 +512,7 @@
     var top = Math.max(sc.you, sc.plain, sc.coached);
     if (top > 0) whos.forEach(function (w) { if (sc[w.dataset.k] === top) w.classList.add("win"); });
     $("#verdict").classList.add("on");
-    await waitAdvance("See every spot", g, { countdown: 5000 });
+    await waitAdvance("See every spot", g, state.presenter ? {} : { countdown: 5000 });
     $("#tally").classList.remove("on");
   }
 
@@ -586,6 +588,8 @@
     $("#results").classList.add("on");
     hideCtas();
     $("#chips").style.display = "none";
+    $("#againBtn").textContent = state.presenter ? "Start over" : "Play again";
+    $("#exitPresBtn").classList.toggle("hide", !state.presenter);
     state.lastInput = Date.now();
   }
   function leaveOverlays() {
@@ -612,6 +616,7 @@
     if (location.hash === "#presenter") history.replaceState(null, "", location.pathname + location.search);
     startAttract();
   }
+  $("#exitPresBtn").addEventListener("click", function (e) { e.stopPropagation(); exitPresenter(); });
   function togglePresenter() { if (state.presenter) exitPresenter(); else enterPresenter(); }
   window.addEventListener("hashchange", function () { if (location.hash === "#presenter" && !state.presenter) enterPresenter(); });
 
@@ -686,9 +691,9 @@
     if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
     if (advanceHook) advanceHook();
   });
-  // a quiz or results screen left alone goes back to attract
+  // a quiz or results screen left alone goes back to attract (never in presenter mode)
   setInterval(function () {
-    if (state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
+    if (state.presenter || state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
     var limit = state.mode === "play" || state.mode === "reveal" ? IDLE_GAME_MS : IDLE_MS;
     if (Date.now() - state.lastInput > limit) startAttract();
   }, 1000);

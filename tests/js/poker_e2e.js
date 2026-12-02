@@ -328,16 +328,95 @@ async function enterByToggle(page, where) {
   return true;
 }
 
-async function presenterChecks(browser, port, tag, w, h) {
+// Play the presenter picks in order: each is the next pick, under "Pick N of 15", with the same
+// 4-step reveal; its Next button has no countdown, and nothing moves on until it is tapped.
+async function playPicks(page, deal, tag) {
+  const n = deal.spots.length;
+  check(n === 15 && deal.spots.every((s, i) => s.pick === i + 1), `${tag} presenter: the deal holds picks ${deal.spots.map((s) => s.pick)}`);
+  for (let k = 0; k < n; k++) {
+    const where = `${tag} presenter pick ${k + 1}`, spot = deal.spots[k];
+    const ok = await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
+      .then(() => true, () => false);
+    if (!ok) { problems.push(`${where}: the pick did not come up`); return false; }
+    check(await presenterOn(page), `${where}: presenter mode is off`);
+    check((await pipsText(page)) === `Presenter · Pick ${k + 1} of 15`, `${where}: header reads "${await pipsText(page)}"`);
+    const cards = await page.$$eval("#youCards .card", (els) => els.map((e) => e.dataset.card));
+    const board = await page.$$eval("#boardCards .card", (els) => els.map((e) => e.dataset.card));
+    check(cards.join() === spot.view.hole_cards.join() && board.join() === spot.view.board.join(), `${where}: the table shows ${cards} | ${board}, not pick ${spot.pick}`);
+    check((await page.locator("#oppName").textContent()).trim() === "Opponent", `${where}: the opponent is named before the answer`);
+    await watchPhases(page);
+    await page.locator("#chips .chip:not(:disabled)").first().click();
+    await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 }).catch(() => problems.push(`${where}: no reveal after the press`));
+    await page.clock.runFor(15000);
+    const order = (await page.evaluate(() => window.__phases)).map((p) => p.phase).filter((p) => ["verdict", "runout", "chips", "name", "done"].includes(p));
+    check(order.join() === "verdict,runout,chips,name,done", `${where}: reveal steps ran as ${order}`);
+    check((await page.locator("#oppName").textContent()).trim() !== "Opponent", `${where}: the opponent was not named at the end of the reveal`);
+    const cta = page.locator("#ctas .cta");
+    const want = k + 1 < n ? "Next pick" : "See the score";
+    check((await cta.count()) === 1 && (await cta.textContent()).trim() === want, `${where}: the button to move on is missing or not "${want}"`);
+    check(!(await page.locator("#ctas .cta.timed").count()), `${where}: the Next button has a countdown`);
+    if (k === 0 || k === n - 1) {
+      // left alone well past the visitor hold and the idle limit: still on this pick
+      await page.evaluate(() => { window.__poker.state.lastInput = 0; });
+      await page.clock.runFor(150000);
+      const st = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase }));
+      check(st.mode === "reveal" && st.phase === "done" && (await cta.count()) === 1, `${where}: left alone, the pick moved on (${JSON.stringify(st)})`);
+      check((await pipsText(page)) === `Presenter · Pick ${k + 1} of 15`, `${where}: left alone, the header reads "${await pipsText(page)}"`);
+    }
+    await cta.click();
+  }
+  return true;
+}
+
+// After pick 15: the tally and the 15-row results table, waiting on the presenter; nothing posted,
+// the results file and the live board as they were; "Exit presenter" and "Start over".
+async function presenterEnd(page, port, results, boardBefore, posted, tag) {
+  const where = `${tag} presenter end`;
+  const shown = await page.waitForSelector("#tally.on", { timeout: 5000 }).then(() => true, () => false);
+  check(shown, `${where}: no tally after pick 15`);
+  if (!shown) return;
+  await page.clock.runFor(60000);
+  check((await page.evaluate(() => window.__poker.state.mode)) === "tally", `${where}: the tally moved on by itself`);
+  check(!(await page.locator("#ctas .cta.timed").count()), `${where}: the tally button has a countdown`);
+  await page.locator("#ctas .cta").click();
+  await page.waitForSelector("#results.on", { timeout: 5000 }).catch(() => problems.push(`${where}: no results table`));
+  await page.clock.runFor(1500);
+  check((await page.locator("#resBody tr.row").count()) === 15, `${where}: results table has ${await page.locator("#resBody tr.row").count()} rows`);
+  const again = page.locator("#againBtn"), exit = page.locator("#exitPresBtn");
+  check(await again.isVisible() && (await again.textContent()).trim() === "Start over", `${where}: no "Start over" button`);
+  check((await exit.count()) === 1 && (await exit.isVisible()) && (await exit.textContent()).trim() === "Exit presenter", `${where}: no "Exit presenter" button`);
+  // results never time out in presenter mode
+  await page.evaluate(() => { window.__poker.state.lastInput = 0; });
+  await page.clock.runFor(60000);
+  check((await page.evaluate(() => window.__poker.state.mode)) === "results", `${where}: the results timed out`);
+  // nothing recorded
+  check(!posted.length, `${where}: results were posted (${posted.join(", ")})`);
+  check(!fs.existsSync(results) || fs.statSync(results).size === 0, `${where}: the poker results file changed`);
+  const boardAfter = await pokerBoard(port);
+  check(JSON.stringify(boardAfter) === JSON.stringify(boardBefore), `${where}: the live board changed: ${JSON.stringify(boardBefore)} -> ${JSON.stringify(boardAfter)}`);
+  // "Start over" plays the picks again from pick 1
+  await again.click();
+  await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: "Start over" did not deal pick 1`));
+  check((await pipsText(page)) === "Presenter · Pick 1 of 15" && (await presenterOn(page)), `${where}: after "Start over" the header reads "${await pipsText(page)}"`);
+}
+
+async function presenterChecks(browser, port, results, tag, w, h) {
   // the toggle
   let where = `${tag} presenter (toggle)`;
   let page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
+  const deals = [], posted = [];
+  page.on("response", async (r) => { if (r.url().includes("/api/poker/deal?presenter=1")) deals.push(await r.json()); });
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/poker/results")) posted.push(r.url()); });
+  const boardBefore = await pokerBoard(port);
   if (await enterByToggle(page, where)) {
     await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
       .catch(() => problems.push(`${where}: the switch did not start presenter mode`));
     check(await page.locator("#presTag").isVisible(), `${where}: no presenter tag`);
     check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "true", `${where}: the switch does not show on`);
     check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
+    if (deals.length !== 1) problems.push(`${where}: ${deals.length} presenter deals fetched`);
+    else if (await playPicks(page, deals[0], tag)) await presenterEnd(page, port, results, boardBefore, posted, tag);
   }
   await page.close();
   // the #presenter hash
@@ -350,11 +429,11 @@ async function presenterChecks(browser, port, tag, w, h) {
 }
 
 async function run() {
-  const { proc, port, data } = await startServer();
+  const { proc, port, data, results } = await startServer();
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
     for (const [w, h] of SIZES) {
-      if (ONLY !== "quiz") await presenterChecks(browser, port, `${w}x${h}`, w, h);
+      if (ONLY !== "quiz") await presenterChecks(browser, port, results, `${w}x${h}`, w, h);
       if (ONLY === "presenter") continue;
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
