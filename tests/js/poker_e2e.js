@@ -496,6 +496,21 @@ async function presenterChecks(browser, port, results, tag, w, h, shots, viaButt
   await page.locator("#presSwitch").click();
   await backToNormal(page, `${where} switch off`);
   await page.close();
+  // connection lost mid-pick: back to the visitor attract screen, with #presenter gone from the URL
+  // (else a reload would silently re-enter presenter mode). Own page with no error listeners: the
+  // aborted reveal is the point.
+  where = `${tag} presenter connection lost`;
+  page = await browser.newPage({ viewport: { width: w, height: h } });
+  await page.goto(`http://127.0.0.1:${port}/poker.html#presenter`);
+  await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: the page did not start in presenter mode`));
+  await page.route("**/api/poker/reveal", (r) => r.abort());
+  await page.locator("#chips .chip:not(:disabled)").first().click();
+  await lostThenAttract(page, where, false);
+  const st = await page.evaluate(() => ({ presenter: window.__poker.state.presenter, hash: location.hash }));
+  check(!st.presenter && st.hash === "", `${where}: after the fallback presenter=${st.presenter}, hash "${st.hash}"`);
+  check(!(await page.locator("#presTag").isVisible()), `${where}: presenter tag still shown`);
+  await page.close();
 }
 
 async function run() {

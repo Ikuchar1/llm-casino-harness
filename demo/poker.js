@@ -115,6 +115,8 @@
     newFlow();
     setMode("attract");
     state.presenter = false; setPresenterUi(false);
+    // out of presenter mode means no #presenter in the URL, so a reload cannot slip back into it
+    if (location.hash === "#presenter") history.replaceState(null, "", location.pathname + location.search);
     leaveOverlays(); hideCtas(); clearSpot();
     $("#chips").style.display = "none";
     setPips(null, null);
@@ -612,10 +614,7 @@
     setPresenterUi(true);
     startQuiz(PRESENTER_DEAL);
   }
-  function exitPresenter() {
-    if (location.hash === "#presenter") history.replaceState(null, "", location.pathname + location.search);
-    startAttract();
-  }
+  function exitPresenter() { startAttract(); }
   $("#exitPresBtn").addEventListener("click", function (e) { e.stopPropagation(); exitPresenter(); });
   function togglePresenter() { if (state.presenter) exitPresenter(); else enterPresenter(); }
   window.addEventListener("hashchange", function () { if (location.hash === "#presenter" && !state.presenter) enterPresenter(); });
