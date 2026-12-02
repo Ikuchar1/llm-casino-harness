@@ -507,6 +507,7 @@
   }
   async function showTally(g) {
     setMode("tally");
+    $("#chips").style.display = "none";   // .controls sits above the tally overlay; only its button belongs there
     var sc = scoreOf();
     $("#scrim").classList.add("on");
     var row = $("#tallyRow"); row.innerHTML = "";

@@ -410,6 +410,7 @@ async function presenterEnd(page, port, results, sizeBefore, boardBefore, posted
   await page.clock.runFor(60000);
   check((await page.evaluate(() => window.__poker.state.mode)) === "tally", `${where}: the tally moved on by itself`);
   check(!(await page.locator("#ctas .cta.timed").count()), `${where}: the tally button has a countdown`);
+  check(!(await page.locator("#chips").isVisible()), `${where}: the chips show on the tally`);
   await page.locator("#ctas .cta").click();
   await page.waitForSelector("#results.on", { timeout: 5000 }).catch(() => problems.push(`${where}: no results table`));
   await page.clock.runFor(1500);
@@ -580,6 +581,15 @@ async function boothChecks(browser, port, tag, w, h) {
     const st = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase }));
     check(st.mode === "play" && reveals.length === n0, `${where}: the second tap answered spot 2 (${JSON.stringify(st)}, reveal posts ${JSON.stringify(reveals.slice(n0))})`);
   } else problems.push(`${where}: no Raise or Next button to tap`);
+  // the tally: the last spot's chips are gone, not floating above the overlay
+  where = `${tag} visitor tally`;
+  for (let k = 1; k < 3; k++) {
+    await answerAndReveal(page, `${where} spot ${k + 1}`);
+    await page.locator("#ctas .cta").click();
+  }
+  await page.waitForSelector("#tally.on", { timeout: 5000 }).catch(() => problems.push(`${where}: no tally`));
+  await page.clock.runFor(3000);
+  check(!(await page.locator("#chips").isVisible()), `${where}: the chips show on the tally`);
   await page.close();
 }
 
