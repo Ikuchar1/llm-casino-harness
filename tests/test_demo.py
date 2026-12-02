@@ -653,3 +653,28 @@ def test_posts_that_are_not_json_are_refused(board_data, tmp_path, kind):
     finally:
         stop(server)
     assert results_path.read_text().startswith(before)
+
+
+def test_startup_message_points_presenter_mode_at_the_blackjack_page(tmp_path, monkeypatch, capsys):
+    # "/" is the home screen and ignores #presenter; presenter mode lives on /index.html
+    data_path = tmp_path / "demo_data.json"
+    data_path.write_text(json.dumps({"scenarios": []}))
+
+    class FakeServer:
+        class store:
+            @staticmethod
+            def board():
+                return {"visitors": 0}
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+        def server_close(self):
+            pass
+
+    monkeypatch.setattr(server_mod, "make_server", lambda *a, **k: FakeServer())
+    assert server_mod.main(["--port", "8123", "--data", str(data_path), "--results", str(tmp_path / "r.jsonl"),
+                            "--poker-data", str(tmp_path / "missing.json")]) == 0
+    out = capsys.readouterr().out
+    assert "http://localhost:8123/index.html#presenter" in out
+    assert "http://localhost:8123/#presenter" not in out
