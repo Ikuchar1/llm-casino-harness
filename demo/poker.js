@@ -114,6 +114,7 @@
   function startAttract() {
     newFlow();
     setMode("attract");
+    state.presenter = false; setPresenterUi(false);
     leaveOverlays(); hideCtas(); clearSpot();
     $("#chips").style.display = "none";
     setPips(null, null);
@@ -174,7 +175,8 @@
   async function playSpot(spot, k, n, g) {
     clearSpot();
     state.phase = "spot";
-    setPips(k, n, k);
+    if (state.presenter) setPips(null, null, "Presenter · Pick " + (spot.pick || k + 1) + " of " + n);
+    else setPips(k, n, k);
     renderSpot(spot);
     setMode("play");
     var button = await pressChip(spot, g);
@@ -393,10 +395,10 @@
   }
 
   // ---------- pips, buttons under the table ----------
-  /** Spot dots in the header; `cur` is the spot being played. */
+  /** Spot dots in the header; `cur` is the spot being played. With no total, a text label (or nothing). */
   function setPips(done, total, cur) {
     var p = $("#pips");
-    if (total == null) { p.innerHTML = ""; return; }
+    if (total == null) { p.innerHTML = cur ? "<em>" + esc(cur) + "</em>" : ""; return; }
     var html = "Spot ";
     for (var k = 0; k < total; k++) html += '<span class="' + (k < done ? "on" : k === cur ? "cur" : "") + '"></span>';
     html += '<em class="of">' + (cur + 1) + " of " + total + "</em>";
@@ -595,6 +597,55 @@
   }
   $("#againBtn").addEventListener("click", function (e) { e.stopPropagation(); startQuiz(lastDealUrl); });
 
+  // ---------- presenter mode: the 15 picks of docs/poker-presenter-picks.md, in order ----------
+  var PRESENTER_DEAL = "api/poker/deal?presenter=1";
+  function setPresenterUi(on) {
+    $("#presTag").classList.toggle("hide", !on);
+    $("#presSwitch").setAttribute("aria-checked", on ? "true" : "false");
+  }
+  function enterPresenter() {
+    state.presenter = true;
+    setPresenterUi(true);
+    startQuiz(PRESENTER_DEAL);
+  }
+  function exitPresenter() {
+    if (location.hash === "#presenter") history.replaceState(null, "", location.pathname + location.search);
+    startAttract();
+  }
+  function togglePresenter() { if (state.presenter) exitPresenter(); else enterPresenter(); }
+  window.addEventListener("hashchange", function () { if (location.hash === "#presenter" && !state.presenter) enterPresenter(); });
+
+  // ---------- operator settings: the gear (bottom-right) or Shift+Alt+S ----------
+  function settingsOpen() { return $("#settings").classList.contains("on"); }
+  function openSettings() {
+    $("#presSwitch").setAttribute("aria-checked", state.presenter ? "true" : "false");
+    $("#settings").classList.add("on"); $("#settingsCatch").classList.add("on");
+    $("#gearBtn").setAttribute("aria-expanded", "true");
+    $("#presSwitch").focus({ preventScroll: true });
+  }
+  function closeSettings() {
+    if (!settingsOpen()) return;
+    $("#settings").classList.remove("on"); $("#settingsCatch").classList.remove("on");
+    $("#gearBtn").setAttribute("aria-expanded", "false");
+    if ($("#settings").contains(document.activeElement)) document.activeElement.blur();
+  }
+  $("#gearBtn").addEventListener("click", function (e) { e.stopPropagation(); if (settingsOpen()) closeSettings(); else openSettings(); });
+  $("#settingsCatch").addEventListener("click", function (e) { e.stopPropagation(); closeSettings(); });
+  $("#settings").addEventListener("click", function (e) { e.stopPropagation(); });
+  $("#presSwitch").addEventListener("click", function () { closeSettings(); togglePresenter(); });
+  // runs before the page's own keys: Shift+Alt+S toggles the popup, Shift+Alt+P presenter mode;
+  // while the popup is open, Escape closes it and other keys stay in it
+  document.addEventListener("keydown", function (e) {
+    if (e.shiftKey && e.altKey && (e.code === "KeyS" || e.code === "KeyP")) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.code === "KeyP") { closeSettings(); togglePresenter(); } else if (settingsOpen()) closeSettings(); else openSettings();
+      return;
+    }
+    if (!settingsOpen()) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSettings(); return; }
+    e.stopPropagation();
+  }, true);
+
   // ---------- empty / error ----------
   function showEmpty(title, html) {
     newFlow();
@@ -648,7 +699,7 @@
   }
 
   // ---------- boot ----------
-  startAttract();
+  if (location.hash === "#presenter") enterPresenter(); else startAttract();
   setInterval(fetchBoard, BOARD_POLL_MS);
 
   // for the end-to-end check

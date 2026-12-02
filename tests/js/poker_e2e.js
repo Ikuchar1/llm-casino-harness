@@ -33,6 +33,8 @@ const OUT = opt("--out", fs.mkdtempSync(path.join(os.tmpdir(), "poker-e2e-")));
 const PY = opt("--python", [path.join(ROOT, ".venv", "bin", "python"), path.join(ROOT, "..", "..", "..", ".venv", "bin", "python")]
   .find((p) => fs.existsSync(p)) || "python3");
 const SIZES = opt("--sizes", "1280x720,1920x1080").split(",").map((s) => s.split("x").map(Number));
+// --only quiz | presenter runs one part (both by default)
+const ONLY = opt("--only", "");
 fs.mkdirSync(OUT, { recursive: true });
 
 const problems = [];
@@ -46,7 +48,9 @@ function freePort() {
 // One real pool spot per bot, chosen for the cases the page must handle.
 function fixture() {
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, "demo", "poker_data.json"), "utf8"));
-  const pool = data.spots.filter((s) => s.pool);
+  // the quiz pool leaves out the presenter picks, so the deal stays one known spot per bot
+  const pool = data.spots.filter((s) => s.pool && !s.presenter);
+  const picks = data.spots.filter((s) => s.presenter).map((s) => ({ ...JSON.parse(JSON.stringify(s)), pool: false }));
   const pick = (pred, what) => { const s = pool.find(pred); if (!s) throw new Error(`no pool spot ${what}`); return JSON.parse(JSON.stringify(s)); };
   const station = pick((s) => s.bot === "calling_station" && s.buttons.fold.action === null && s.buttons.call.label === "Check", "with nothing owed");
   const maniac = pick((s) => s.bot === "maniac" && s.buttons.raise.action === null && s.buttons.call.label === "Call", "with Raise disabled");
@@ -57,7 +61,7 @@ function fixture() {
   const words = (s) => [s.seats.coached.reasoning, s.seats.coached.recheck, ...(s.seats.coached.notes || [])].join(" ").length;
   const longest = pool.reduce((a, s) => (words(s) > words(a) ? s : a));
   for (const k of ["reasoning", "recheck", "notes"]) station.seats.coached[k] = JSON.parse(JSON.stringify(longest.seats.coached[k]));
-  return { ...data, spots: [station, maniac, rock] };
+  return { ...data, spots: [station, maniac, rock, ...picks] };
 }
 
 async function startServer() {
@@ -71,7 +75,7 @@ async function startServer() {
     "--poker-data", dataPath, "--poker-results", path.join(dir, "poker_visitor_results.jsonl")], { stdio: ["ignore", "pipe", "pipe"] });
   proc.stderr.on("data", () => {});
   for (let k = 0; k < 50; k++) {
-    try { const r = await fetch(`http://127.0.0.1:${port}/api/poker/board`); if (r.ok) return { proc, port, data, dir }; } catch (e) { /* not up yet */ }
+    try { const r = await fetch(`http://127.0.0.1:${port}/api/poker/board`); if (r.ok) return { proc, port, data, dir, results: path.join(dir, "poker_visitor_results.jsonl") }; } catch (e) { /* not up yet */ }
     await wait(100);
   }
   proc.kill(); throw new Error("demo server did not start");
@@ -80,7 +84,7 @@ async function startServer() {
 // The fixture spot whose hole cards the visitor holds.
 async function spotOnScreen(page, data) {
   const cards = await page.$$eval("#youCards .card", (els) => els.map((e) => e.dataset.card));
-  return data.spots.find((s) => s.view.hole_cards.join() === cards.join());
+  return data.spots.find((s) => s.pool && s.view.hole_cards.join() === cards.join());
 }
 
 // Everything on screen before the visitor answers; then a disabled button can't be pressed.
@@ -290,11 +294,68 @@ async function lostThenAttract(page, where, tap) {
 
 async function pokerBoard(port) { return (await fetch(`http://127.0.0.1:${port}/api/poker/board`)).json(); }
 
+// ---------- presenter mode ----------
+
+const presenterOn = (page) => page.evaluate(() => window.__poker.state.presenter);
+const pipsText = async (page) => (await page.locator("#pips").textContent()).replace(/\s+/g, " ").trim();
+
+// Open a fresh page with a controllable clock, so the reveals and the hold times can be run
+// through in an instant. Errors are collected like the quiz page's.
+async function presenterPage(browser, w, h, tag, url) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on("pageerror", (e) => problems.push(`${tag} presenter pageerror: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} presenter console: ${m.text()}`); });
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${tag} presenter: ${r.status()} ${r.url()}`); });
+  await page.clock.install({ time: Date.now() });
+  await page.goto(url);
+  return page;
+}
+
+// The settings gear opens the popup; its presenter switch turns presenter mode on.
+async function enterByToggle(page, where) {
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  const gear = page.locator("#gearBtn");
+  check((await gear.count()) === 1 && (await gear.isVisible()), `${where}: no settings gear`);
+  if (!(await gear.count())) return false;
+  await gear.click();
+  await wait(300);
+  check(await page.locator("#settings.on").isVisible(), `${where}: the gear did not open the settings popup`);
+  check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "false", `${where}: the presenter switch starts on`);
+  check((await page.evaluate(() => window.__poker.state.mode)) === "attract", `${where}: opening the settings started a quiz`);
+  await page.locator("#presSwitch").click();
+  await wait(300);
+  check(!(await page.locator("#settings.on").count()), `${where}: the settings popup stayed open after the switch`);
+  return true;
+}
+
+async function presenterChecks(browser, port, tag, w, h) {
+  // the toggle
+  let where = `${tag} presenter (toggle)`;
+  let page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
+  if (await enterByToggle(page, where)) {
+    await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
+      .catch(() => problems.push(`${where}: the switch did not start presenter mode`));
+    check(await page.locator("#presTag").isVisible(), `${where}: no presenter tag`);
+    check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "true", `${where}: the switch does not show on`);
+    check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
+  }
+  await page.close();
+  // the #presenter hash
+  where = `${tag} presenter (#presenter)`;
+  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html#presenter`);
+  await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: the page did not start in presenter mode`));
+  check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
+  await page.close();
+}
+
 async function run() {
   const { proc, port, data } = await startServer();
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
     for (const [w, h] of SIZES) {
+      if (ONLY !== "quiz") await presenterChecks(browser, port, `${w}x${h}`, w, h);
+      if (ONLY === "presenter") continue;
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       let serverFaults = false;   // while the test breaks the server on purpose, its errors are expected
