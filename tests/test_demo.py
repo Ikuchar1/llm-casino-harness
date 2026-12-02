@@ -389,10 +389,26 @@ def test_server_serves_the_page_but_not_the_results_file(board_data, tmp_path):
     data_path.write_text(json.dumps(board_data))
     server, base = start(data_path, tmp_path / "visitor_results.jsonl")
     try:
-        status, body = http(base + "/")
-        assert status == 200 and b"<title>" in body
+        status, body = http(base + "/index.html")
+        assert status == 200 and b'<script src="app.js">' in body
         assert http(base + "/visitor_results.jsonl")[0] == 404
         assert http(base + "/api/nothing")[0] == 404
+    finally:
+        stop(server)
+
+
+@pytest.mark.parametrize("path", ["/", "/?x=1"])
+def test_server_serves_the_home_screen_at_the_root(board_data, tmp_path, path):
+    data_path = tmp_path / "demo_data.json"
+    data_path.write_text(json.dumps(board_data))
+    server, base = start(data_path, tmp_path / "visitor_results.jsonl")
+    try:
+        status, body = http(base + path)
+        assert status == 200 and b'<script src="home.js">' in body
+        assert b"app.js" not in body and b"poker.js" not in body
+        request = urllib.request.Request(base + path, method="HEAD")
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            assert reply.status == 200 and int(reply.headers["Content-Length"]) == len(body)
     finally:
         stop(server)
 
@@ -402,8 +418,9 @@ def test_server_serves_the_svg_favicon_the_page_links(board_data, tmp_path):
     data_path.write_text(json.dumps(board_data))
     server, base = start(data_path, tmp_path / "visitor_results.jsonl")
     try:
-        page = http(base + "/")[1].decode()
-        assert '<link rel="icon" type="image/svg+xml" href="favicon.svg">' in page
+        for name in ("/", "/index.html", "/poker.html"):
+            page = http(base + name)[1].decode()
+            assert '<link rel="icon" type="image/svg+xml" href="favicon.svg">' in page, name
         with urllib.request.urlopen(base + "/favicon.svg", timeout=5) as reply:
             assert reply.status == 200
             assert reply.headers["Content-Type"].startswith("image/svg+xml")

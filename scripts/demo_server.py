@@ -4,7 +4,8 @@ Usage (from the repo root):
     .venv/bin/python scripts/demo_server.py            # http://localhost:8000
     .venv/bin/python scripts/demo_server.py --port 8080
 
-Serves demo/ (the page is demo/index.html) on localhost only, plus three endpoints:
+Serves demo/ on localhost only: "/" is the home screen (demo/home.html, pick a game),
+blackjack is /index.html and poker /poker.html. Plus three endpoints:
 
     POST /api/results   {"deals": [{"id": "hard16_vs_10", "action": "hit"}, ...]}
         One visitor's graded first decisions. The server re-grades each one against
@@ -424,8 +425,18 @@ class DemoHandler(SimpleHTTPRequestHandler):
         if self.path.startswith("/api/"):
             super().log_message(format, *args)
 
-    def do_GET(self) -> None:
+    # The site root is the home screen (pick a game); blackjack stays at /index.html.
+    HOME_PAGE = "/home.html"
+
+    def _route_home(self) -> str:
         path = self.path.split("?", 1)[0]
+        if path == "/":
+            self.path = self.HOME_PAGE
+            return self.HOME_PAGE
+        return path
+
+    def do_GET(self) -> None:
+        path = self._route_home()
         if path == "/api/board":
             return self._json(HTTPStatus.OK, self.store.board())
         if path in ("/api/poker/deal", "/api/poker/board"):
@@ -435,7 +446,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_HEAD(self) -> None:
-        path = self.path.split("?", 1)[0]
+        path = self._route_home()
         if path.startswith("/api/") or self._hidden():
             self.send_error(HTTPStatus.NOT_FOUND)
             return

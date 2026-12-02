@@ -196,7 +196,7 @@ async function settingsCheck(page, port, tag, first) {
   const isOpen = () => page.locator("#settings.on").count().then(Boolean);
   const mode = () => page.evaluate(() => window.__demo.state.mode);
   await page.goto("about:blank");
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(`http://127.0.0.1:${port}/index.html`);
   await page.waitForSelector("#attract:not(.hide)");
   await wait(1500);
 
@@ -433,14 +433,14 @@ async function run() {
       const blank = await browser.newPage({ viewport: { width: w, height: h } });
       blank.on("pageerror", (e) => problems.push(`${tag} (empty board) pageerror: ${e.message}`));
       await blank.route("**/api/board", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ visitors: 0, visitor: null, baseline: null, full: null }) }));
-      await blank.goto(`http://127.0.0.1:${port}/`);
+      await blank.goto(`http://127.0.0.1:${port}/index.html`);
       await blank.waitForSelector("#attract:not(.hide)");
       await wait(2500);
       await blank.screenshot({ path: path.join(OUT, `${tag}-0-attract-empty.png`) });
       if (!(await blank.locator("#attractBoard.zero .first").isVisible())) problems.push(`${tag}: empty board does not say "Be the first to play"`);
       await blank.close();
 
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(`http://127.0.0.1:${port}/index.html`);
       await page.waitForSelector("#attract:not(.hide)");
       await wait(3500);
       await page.screenshot({ path: path.join(OUT, `${tag}-1-attract.png`) });
@@ -645,7 +645,7 @@ async function run() {
 
       // #presenter hash on a fresh load opens the panel straight away
       await page.goto("about:blank");
-      await page.goto(`http://127.0.0.1:${port}/#presenter`);
+      await page.goto(`http://127.0.0.1:${port}/index.html#presenter`);
       await page.waitForSelector("#panel.on");
       const pending = await page.locator("#chart button.cell[disabled]").count();
       const cells = await page.locator("#chart button.cell").count();
