@@ -48,6 +48,10 @@ Coached AI is not always the better player. Against the maniac it folds too ofte
 - A settings toggle switches the poker page to presenter mode. It plays the 15 hand-picked spots in `demo/poker_presenter_spots.json` (5 per bot), using the same reveal. Presenter hands are not recorded to the live board.
 - The picks are an honest mix: Coached right because of its tools or notes (the main story), Coached over-folding to the maniac (a real failure), and some both-right and both-wrong spots. `docs/poker-presenter-picks.md` has the cards, reasoning quotes and a talking point for each.
 - There is no search and no random pick. If time is short, this is the first thing cut.
+- How to use it (built): on the poker page, the settings gear (bottom-right, or Shift+Alt+S) has a Presenter mode switch; Shift+Alt+P toggles it directly, and `poker.html#presenter` opens straight into it. The "Presenter" tag hangs under the game switcher, and the header reads "Presenter · Pick N of 15".
+- The picks play in order, 1 to 15, from `GET /api/poker/deal?presenter=1`. Each one has the same 4-step reveal. There is no Next countdown and no idle timeout, so the presenter taps **Next pick** (then **See the score**, **See every spot**).
+- After pick 15: the score and the 15-row results table, with **Start over** (pick 1 again) and **Exit presenter** (back to the visitor attract screen; the switch or Shift+Alt+P does the same at any time).
+- Nothing is recorded: the page never posts presenter answers (and the server refuses presenter spots anyway), so `demo/poker_visitor_results.jsonl` and the live board stay as they were.
 
 ## Build order
 
@@ -57,7 +61,7 @@ Each step is built test-first, by the same layers as blackjack: Python tests for
 2. **Server endpoints**: poker grading, the poker live board, and the poker results file.
 3. **Poker page**: quiz flow, reveal and results table, reusing the blackjack look.
 4. **Home screen**: two game halves, plus the game switcher in each game (done: Option C).
-5. **Presenter mode**: the 15 curated spots. It comes last so it can be cut.
+5. **Presenter mode**: the 15 curated spots. It comes last so it can be cut (done).
 
 ## Not doing (for now)
 

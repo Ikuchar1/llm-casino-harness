@@ -620,7 +620,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                          poker_data_path=args.poker_data, poker_results_path=args.poker_results)
     board = server.store.board()  # type: ignore[attr-defined]
     print(f"Demo at http://localhost:{args.port}/  ({board['visitors']} visitors so far, results in {args.results})")
-    print("Presenter mode: Shift+Alt+P on the page, or open http://localhost:%d/index.html#presenter" % args.port)
+    print("Presenter mode: Shift+Alt+P on the page, or open http://localhost:%d/index.html#presenter (blackjack)"
+          " or http://localhost:%d/poker.html#presenter (poker)" % (args.port, args.port))
     print("Settings (presenter toggle, reset the live board): gear in the bottom-right corner, or Shift+Alt+S")
     print("Ctrl+C to stop.", flush=True)
     try:

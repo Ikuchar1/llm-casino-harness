@@ -655,7 +655,7 @@ def test_posts_that_are_not_json_are_refused(board_data, tmp_path, kind):
     assert results_path.read_text().startswith(before)
 
 
-def test_startup_message_points_presenter_mode_at_the_blackjack_page(tmp_path, monkeypatch, capsys):
+def test_startup_message_points_presenter_mode_at_both_game_pages(tmp_path, monkeypatch, capsys):
     # "/" is the home screen and ignores #presenter; presenter mode lives on /index.html
     data_path = tmp_path / "demo_data.json"
     data_path.write_text(json.dumps({"scenarios": []}))
@@ -677,4 +677,5 @@ def test_startup_message_points_presenter_mode_at_the_blackjack_page(tmp_path, m
                             "--poker-data", str(tmp_path / "missing.json")]) == 0
     out = capsys.readouterr().out
     assert "http://localhost:8123/index.html#presenter" in out
+    assert "http://localhost:8123/poker.html#presenter" in out
     assert "http://localhost:8123/#presenter" not in out

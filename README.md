@@ -173,6 +173,8 @@ Poker spot quiz (same server; data from `.venv/bin/python scripts/export_poker_d
 
 If `poker_data.json` is missing the server still starts and the poker endpoints answer 503.
 
+Poker presenter mode: on the poker page, press **Shift+Alt+P**, use the presenter switch in the settings gear (bottom-right, or **Shift+Alt+S**), or open http://localhost:8000/poker.html#presenter. It plays the 15 picks of `docs/poker-presenter-picks.md` in order, with the header reading "Presenter · Pick N of 15" and the same 4-step reveal. Nothing moves on by itself: no countdown and no idle timeout, so tap **Next pick** when you are done talking. After pick 15 come the score and the results table; **Start over** plays the picks again from pick 1 and **Exit presenter** (or the switch, or Shift+Alt+P again) goes back to the visitor attract screen. Nothing is recorded: no results are posted and the live board does not change.
+
 Visitor results go to `demo/visitor_results.jsonl`; it and the reset archives are git-ignored and never served. A browser check of the whole flow (needs Playwright and Chrome):
 
 ```
