@@ -461,6 +461,36 @@ async function backToNormal(page, where) {
   await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
     .catch(() => problems.push(`${where}: a tap after exit did not start the visitor quiz`));
   check(!(await presenterOn(page)) && !/Presenter/.test(await pipsText(page)), `${where}: the visitor quiz after exit reads "${await pipsText(page)}"`);
+  await visitorQuizAfterExit(page, where);
+}
+
+// The visitor quiz after presenter mode is the normal one: the Next button counts down again, and the
+// end posts the 3 visitor answers once, none of them a presenter spot.
+async function visitorQuizAfterExit(page, where) {
+  const origin = new URL(page.url()).origin;
+  const presenterIds = new Set((await (await fetch(`${origin}/api/poker/deal?presenter=1`)).json()).spots.map((s) => s.id));
+  const posts = [];
+  const onReq = (r) => { if (r.method() === "POST" && r.url().includes("/api/poker/results")) posts.push(r.postDataJSON()); };
+  page.on("request", onReq);
+  for (let k = 0; k < 3; k++) {
+    const ok = await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 5000 })
+      .then(() => true, () => false);
+    if (!ok) { problems.push(`${where}: visitor spot ${k + 1} did not come up`); break; }
+    check(!(await presenterOn(page)), `${where}: visitor spot ${k + 1} is in presenter mode`);
+    await page.locator("#chips .chip:not(:disabled)").first().click();
+    await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 }).catch(() => problems.push(`${where}: no reveal on visitor spot ${k + 1}`));
+    for (let t = 0; t < 80 && (await page.evaluate(() => window.__poker.state.phase)) !== "done"; t++) await page.clock.runFor(250);
+    const cta = page.locator("#ctas .cta.timed");
+    check((await cta.count()) === 1, `${where}: visitor spot ${k + 1} Next button has no countdown`);
+    if (!(await cta.count())) break;
+    await cta.click();
+  }
+  await page.waitForSelector("#tally.on", { timeout: 5000 }).catch(() => problems.push(`${where}: no tally after the visitor quiz`));
+  await wait(500);
+  page.off("request", onReq);
+  check(posts.length === 1, `${where}: the visitor quiz sent ${posts.length} results posts`);
+  const answers = (posts[0] && posts[0].answers) || [];
+  check(answers.length === 3 && answers.every((a) => !presenterIds.has(a.spot_id)), `${where}: the visitor post holds ${JSON.stringify(answers)}`);
 }
 
 async function presenterChecks(browser, port, results, tag, w, h, shots, viaButton) {
