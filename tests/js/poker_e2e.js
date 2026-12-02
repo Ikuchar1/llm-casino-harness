@@ -591,6 +591,35 @@ async function boothChecks(browser, port, tag, w, h) {
   await page.clock.runFor(3000);
   check(!(await page.locator("#chips").isVisible()), `${where}: the chips show on the tally`);
   await page.close();
+
+  // walked away mid-quiz: once the clock passes the 2-minute idle limit, back to attract, nothing posted
+  where = `${tag} visitor idle mid-quiz`;
+  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
+  const idlePosts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/poker/results")) idlePosts.push(r.url()); });
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  await page.mouse.click(w / 2, h / 2);
+  await answerAndReveal(page, `${where} spot 1`);
+  await page.locator("#ctas .cta").click();
+  await page.waitForFunction(playing, null, { timeout: 5000 }).catch(() => problems.push(`${where}: spot 2 did not come up`));
+  await page.clock.runFor(121000);
+  await wait(300);
+  check((await page.evaluate(() => window.__poker.state.mode)) === "attract" && (await page.locator("#attract").isVisible()), `${where}: not back to attract after 121s`);
+  check(!idlePosts.length, `${where}: the abandoned quiz was posted`);
+  await page.close();
+
+  // presenter mode under the same fast-forward: never idles out, on a pick or after its reveal
+  where = `${tag} presenter idle`;
+  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html#presenter`);
+  await page.waitForFunction(playing, null, { timeout: 5000 }).catch(() => problems.push(`${where}: presenter mode did not start`));
+  await page.clock.runFor(121000);
+  let st = await page.evaluate(() => ({ mode: window.__poker.state.mode, presenter: window.__poker.state.presenter }));
+  check(st.mode === "play" && st.presenter && (await pipsText(page)) === "Presenter · Pick 1 of 15", `${where}: pick 1 left alone for 121s went to ${JSON.stringify(st)}`);
+  await answerAndReveal(page, where);
+  await page.clock.runFor(121000);
+  st = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase, presenter: window.__poker.state.presenter }));
+  check(st.mode === "reveal" && st.phase === "done" && st.presenter, `${where}: pick 1's reveal left alone for 121s went to ${JSON.stringify(st)}`);
+  await page.close();
 }
 
 async function run() {
