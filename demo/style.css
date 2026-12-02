@@ -372,6 +372,8 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 
 /* ---------- empty / error ---------- */
 .empty{position:absolute;inset:0;z-index:80;display:grid;place-items:center;text-align:center;background:rgba(5,6,4,.85)}
+/* a game that isn't ready has no way out but the switcher: keep the header above the overlay */
+#canvas[data-mode="empty"] header{z-index:81}
 .empty div{max-width:1200px}
 .empty h2{font-weight:400;font-variant:small-caps;letter-spacing:.2em;font-size:64px;color:var(--gold-2);margin-bottom:24px}
 .empty p{font-size:32px;line-height:1.5;color:var(--muted)}

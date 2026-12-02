@@ -13,6 +13,8 @@
 //   hand/spot dots (also in blackjack presenter mode); house goes home, the other segment opens
 //   the other game; leaving mid-hand / mid-quiz posts nothing; left idle, a game goes back to its
 //   own attract screen, not home.
+// not ready: with the poker API down (503) or the blackjack data missing, the game's "not ready"
+//   screen still leaves the switcher tappable, so the house goes back home.
 // Fails on any page error or console error. Screenshots go to --out.
 "use strict";
 const { spawn } = require("child_process");
@@ -200,6 +202,28 @@ async function gameScreens(page, port, files, tag, w, h) {
   await switcherLayout(page, "bj", `${tag} Blackjack presenter`, w, h);
 }
 
+// A game that can't load shows its "not ready" screen; the switcher must stay above it.
+// Own page (no error listeners): the 503s / 404 here are the point.
+async function notReadyScreens(browser, port, w, h) {
+  const tag = `${w}x${h}`;
+  for (const [game, block, pattern] of [["pk", "/api/poker/", "**/api/poker/**"], ["bj", "demo_data.json", "**/demo_data.json*"]]) {
+    const name = `${tag} ${GAMES[game].title} not ready`;
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.route(pattern, (r) => r.fulfill({ status: game === "pk" ? 503 : 404, contentType: "application/json", body: "{}" }));
+    await openHome(page, port).catch(() => {});
+    await page.mouse.click(game === "pk" ? w * 0.75 : w * 0.25, h / 2);
+    await page.waitForURL(`**${GAMES[game].url}`, { timeout: 5000 }).catch(() => problems.push(`${name}: the home half did not open the game`));
+    await wait(800);
+    if (game === "pk") { await page.mouse.click(w / 2, h / 2); }   // tap to start: the deal fails
+    await page.waitForFunction((k) => window[k] && window[k].state.mode === "empty", GAMES[game].hook, { timeout: 8000 })
+      .catch(() => problems.push(`${name}: the "not ready" screen did not show`));
+    await page.screenshot({ path: path.join(OUT, `${tag}-${game}-not-ready.png`) });
+    await page.locator("header .gameswitch a.home").click({ timeout: 3000 }).catch(() => problems.push(`${name}: the house button cannot be tapped`));
+    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 3000 }).catch(() => problems.push(`${name}: the house button went to ${page.url()}`));
+    await page.close();
+  }
+}
+
 async function run() {
   const { proc, port, files } = await startServer();
   await seedBoards(port);
@@ -214,6 +238,7 @@ async function run() {
       await homeScreen(page, port, tag, w, h);
       await gameScreens(page, port, files, tag, w, h);
       await page.close();
+      await notReadyScreens(browser, port, w, h);
     }
   } finally {
     await browser.close();
