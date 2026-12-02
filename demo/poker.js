@@ -277,11 +277,25 @@
       var d = spot.buttons[b.dataset.btn];
       b.classList.remove("pressed");
       b.classList.toggle("off", !d.enabled);
-      b.disabled = !d.enabled;
+      b.disabled = true;   // armed below
       b.innerHTML = "<span>" + esc(d.label) + (d.enabled && d.amount ? "<small>" + d.amount + "</small>" : "") + "</span>";
     });
+    armChips(spot);
     $("#chips").style.display = "flex";
     $("#yourMove").classList.add("on");
+  }
+
+  // A new spot's chips take taps only after CHIP_ARM_MS: the chips sit where the "Next" button
+  // was, so the second tap of a double tap on "Next" would otherwise answer the new spot.
+  // While they wait they keep their normal look (#chips.arming).
+  var CHIP_ARM_MS = 400, armTimer = null;
+  function armChips(spot) {
+    clearTimeout(armTimer);
+    $("#chips").classList.add("arming");
+    armTimer = setTimeout(function () {
+      $("#chips").classList.remove("arming");
+      $$("#chips .chip").forEach(function (b) { b.disabled = !spot.buttons[b.dataset.btn].enabled; });
+    }, CHIP_ARM_MS);
   }
 
   /** Resolve with the pressed button's name. Disabled buttons never resolve. */
@@ -313,6 +327,7 @@
 
   function clearSpot() {
     chipResolve = null;
+    clearTimeout(armTimer); $("#chips").classList.remove("arming");
     ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
     $("#oppName").textContent = "Opponent";
     $("#oppName").classList.remove("named");

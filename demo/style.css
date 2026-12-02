@@ -583,6 +583,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .chip span{display:flex;align-items:center;justify-content:center}
 #canvas.pk .chip.pressed:disabled{opacity:1;filter:none;box-shadow:0 0 0 4px rgba(0,0,0,.35),0 0 0 10px var(--you),0 0 40px 8px rgba(42,120,214,.7),0 18px 26px rgba(0,0,0,.6),inset 0 0 0 14px var(--chip)}
 #canvas.pk .chip.off:disabled{opacity:.18;filter:grayscale(1)}
+#canvas.pk #chips.arming .chip:not(.off):disabled{opacity:1;filter:none}
 #canvas.pk .chip.off span{text-decoration:line-through;text-decoration-thickness:3px}
 /* the countdown ring stops while the visitor reads the Coached box */
 #canvas.pk .cta.timed.paused .ring .prog{animation-play-state:paused}

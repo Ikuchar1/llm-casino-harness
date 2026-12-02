@@ -34,7 +34,7 @@ const SHOTS = opt("--shots", OUT);   // where the presenter screenshots go
 const PY = opt("--python", [path.join(ROOT, ".venv", "bin", "python"), path.join(ROOT, "..", "..", "..", ".venv", "bin", "python")]
   .find((p) => fs.existsSync(p)) || "python3");
 const SIZES = opt("--sizes", "1280x720,1920x1080").split(",").map((s) => s.split("x").map(Number));
-// --only quiz | presenter runs one part (both by default)
+// --only quiz | presenter | booth runs one part (all by default)
 const ONLY = opt("--only", "");
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -543,13 +543,54 @@ async function presenterChecks(browser, port, results, tag, w, h, shots, viaButt
   await page.close();
 }
 
+// ---------- booth robustness: double taps, the tally, idle ----------
+
+const playing = () => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)");
+
+// Answer the spot on screen and run its reveal to the end; returns the Next button's box.
+async function answerAndReveal(page, where) {
+  await page.waitForFunction(playing, null, { timeout: 5000 }).catch(() => problems.push(`${where}: the spot did not come up`));
+  await page.locator("#chips .chip:not(:disabled)").first().click();
+  await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 }).catch(() => problems.push(`${where}: no reveal`));
+  for (let t = 0; t < 80 && (await page.evaluate(() => window.__poker.state.phase)) !== "done"; t++) await page.clock.runFor(250);
+  return page.locator("#ctas .cta").boundingBox();
+}
+
+async function boothChecks(browser, port, tag, w, h) {
+  // a double tap on "Next spot": the second tap lands where Raise now is, and must not answer the new spot
+  let where = `${tag} double tap on Next`;
+  let page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
+  const reveals = [], posts = [];
+  page.on("request", (r) => {
+    if (r.method() !== "POST") return;
+    if (r.url().includes("/api/poker/reveal")) reveals.push(r.postDataJSON());
+    if (r.url().includes("/api/poker/results")) posts.push(r.postDataJSON());
+  });
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  await page.mouse.click(w / 2, h / 2);
+  await page.waitForFunction(playing, null, { timeout: 5000 }).catch(() => problems.push(`${where}: the quiz did not start`));
+  const raise = await page.locator('#chips .chip[data-btn="raise"]').boundingBox();
+  const next = await answerAndReveal(page, where);
+  if (raise && next) {
+    const n0 = reveals.length;
+    await page.mouse.click(next.x + 60, next.y + next.height / 2);
+    await wait(100);
+    await page.mouse.click(raise.x + raise.width / 2, raise.y + raise.height / 2);
+    await wait(500);
+    const st = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase }));
+    check(st.mode === "play" && reveals.length === n0, `${where}: the second tap answered spot 2 (${JSON.stringify(st)}, reveal posts ${JSON.stringify(reveals.slice(n0))})`);
+  } else problems.push(`${where}: no Raise or Next button to tap`);
+  await page.close();
+}
+
 async function run() {
   const { proc, port, data, results } = await startServer();
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
     for (const [w, h] of SIZES) {
-      if (ONLY !== "quiz") await presenterChecks(browser, port, results, `${w}x${h}`, w, h, SHOTS, w >= 1920);
-      if (ONLY === "presenter") continue;
+      if (!ONLY || ONLY === "presenter") await presenterChecks(browser, port, results, `${w}x${h}`, w, h, SHOTS, w >= 1920);
+      if (!ONLY || ONLY === "booth") await boothChecks(browser, port, `${w}x${h}`, w, h);
+      if (ONLY === "presenter" || ONLY === "booth") continue;
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       let serverFaults = false;   // while the test breaks the server on purpose, its errors are expected
