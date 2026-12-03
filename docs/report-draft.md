@@ -60,7 +60,9 @@ All final runs ran on HCC's Swan cluster (ADR 0002): partition `gpu` with constr
 - *Speed:* about 2.3 s per blackjack decision on HCC, against 3.7 s on a Mac.
 - *Repeatability:* temperature 0 is not fully deterministic across machines. On 22 comparable decisions, the Mac and HCC chose a different first action 9 times, and only 1 of 22 replies was byte-identical. Two HCC runs of the same 27 prompts gave 27 identical replies.
 
-For this reason we never mix Mac results, including Milestone 2, with HCC results. [TODO: total GPU-hours used, not recorded in one place.]
+For this reason we never mix Mac results, including Milestone 2, with HCC results.
+
+The 56 final runs took 153.7 GPU-hours in total (one P100 per job; summed from each run's `metadata.json` start and end times): poker 131.6 h (7b 47.4, 14b 84.2) and blackjack 22.1 h (7b 6.8, 14b 15.3). This excludes queue time, model loading, pilots and analysis.
 
 ### 3.2 Blackjack
 
@@ -156,10 +158,10 @@ With this design, a note's status depends on counts, not on the model's opinion.
   - *PFR*: the preflop raise rate.
 - **Memory reads:**
   - *Correct read:* the share of the model's decisions where the current notes hold at least one CONFIRMED hypothesis citing a key that matches the bot's real habit (`analysis/poker_memory_metrics.py`, `correct_read_rate`).
-  - *Contradicted:* the share of reads, counted at every rewrite (up to 3 per rewrite), where the model's own logged text points the opposite way from that read's evidence. A keyword polarity heuristic judges this.
-  - *Lock-in:* a read the notes keep holding while its own tally has more evidence against it than for it, measured in hands until the read is dropped or revised.
+  - *Contradicted:* the share of classified reads (reads where both the text and the evidence have a direction), counted at every rewrite (up to 3 per rewrite), where the model's own logged text points the opposite way from that read's evidence. A keyword polarity heuristic judges this.
+  - *Lock-in:* a read the notes keep holding while its own tally has more evidence against it than for it, measured in hands from the first rewrite where its tally turned against it until the read is dropped or revised; a read still held at the end is censored.
 
-The exploit-spot thresholds are our own choices (`docs/methods-record.md`, metrics rows). The station and rock rules were set in `poker-metrics-v2` before any HCC data existed. The maniac rule changed once, in `poker-metrics-v3` (2026-11-30), so that folding a hand below 0.30 equity to a large bet counts as right. [TODO: confirm whether any HCC poker results had been seen before the v3 change.]
+The exploit-spot thresholds are our own choices (`docs/methods-record.md`, metrics rows). The station and rock rules were set in `poker-metrics-v2` after the Mac pilot and before any HCC data existed. The maniac rule changed once, in `poker-metrics-v3`, after Mac pilot 2, so that folding a hand below 0.30 equity to a large bet counts as right. v3 was committed at 11:58 on 2026-11-30; the first HCC poker run started at 12:59 that day, so no HCC poker run had started before the last metric rule was fixed.
 
 The primary measure for poker is exploit rate, not bb/100. At 1,000 hands, bb/100 is too noisy to separate setups reliably (Section 5.2.5).
 
@@ -370,7 +372,7 @@ Memory also raised preflop opens against the control bot (Section 5.2.6), which 
 | 14b plain | +38.0 | +15.7 | +22.3 |
 | 14b tools | +22.2 | +4.9 | +17.3 |
 
-This is a rough comparison across different matches, not a test. It suggests the 14b rock gain is mostly specific to the rock, while the 7b gain could be general aggression.
+This is a rough comparison across different matches, not a test. The two rates also count different spots: against the rock every open is from the button (500 spots); against the control it also counts big-blind raises after a limp (972 spots). And 7b plain against the rock was already near its ceiling (86.4%). It suggests the 14b rock gain is mostly specific to the rock, while the 7b gain could be general aggression.
 
 The other half of the rock exploit, folding to its bets with weak hands, did not improve. Fold-to-bet against the rock fell in every comparison:
 
@@ -395,11 +397,11 @@ The 14b tools+memory model did call down more on the river (25/40, 62.5% → 23/
 - 14b plain: 15.4% → 18.6%, +3.2 [+1.2, +5.1].
 - 14b tools: 3.2% → 6.8%, +3.6 [+2.4, +4.8].
 
-The bluff rate rose by a similar amount against the control bot (Section 5.2.6), so this may be a general effect of having notes rather than a response to the station. Bluffing a bot that never folds is a pure loss, which is why the station exploit rate fell for 7b. For 14b, value betting also rose (plain 69.6% → 83.1%, +13.5 [+10.0, +17.0]; tools 79.8% → 90.6%, +10.8 [+7.5, +14.0]). That roughly cancelled the extra bluffs in the exploit rate.
+The bluff rate also rose against the control bot in all four setups (+1.1 to +3.9; not significant for 14b with tools; Section 5.2.6), so this may be a general effect of having notes rather than a response to the station. Bluffing a bot that never folds is a pure loss, which is why the station exploit rate fell for 7b. For 14b, value betting also rose (plain 69.6% → 83.1%, +13.5 [+10.0, +17.0]; tools 79.8% → 90.6%, +10.8 [+7.5, +14.0]). That roughly cancelled the extra bluffs in the exploit rate.
 
 #### 5.2.3 Tools versus memory
 
-Tools usually change the exploit rate more than memory does, but not always for the better. In 4 of 6 bot-model cells, the plain → tools change is larger than the tools → tools+memory change (3 of 6 against plain → memory). These comparisons read across rows of the tables above. We did not run a paired test of plain against tools, so they are descriptive only.
+Tools often change the exploit rate more than memory does, but not always for the better. In 4 of 6 bot-model cells (one by 0.5 points) the plain → tools change is larger than the tools → tools+memory change, and in 3 of 6 it is larger than the plain → memory change. These comparisons read across rows of the tables above. We did not run a paired test of plain against tools, so they are descriptive only.
 
 - *Station:* tools raise the exploit rate (7b 67.0% → 81.0%; 14b 66.7% → 83.3%).
 - *Maniac:* tools lower it (7b 91.0% → 51.3%; 14b 76.4% → 68.8%).
@@ -412,7 +414,7 @@ The tools also make the model much tighter. VPIP falls from 96.4–98.8% (7b pla
 Source: `results/headline/headline.md`.
 
 - *Correct read:* the share of decisions made while the notes held a CONFIRMED hypothesis matching the bot's real habit.
-- *Contradicted:* the share of reads, counted at every rewrite, where the model's own logged text pointed against that read's evidence. Each rewrite holds up to 3 reads, so the denominators below are read counts, not rewrite counts (each match has 200 rewrites).
+- *Contradicted:* the share of reads, counted at every rewrite, where the model's own logged text pointed against that read's evidence. Each rewrite holds up to 3 reads, so the denominators below are classified-read counts, not rewrite counts (each match has 200 rewrites).
 
 | Model | Setup | Bot | Correct read | Contradicted |
 |---|---|---|---|---|
@@ -442,7 +444,9 @@ Even so, the gap between notes and play is large.
 - *Maniac:* the 14b model had a correct read on 99.3% of decisions (plain) and still folded more than before.
 - *Station:* all four setups had correct reads above 99%, and every one of them bluffed more.
 
-Memory reliably put the right habit in the prompt; play followed it only in part, at both model sizes. [TODO: control-bot CONFIRMED-read counts are not in the headline table; add them if the text needs them.]
+Memory reliably put the right habit in the prompt; play followed it only in part, at both model sizes.
+
+The control bot has no true habit, so it has no correct-read rate. The notes still held some CONFIRMED read for most decisions against it: 92.8% (7b memory), 31.1% (7b tools+memory), 98.4% (14b memory) and 99.1% (14b tools+memory), computed from each run's `memory.jsonl` and `decisions.jsonl`. The most-held keys were `faced_bet.continue.flop` (7b memory), `preflop.no_raise` (14b memory) and `faced_bet.continue` (14b tools+memory).
 
 Figure: `results/poker/figures/memory_timeline.png`.
 
@@ -454,7 +458,7 @@ Sources: `results/poker/summary.csv`, `results/poker/tools/summary.csv`, and the
 
 | Setup | Station | Maniac | Rock | Control | VPIP % (range over bots) |
 |---|---|---|---|---|---|
-| plain | 310 [186, 433] | −1249 [−1584, −914] | −166 [−305, −28] | −1697 [−1936, −1458] | 96.4–98.8 |
+| plain | 310 [186, 433] | −1249 [−1584, −913] | −166 [−305, −28] | −1697 [−1936, −1458] | 96.4–98.8 |
 | memory | 23 [−74, 120] | −1360 [−1683, −1038] | −80 [−204, 44] | −1850 [−2065, −1635] | 99.3–99.6 |
 | tools | 222 [113, 331] | −164 [−410, 82] | 23 [1, 44] | −831 [−1043, −619] | 43.6–61.8 |
 | tools+memory | 435 [299, 572] | 138 [−151, 426] | −73 [−137, −8] | −1059 [−1271, −846] | 56.1–74.0 |
@@ -487,7 +491,7 @@ The CIs here are wide. We planned for bb/100 noise of about ±80 at 1,000 hands 
 
 Plain 7b plays nearly every hand and raises most of them (VPIP 96.4–99.6%, PFR 87.3–98.6% across plain and memory). It loses heavily to the maniac and the control bot. Tools cut 7b's VPIP to 43.6–61.8% and cut its loss to the control bot by about half (−1697 → −831).
 
-In chips, tools+memory has the highest point estimate against the station and the maniac for both models. Against the rock and the control bot, tools alone is as good or better. For 14b, both tools and tools+memory have positive point estimates against all three leak bots (tools: +237, +193, +7; tools+memory: +427, +377, +44), but the tools+memory CI against the rock includes zero ([−1, 89]).
+In chips, tools+memory has the highest point estimate against the station and the maniac for both models. Against the control bot, and against the rock for 7b, tools alone is as good or better. Against the rock for 14b, tools+memory is higher (44 against 7; difference +37 [−1, 82], p 0.056). For 14b, both tools and tools+memory have positive point estimates against all three leak bots (tools: +237, +193, +7; tools+memory: +427, +377, +44), but the tools+memory CI against the rock includes zero ([−1, 89]).
 
 Fallback (unreadable reply) rates were at most 0.1% (7b memory vs the station: 4 of 3,987 decisions).
 
@@ -533,7 +537,7 @@ Only one control match showed lock-in (Section 4.2): 7b tools+memory, 1 read, he
 3. *Self-check (RQ3):* alone, at most about 2 points. For 14b, combined with rules and tool, it added about 7 points.
 4. *Model size (RQ4):* the effects differ by model, but we answer this descriptively; we did not run a model-by-configuration interaction test.
 5. *Memory and exploitation (RQ5):* memory raised the exploit rate against the rock in all four comparisons and against the maniac for 7b. It lowered it against the station for 7b and against the maniac for 14b.
-6. *Memory with tools (RQ6):* the pattern by bot is similar with and without tools. The one large difference is the 7b maniac (+1.6 plain, +13.8 with tools).
+6. *Memory with tools (RQ6):* the pattern by bot is similar with and without tools. The largest difference is the 7b maniac (+1.6 plain, +13.8 with tools); the 14b rock gain is also smaller with tools (+18.6 against +27.7).
 7. *Notes versus play (RQ7):* the notes were almost always right, but play followed them only in part.
 
 **Blackjack: the right help depends on the model.** The 7b model gains most from numbers (the probability tool). The 14b model gains most from rules (the strategy principles). Rules helped 14b far more than 7b (+18.5 against +6.5 on dealt hands). One possible explanation is that the larger model applies written rules more reliably; we did not test this directly. The coverage split fits that reading:
@@ -548,15 +552,15 @@ On uncovered cells, accuracy fell in every configuration with the probability to
 **Poker: information given versus information used.** Memory reliably put the right habit in the prompt: the notes held a correct confirmed read on 97.4–99.5% of decisions in 11 of 12 leak-bot matches. Play followed the notes only in part.
 
 - Against the rock, memory raised preflop opens but did not increase folding to the rock's bets.
-- Against the station, the model bluffed more, which is the wrong move. The bluff rate rose about as much against the control bot, so this may be a general effect of having notes.
+- Against the station, the model bluffed more, which is the wrong move. The bluff rate also rose against the control bot in all four setups (+1.1 to +3.9), so this may be a general effect of having notes.
 - Against the maniac, the 14b model folded more after its notes said the maniac bets everything.
-- The clearest case where memory worked is 7b with tools against the maniac: fold-to-bet fell from 49.1% to 35.7% and the exploit rate rose by 13.8 points.
+- The largest exploit gains were against the rock for 14b (+27.7 and +18.6), and they mostly survive subtracting the control. 7b with tools also gained against the maniac (+13.8; fold-to-bet 49.1% → 35.7%), though its fold-to-bet fell against the control bot too (−7.9 [−10.8, −5.1]), so part of that drop may be general.
 
-Some of the memory effect may not be about the bot at all. Memory raised preflop opens and bluffs against the control bot too. Once the control gain is subtracted, most of the 14b rock gain remains, but little of the 7b gain does (Section 5.2.2).
+Some of the memory effect may not be about the bot at all. Memory raised preflop opens and bluffs against the control bot too. Once the control gain is subtracted, most of the 14b rock gain remains, but less than half of the 7b plain gain (4.9 of 12.2) and none of the 7b tools gain does (Section 5.2.2).
 
 **Model size.** The 14b model is better at blackjack in every configuration and gains more from the strategy rules. In poker, scale is not a clean win. 14b gains more from memory against the rock (+27.7 against +11.7, plain), but it is also the only model that memory hurts against the maniac. The 14b model's own text contradicted the evidence less often (0% in 7 of 8 memory matches, against 1.3–32.4% of reads for 7b), yet its play against the maniac still went the wrong way.
 
-**Tools versus memory.** In poker, tools usually changed the exploit rate more than memory did (4 of 6 bot-model cells, against the tools → tools+memory change). Tools made both models much tighter and roughly halved 7b's loss to the control bot. Tighter play meant fewer weak-hand bets against the station but more folds against the maniac. No setup beat all three leak bots by a clear margin.
+**Tools versus memory.** In poker, tools often changed the exploit rate more than memory did (4 of 6 bot-model cells against the tools → tools+memory change, one of them by 0.5 points; 3 of 6 against plain → memory). Tools made both models much tighter and roughly halved 7b's loss to the control bot. Tighter play meant fewer weak-hand bets against the station but more folds against the maniac. No setup beat all three leak bots by a clear margin.
 
 **Related findings.** Other work reports that memory effects in poker depend on the model (Poker Arena, arXiv 2606.13815), and that LLM opponent models can lock on to early beliefs (DERELAB, arXiv 2608.30413). With count-based gating we saw almost no lock-in; we did not run without gating, so we cannot say the gating caused this. [TODO: tie to the Related Work section once merged.]
 
@@ -571,7 +575,7 @@ Some of the memory effect may not be about the bot at all. Memory raised preflop
 - **Exploit spots depend on the model's own play.** Which spots occur, and how many, depends on what the model did earlier in the hand. Two setups can be scored on different sets of spots.
 - **One run per configuration.** Each configuration-model pair ran once. We have no run-to-run spread.
 - **One prompt wording.** Each harness part has one prompt wording. Other wordings could give different results.
-- **Exploit thresholds are our choices.** The cutoffs (0.30, 0.40–0.65, 0.60) are ours. The station and rock rules were fixed before any HCC data existed; the maniac rule changed once (Section 4.2).
+- **Exploit thresholds are our choices.** The cutoffs (0.30, 0.40–0.65, 0.60) are ours. All rules were fixed after the Mac pilots and before the first HCC poker run; the maniac rule changed once (Section 4.2).
 - **Blackjack has no Strat+Self configuration**, so we cannot separate the rules' and the tool's role in the 14b self-check gain.
 
 **Measurement.**
@@ -583,7 +587,7 @@ Some of the memory effect may not be about the bot at all. Memory raised preflop
 - **Poker equity ignores the opponent's range.** Both the equity tool and the exploit-rate scoring compute equity against a random hand, not against the hands the bot actually plays. Against the rock, whose bets mean strong hands, this overstates the model's equity.
 - **The memory-read measure is generous.** The harness sets CONFIRMED status from counts, so a high correct-read rate partly reflects the harness, not the model.
 - **The final memory rewrite is never used.** The last rewrite in each match comes after the last decision.
-- **"Clamped" has two meanings in the logs.** [TODO: say which meaning `fallback_clamp.png` shows.]
+- **"Clamped" has two meanings in the logs.** In `fallback_clamp.png` it means the engine adjusted a chosen raise to a legal size (or turned it into a call when no raise was legal). The parser's separate "clamped" status, an off-menu raise mapped to a menu raise, is not in that figure.
 - **bb/100 is noisy.** At 1,000 hands, per-run CIs reach about ±335 bb/100, much wider than the ±80 we planned for. We did not use variance reduction such as AIVAT, so we treat exploit rate as primary and bb/100 as secondary.
 - **No strong-opponent test.** We planned a match against Slumbot, a public heads-up poker bot (plan decision 11), but did not run it.
 - **Several tests are not corrected** for multiple comparisons: the control-bot tests, the habit metrics and bb/100.
@@ -596,7 +600,7 @@ The harness matters, but which part matters depends on the model and the game.
 
 In blackjack, the exact probability tool helped the 7B model most (+11.9 points on dealt hands). Written strategy rules helped the 14B model most (+18.5). The 14B model's self-check added real gains only in combination with the rules and tool. The gains came on the cells the rules covered. On uncovered cells, accuracy fell with the probability tool, and also with the rules alone for 14B; one reading is that the tool pushes the model toward avoiding busts.
 
-In poker, opponent memory produced notes that were almost always right, but play followed them only in part. Memory raised both models' preflop opens against a tight opponent, though part of that rise also appeared against the control bot. It did not raise folding to that opponent's bets, and it went with more bluffing against a player who never folds. It worked best for the 7B model with tools against the maniac (+13.8 points). For the 14B model, it made play against the maniac worse.
+In poker, opponent memory produced notes that were almost always right, but play followed them only in part. Memory raised both models' preflop opens against a tight opponent, though part of that rise (for 7B with tools, all of it) also appeared against the control bot. It did not raise folding to that opponent's bets, and it went with more bluffing against a player who never folds. Its largest exploit gains were against the rock for 14B (+27.7 and +18.6). For 7B with tools it also helped against the maniac (+13.8), though fold-to-bet fell against the control bot too (−7.9). For the 14B model, it made play against the maniac worse.
 
 For small models, giving the right information was easier than getting the model to use it. Future work could add a placebo-memory condition, test the poker tools one at a time, try a per-action EV tool in blackjack and range-aware equity in poker, and use larger or different model families.
 
