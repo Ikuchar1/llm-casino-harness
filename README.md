@@ -144,25 +144,33 @@ Presentation numbers and slide charts, read from the blackjack report and the po
 
 "Can you beat the AI?" is a blackjack table for visitors. They play 3 deals, then see their first moves next to the Plain AI (baseline) and Coached AI (full harness) Seats (qwen2.5:7b, which played these exact hands earlier) and basic strategy.
 
-1. Export the agents' answers from the two scenario runs into `demo/demo_data.json`:
+Running it at the booth: see the operator run-of-show in [`docs/booth-checklist.md`](docs/booth-checklist.md).
+
+The demo lives on branch `worktree-ablation-phase` until it is merged to `main` (`main` has no `demo/` folder yet), so clone that branch:
+
+```
+git clone -b worktree-ablation-phase <repo-url>
+```
+
+1. Export the agents' answers into `demo/demo_data.json`. **Already done; only re-run if you regenerate the runs.** The committed file holds all 330 deals; the source runs (`runs/mac_demo_*`) are git-ignored, so on a fresh clone the export finds 0 ready deals and refuses to write (`--force` overrides).
 
    ```
    .venv/bin/python scripts/export_demo_data.py
    ```
 
-   Deals the Full harness has not answered yet are left out of play. Re-run the export when `runs/mac_demo_scenarios_prob_strat_self` finishes; the server picks up the new file without a restart.
-
-2. Start the server (Python standard library only):
+2. Start the server. It uses the Python standard library only, so a plain `python3` is enough (no venv or `pip install` needed):
 
    ```
-   .venv/bin/python scripts/demo_server.py
+   python3 scripts/demo_server.py
    ```
 
-3. Open http://localhost:8000. That is the home screen: two halves, Blackjack and Poker, each with its live board; a tap on a half opens that game. Blackjack is at `/index.html`, poker at `/poker.html`. On every game screen the top-left switcher (house · Blackjack · Poker) goes home or straight to the other game; leaving mid-game posts nothing. Each game stays on its own screen: after about 30 seconds idle it falls back to that game's attract screen, not home.
+   A busy port prints `Port 8000 is busy` with the `lsof` command that finds the old server. For a second device (a tablet as the kiosk), start it with `--host 0.0.0.0` and open the LAN URL it prints.
+
+3. Open http://localhost:8000. That is the home screen: two halves, Blackjack and Poker, each with its live board; a tap on a half opens that game. Blackjack is at `/index.html`, poker at `/poker.html`. On every game screen the top-left switcher (house · Blackjack · Poker) goes home or straight to the other game; leaving mid-game posts nothing. Each game stays on its own screen and falls back to that game's attract screen (not home) after 30 seconds idle on the results screen, or 120 seconds idle mid-hand or mid-spot.
 
 Presenter mode: press **Shift+Alt+P** (or open http://localhost:8000/index.html#presenter). You pick deals from a search box or the strategy chart, play as many as you like, then press See results. Presenter hands are not posted to the live board.
 
-Settings: a faint gear in the bottom-right corner (or **Shift+Alt+S**) opens a small popup with a Presenter mode switch and **Reset live board** (tap it twice). A reset deletes nothing: the server renames `demo/visitor_results.jsonl` to `demo/visitor_results.<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename (or concatenate) the archive back to `visitor_results.jsonl`.
+Settings: press and hold the faint gear in the bottom-right corner for about 1.5 seconds (a tap does nothing, so visitors cannot open it), or press **Shift+Alt+S**, to open a small popup with a Presenter mode switch and **Reset live board** (tap it twice). A reset deletes nothing: the server renames `demo/visitor_results.jsonl` to `demo/visitor_results.<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename (or concatenate) the archive back to `visitor_results.jsonl`.
 
 Poker spot quiz (same server; data from `.venv/bin/python scripts/export_poker_demo_data.py` → `demo/poker_data.json`, which holds the answers and is never served as a file). The page uses these endpoints; spot ids are opaque hashes so the page cannot tell the bot before the reveal:
 
@@ -173,7 +181,7 @@ Poker spot quiz (same server; data from `.venv/bin/python scripts/export_poker_d
 
 If `poker_data.json` is missing the server still starts and the poker endpoints answer 503.
 
-Poker presenter mode: on the poker page, press **Shift+Alt+P**, use the presenter switch in the settings gear (bottom-right, or **Shift+Alt+S**), or open http://localhost:8000/poker.html#presenter. It plays the 15 picks of `docs/poker-presenter-picks.md` in order, with the header reading "Presenter · Pick N of 15" and the same 4-step reveal. Nothing moves on by itself: no countdown and no idle timeout, so tap **Next pick** when you are done talking. After pick 15 come the score and the results table; **Start over** plays the picks again from pick 1 and **Exit presenter** (or the switch, or Shift+Alt+P again) goes back to the visitor attract screen. Nothing is recorded: no results are posted and the live board does not change.
+Poker presenter mode: on the poker page, press **Shift+Alt+P**, use the presenter switch in the settings popup (hold the bottom-right gear about 1.5 seconds, or **Shift+Alt+S**), or open http://localhost:8000/poker.html#presenter. It plays the 15 picks of `docs/poker-presenter-picks.md` in order, with the header reading "Presenter · Pick N of 15" and the same 4-step reveal. Nothing moves on by itself: no countdown and no idle timeout, so tap **Next pick** when you are done talking. After pick 15 come the score and the results table; **Start over** plays the picks again from pick 1 and **Exit presenter** (or the switch, or Shift+Alt+P again) goes back to the visitor attract screen. Nothing is recorded: no results are posted and the live board does not change.
 
 Visitor results go to `demo/visitor_results.jsonl`; it and the reset archives are git-ignored and never served. A browser check of the whole flow (needs Playwright and Chrome):
 
