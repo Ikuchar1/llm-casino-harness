@@ -168,3 +168,5 @@ NODE_PATH=<node_modules with playwright> node tests/js/demo_e2e.js --out /tmp/de
 NODE_PATH=<node_modules with playwright> node tests/js/poker_e2e.js --out /tmp/poker-shots
 NODE_PATH=<node_modules with playwright> node tests/js/home_e2e.js --out /tmp/home-shots
 ```
+
+To regenerate the README screenshots (`docs/images/ui-*.png`, fresh empty results files, so no visitor data): `NODE_PATH=<node_modules with playwright> node scripts/capture_ui_screenshots.js`.

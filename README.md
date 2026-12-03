@@ -124,11 +124,11 @@ Experiment results only, from [docs/results-summary.md](docs/results-summary.md)
 | `agent/` | Blackjack LLM player: prompt, parser, Ollama client, harness configs, run logging |
 | `poker/` | Heads-up poker on PokerKit: leak bots, prompt, parser, memory, equity |
 | `analysis/` | Metrics and statistics for both games, ablation report, charts |
-| `scripts/` | Command-line tools: run experiments, analyze, export demo data, the demo server |
+| `scripts/` | Command-line tools: run experiments, analyze, export demo data, the demo server, the README screenshot capture |
 | `hcc/` | SLURM job scripts (the cluster's job system), submit scripts, [setup.md](hcc/setup.md) |
 | `demo/` | The booth UI: `home.*`, `index.html` + `app.js` (blackjack), `poker.*`, `style.css`, and the precomputed answers `demo_data.json` and `poker_data.json` |
 | `tests/` | pytest suite; `tests/js/` holds the browser end-to-end checks |
-| `docs/` | Plans, results summary, report draft, methods record, ADRs (architecture decision records) in `docs/adr/`, booth checklist, [developer guide](docs/developer-guide.md) |
+| `docs/` | Plans, results summary, report draft, methods record, ADRs (architecture decision records) in `docs/adr/`, booth checklist, [developer guide](docs/developer-guide.md), README screenshots in `docs/images/` |
 | `paper/` | Milestone 2 short paper |
 | `CONTEXT.md` | Glossary of project terms |
 | `runs/`, `results/` | Raw run output and analysis output. Git-ignored |
@@ -162,6 +162,8 @@ Running a booth (keeping the laptop awake, Do Not Disturb, recovering from probl
 
 `http://localhost:8000/` shows two halves, **Blackjack** and **Poker**, under a "Beat the AI" badge. Tap a half to open that game. Each half shows its live-board line ("Live board: Visitors X% · Plain AI Y% · Coached AI Z%", or "be the first to play"), refreshed every 10 s. Every game screen has a switcher in the top-left (house · ♠ Blackjack · ♥ Poker) to go home or straight to the other game. Leaving mid-game records nothing.
 
+![Home screen: Blackjack and Poker halves, each with its live-board line](docs/images/ui-home.png)
+
 ### Blackjack (`/index.html`)
 
 1. **Attract screen**: a demo hand deals and reveals on a loop under "Can you beat the AI? Tap to play". Any tap or key starts a game.
@@ -170,6 +172,10 @@ Running a booth (keeping the laptop awake, Do Not Disturb, recovering from probl
 4. **Next hand** waits for you: tap it (or anywhere, or Space / Enter / →). Nothing moves on by itself. After deal 3, **See the score** shows a tally that counts up with a verdict such as "You beat the AI!".
 5. **See every hand** (tap it) opens the results table: rows for You, Plain AI, Coached AI and basic strategy. Tap a row to read each AI's reasoning (with a "more" toggle), the Coached AI's first answer before its self-check, and the odds it was shown (e.g. "Odds it was shown: X% chance to bust"). An unreadable reply shows as "no move ✗".
 6. **Live board**, "Who plays it best?": visitor accuracy next to the Plain and Coached AI's accuracy *on the same hands visitors played*. On the attract screen it is a centred stack: the title, the three columns, and one line, "% of first moves that match the best move · N visitors" (plus "offline, this screen only" when the server can't be reached). With 0 visitors it shows only the title and "Be the first to play". It refreshes every 15 s; the header reads LIVE, or OFFLINE.
+
+| A decision (your move) | The reveal: both AIs' moves, the best move, and the outcomes |
+| --- | --- |
+| ![Blackjack decision screen](docs/images/ui-blackjack-decision.png) | ![Blackjack reveal](docs/images/ui-blackjack-reveal.png) |
 
 ### Poker (`/poker.html`)
 
@@ -186,6 +192,10 @@ Running a booth (keeping the laptop awake, Do Not Disturb, recovering from probl
 
 A right move in poker is graded with the same exploit rules as the experiment (section 2), not by whether the hand won chips.
 
+| A spot (your move) | The reveal, with the Coached AI's **Show reasoning** opened |
+| --- | --- |
+| ![Poker spot screen](docs/images/ui-poker-spot.png) | ![Poker reveal with Show reasoning open](docs/images/ui-poker-reveal.png) |
+
 ### Going idle
 
 Each game falls back to **its own** attract screen, never to home:
@@ -197,6 +207,8 @@ Each game falls back to **its own** attract screen, never to home:
 | Poker "Connection lost" screen | 4 s, or a tap |
 
 If the server has no data for a game, its page says "Blackjack is warming up" or "Poker is warming up" with a link home. The command that fixes it is printed only in the browser console.
+
+![Blackjack attract screen with the live board ("Be the first to play" on an empty board)](docs/images/ui-attract-board.png)
 
 ### Presenter mode
 
