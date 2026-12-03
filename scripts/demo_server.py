@@ -349,8 +349,14 @@ class DemoStore:
     def append(self, row: dict[str, Any]) -> None:
         with self.lock:
             self.results_path.parent.mkdir(parents=True, exist_ok=True)
-            with self.results_path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(row) + "\n")
+            with self.results_path.open("a+b") as handle:
+                # A crash mid-write leaves a last line with no newline: end it first, so this
+                # row is not glued onto the broken one (read_results skips only the broken one).
+                if handle.seek(0, os.SEEK_END) > 0:
+                    handle.seek(-1, os.SEEK_END)
+                    if handle.read(1) != b"\n":
+                        handle.write(b"\n")
+                handle.write((json.dumps(row) + "\n").encode("utf-8"))
                 handle.flush()
 
     def reset(self) -> Optional[Path]:

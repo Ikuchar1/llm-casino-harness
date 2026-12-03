@@ -88,6 +88,20 @@ def test_a_lan_origin_that_does_not_match_this_server_is_still_refused(demo, hos
     assert not results_path.exists()
 
 
+# ---------- a results file whose last line was cut off ----------
+
+
+def test_a_visitor_after_a_cut_off_last_line_is_still_counted(demo):
+    server, results_path = demo
+    results_path.write_text('{"deals": ["a"], "correct": [true]}\n{"deals": ["a"], "corr')
+    assert post(server, "/api/results", VISIT) == 200
+    assert post(server, "/api/results", VISIT) == 200
+    assert len(server_mod.read_results(results_path)) == 3
+
+
+# ---------- startup ----------
+
+
 class FakeServer:
     """Stands in for the real server in main(): no socket, stops at once."""
 
