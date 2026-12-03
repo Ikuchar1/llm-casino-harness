@@ -209,7 +209,7 @@ async function afterAnswer(page, spot, button, where, reveals, k) {
   // step 3: a chip result for each AI, none for the visitor
   for (const seat of ["plain", "coached"]) {
     const n = spot.seats[seat].chips, txt = (await page.locator(`.pk-seat[data-seat="${seat}"] .pk-chips.on`).textContent()).trim();
-    const want = n > 0 ? `won ${n}` : n < 0 ? `lost ${-n}` : "broke even";
+    const want = n > 0 ? `won ${n} chips` : n < 0 ? `lost ${-n} chips` : "broke even";
     check(txt === want, `${where}: ${seat} chip result reads "${txt}", expected "${want}"`);
   }
   check(!/won|lost|broke even/.test(await page.locator("#you").textContent()), `${where}: the visitor got a chip result`);
