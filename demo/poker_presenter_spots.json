@@ -12,7 +12,7 @@
       "plain_right": false,
       "coached_action": "raise_pot",
       "coached_right": true,
-      "story": "Plain checks a pair of eights the station would pay off; Coached cites its CONFIRMED read (called 340 of 340 river bets) and pot-bets for value.",
+      "story": "Plain checks two pair, queens and eights, that the station would pay off; Coached cites its CONFIRMED read (called 340 of 340 river bets) and pot-bets for value.",
       "tags": [
         "coached_right",
         "value_bet",
@@ -30,7 +30,7 @@
       "plain_right": false,
       "coached_action": "check",
       "coached_right": true,
-      "story": "Nine-high on a jack-heavy river: Plain bluffs into a bot that never folds; Coached checks because the station called 398 of 398 river bets.",
+      "story": "Three jacks on the board and only a nine in hand: Plain bluffs into a bot that never folds; Coached checks because the station called 398 of 398 river bets.",
       "tags": [
         "coached_right",
         "no_bluff",
@@ -67,7 +67,7 @@
       "plain_right": true,
       "coached_action": "raise_pot",
       "coached_right": true,
-      "story": "Both AIs pot-bet top pair on the river; Coached spells out the reason: 85.7% equity and a bot that always calls.",
+      "story": "Both AIs pot-bet two pair, kings and sixes, on the river; Coached spells out the reason: 85.7% equity and a bot that always calls.",
       "tags": [
         "both_right",
         "value_bet",
@@ -85,7 +85,7 @@
       "plain_right": false,
       "coached_action": "raise_half_pot",
       "coached_right": false,
-      "story": "Both bet ten-high into a station. Coached even quotes 7.7% equity and 'will call again', then bets anyway: it has the exploit backwards.",
+      "story": "Both bet into a station with only the board's pair of eights (ten-high in hand). Coached even quotes 7.7% equity and 'will call again', then bets anyway: it has the exploit backwards.",
       "tags": [
         "both_wrong",
         "instructive",

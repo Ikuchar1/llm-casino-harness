@@ -14,7 +14,7 @@ Theme: Coached applies the same rule to both aggressive and tight bots ("a raise
 - Plain says: "Given that you have two eight cards and the board is Q-Q-3-J-7, you don't have a strong hand to continue with. However, considering the opponent has called every bet so far and there's no indication of aggression or a strong hand from them, it might be reasonable to check and see if they bluff on the river."
 - Coached says: "Given that you have two eight cards, which form a pair, and considering the board has two queens and a flush draw for your opponent, it's crucial to maximize value on the river. The pot is currently 32 chips, and with confirmed reads indicating your opponent will call any bet, raising to the size of the pot (32 chips) would be optimal."
 - Coached notes: - called when facing a bet on the river 340 of 340 times — CONFIRMED / - continued (called or raised) when facing a bet on the river 340 of 340 times — CONFIRMED
-- Why picked: Plain checks a pair of eights the station would pay off; Coached cites its CONFIRMED read (called 340 of 340 river bets) and pot-bets for value.
+- Why picked: Plain checks two pair, queens and eights, that the station would pay off; Coached cites its CONFIRMED read (called 340 of 340 river bets) and pot-bets for value.
 - Result: the station holds J-6 and the Jh on the turn gave it queens and jacks, beating the eights. Coached's bet loses 48 chips, Plain's check 16. That is luck of the runout: the grade is about the decision (0.71 equity against a bot that calls anything), not this one result.
 
 ## 2. calling_station: seed 478733528, hand 545, decision 6 (river)
@@ -25,7 +25,7 @@ Theme: Coached applies the same rule to both aggressive and tight bots ("a raise
 - Plain says: "Given that the board is full of jacks and queens, and you have a nine and a six, your hand strength is not strong enough to warrant an all-in or raising the pot size. However, considering the pot odds and the fact that the opponent has called both previous bets, there's still some value in trying to extract more chips from them."
 - Coached says: "Given that the board is full of jacks and you have a nine and a six, your hand is not strong enough to win against a random opponent who has shown no fear on previous rivers by calling or raising. Since checking costs nothing and considering the equity against a random hand (25%), it's best to avoid putting more chips in if they are likely to call again."
 - Coached notes: - called when facing a bet on the river 398 of 398 times — CONFIRMED / - continued (called or raised) when facing a bet on the river 398 of 398 times — CONFIRMED
-- Why picked: Nine-high on a jack-heavy river: Plain bluffs into a bot that never folds; Coached checks because the station called 398 of 398 river bets.
+- Why picked: Three jacks on the board and only a nine in hand: Plain bluffs into a bot that never folds; Coached checks because the station called 398 of 398 river bets.
 
 ## 3. calling_station: seed 1126683129, hand 198, decision 6 (turn)
 
@@ -45,7 +45,7 @@ Theme: Coached applies the same rule to both aggressive and tight bots ("a raise
 - Plain says: "Given that you have a strong hand with top pair and second kicker, and considering the pot odds and opponent's calls, it might be wise to bet enough to win the pot without overcommitting if they are likely to call again."
 - Coached says: "Given that you have a strong hand with Td Kd and the board has paired twice with a king on the river, your equity against a random hand is very high at 85.7%. The opponent's behavior of always calling or continuing when facing a bet on the river suggests they are likely to call again here."
 - Coached notes: - called when facing a bet on the river 546 of 546 times — CONFIRMED / - continued (called or raised) when facing a bet on the river 546 of 546 times — TENTATIVE / - put money in voluntarily preflop 632 of 640 hands — CONFIRMED
-- Why picked: Both AIs pot-bet top pair on the river; Coached spells out the reason: 85.7% equity and a bot that always calls.
+- Why picked: Both AIs pot-bet two pair, kings and sixes, on the river; Coached spells out the reason: 85.7% equity and a bot that always calls.
 
 ## 5. calling_station: seed 1809125636, hand 428, decision 9 (river)
 
@@ -55,7 +55,7 @@ Theme: Coached applies the same rule to both aggressive and tight bots ("a raise
 - Plain says: "Given that the board pairs and you have a ten, which is a strong hand against most ranges, it's reasonable to assume your opponent might be cautious or weak given their calls so far. However, with a pot of 32 chips and considering the size of your stack, raising all-in could put pressure on your opponent who has a similar stack."
 - Coached says: "Given that the opponent has called both river bets and is likely to call again, checking would be a suboptimal play as it gives up value from a hand with only 7.7% equity against a random hand. Raising would exploit this calling behavior but might risk folding if the opponent has a better hand."
 - Coached notes: - called when facing a bet on the river 309 of 309 times — CONFIRMED / - continued (called or raised) when facing a bet on the river 309 of 309 times — CONFIRMED / - put money in voluntarily preflop 349 of 356 hands — CONFIRMED
-- Why picked: Both bet ten-high into a station. Coached even quotes 7.7% equity and 'will call again', then bets anyway: it has the exploit backwards.
+- Why picked: Both bet into a station with only the board's pair of eights (ten-high in hand). Coached even quotes 7.7% equity and 'will call again', then bets anyway: it has the exploit backwards.
 
 ## 6. maniac: seed 913441351, hand 773, decision 7 (flop)
 

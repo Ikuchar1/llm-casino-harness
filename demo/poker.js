@@ -512,10 +512,22 @@
     return 0;
   }
   /** The best hand from the hole cards and the board, for someone who does not play poker:
-   *  "king-high", "pair of kings", "two pair, kings and eights", ... "straight flush"; with a
-   *  flush draw ("..., with a flush draw") while cards are still to come. */
+   *  "king-high", "pair of kings", "two pair, kings and eights", ... "straight flush"; "(on the
+   *  board)" when the board alone makes that same hand; with a flush draw ("..., with a flush
+   *  draw") while cards are still to come. */
   function handName(hole, board) {
-    var cards = hole.concat(board), count = {}, suits = {};
+    var best = madeHand(hole.concat(board)), name = best.name;
+    if (board.length && madeHand(board).key === best.key) name += " (on the board)";
+    // four to a flush, one of them in the visitor's hand, with a card still to come
+    var draw = board.length >= 3 && board.length < 5 && "shdc".split("").some(function (u) {
+      var n = hole.concat(board).filter(function (c) { return c[1] === u; }).length;
+      return n === 4 && hole.some(function (c) { return c[1] === u; });
+    });
+    return draw ? name + ", with a flush draw" : name;
+  }
+  /** The best hand in these cards: its name, and a key that also tells straights and flushes apart by their top cards. */
+  function madeHand(cards) {
+    var count = {}, suits = {};
     cards.forEach(function (c) {
       var r = rankValue(c);
       count[r] = (count[r] || 0) + 1;
@@ -524,23 +536,19 @@
     var ranks = Object.keys(count).map(Number).sort(function (a, b) { return b - a; });
     var atLeast = function (n) { return ranks.filter(function (r) { return count[r] >= n; }); };
     var flush = Object.keys(suits).filter(function (u) { return suits[u].length >= 5; })[0];
+    var top5 = flush ? suits[flush].slice().sort(function (a, b) { return b - a; }).slice(0, 5).join() : "";
     var quads = atLeast(4), trips = atLeast(3), pairs = atLeast(2);
-    var name, made = false;
-    if (flush && straightHigh(suits[flush])) return "straight flush";
-    if (quads.length) return "four of a kind, " + rankWords(quads[0]);
+    var named = function (name, extra) { return { name: name, key: name + "|" + (extra || "") }; };
+    if (flush && straightHigh(suits[flush])) return named("straight flush", straightHigh(suits[flush]));
+    if (quads.length) return named("four of a kind, " + rankWords(quads[0]));
     var under = pairs.filter(function (r) { return r !== trips[0]; });
-    if (trips.length && under.length) return "full house, " + rankWords(trips[0]) + " full of " + rankWords(under[0]);
-    if (flush) return "flush";
-    if (straightHigh(ranks)) return "straight";
-    if (trips.length) name = "three of a kind, " + rankWords(trips[0]);
-    else if (pairs.length >= 2) name = "two pair, " + rankWords(pairs[0]) + " and " + rankWords(pairs[1]);
-    else if (pairs.length) name = "pair of " + rankWords(pairs[0]);
-    else name = RANK_ONE[ranks[0]] + "-high";
-    // four to a flush, one of them in the visitor's hand, with a card still to come
-    var draw = board.length >= 3 && board.length < 5 && Object.keys(suits).some(function (u) {
-      return suits[u].length === 4 && hole.some(function (c) { return c[1] === u; });
-    });
-    return draw ? name + ", with a flush draw" : name;
+    if (trips.length && under.length) return named("full house, " + rankWords(trips[0]) + " full of " + rankWords(under[0]));
+    if (flush) return named("flush", top5);
+    if (straightHigh(ranks)) return named("straight", straightHigh(ranks));
+    if (trips.length) return named("three of a kind, " + rankWords(trips[0]));
+    if (pairs.length >= 2) return named("two pair, " + rankWords(pairs[0]) + " and " + rankWords(pairs[1]));
+    if (pairs.length) return named("pair of " + rankWords(pairs[0]));
+    return named(RANK_ONE[ranks[0]] + "-high");
   }
   /** The blinds line in plain words: "Both put money in before the flop: you 1 (small blind), opponent 2 (big blind)". */
   function plainLog(e) {

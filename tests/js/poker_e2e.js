@@ -702,6 +702,17 @@ async function handChecks(browser, port, tag, w, h) {
     [["Kc", "Kd"], ["8c", "Ac", "3c", "2s"], "pair of kings, with a flush draw"],
     [["Kc", "5c"], ["Kd", "8c", "3c", "2s"], "pair of kings, with a flush draw"],
     [["Ac", "2c"], ["9c", "4c", "Jd", "3d", "7h"], "ace-high"],
+    // the board alone makes the hand: say so, so the visitor does not read it as theirs
+    [["9h", "7s"], ["2s", "Ks", "6h", "Kd"], "pair of kings (on the board)"],
+    [["4h", "6c"], ["5s", "Ks", "8c"], "king-high (on the board)"],
+    [["6c", "9s"], ["Js", "Jc", "5h", "Qd", "Jd"], "three of a kind, jacks (on the board)"],
+    [["Th", "4h"], ["9s", "8h", "5c", "2h", "8c"], "pair of eights (on the board)"],
+    [["2c", "3d"], ["6s", "7h", "8c", "9d", "Tc"], "straight (on the board)"],
+    // the hole cards add to it: no note
+    [["8c", "8h"], ["Qc", "Qd", "3d", "Jh", "7d"], "two pair, queens and eights"],
+    [["Td", "Kd"], ["6s", "7c", "6h", "Kh", "3s"], "two pair, kings and sixes"],
+    [["Jc", "3d"], ["6s", "7h", "8c", "9d", "Tc"], "straight"],
+    [["9h", "Ks"], ["2s", "Kd", "6h", "Jd"], "pair of kings"],
   ];
   const got = await page.evaluate((cs) => cs.map(([hole, board]) => window.__poker.handName(hole, board)), cases);
   cases.forEach(([hole, board, want], i) => check(got[i] === want, `${where}: ${hole} on [${board}] reads "${got[i]}", expected "${want}"`));
