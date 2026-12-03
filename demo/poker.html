@@ -48,7 +48,9 @@
   </div>
   <div class="pk-reason" id="reason"></div>
 
-  <div class="pk-log" id="log"><h4>Betting so far</h4><ol id="logList"></ol></div>
+  <!-- the betting so far: a drawer, closed until its button is tapped -->
+  <button class="pk-logbtn" id="logBtn" type="button" aria-expanded="false" aria-controls="log">Betting so far</button>
+  <div class="pk-log" id="log" role="region" aria-label="Betting so far"><button class="pk-logx" id="logClose" type="button" aria-label="Close">×</button><h4>Betting so far</h4><ol id="logList"></ol></div>
 
   <div class="pk-seat" data-seat="plain" style="--c:var(--base)">
     <div class="name"><b>Plain AI</b></div>

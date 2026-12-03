@@ -149,6 +149,30 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
   check(reveals.length === answered, `${where}: ${reveals.length - answered} reveal(s) sent before the visitor answered`);
 }
 
+// "Betting so far" is a drawer: closed at first, its small button clear of the cards and chips;
+// the button opens it, the button or its X closes it, and none of this answers or moves on.
+async function drawerChecks(page, spot, where, reveals, answered) {
+  const btn = page.locator("#logBtn"), log = page.locator("#log");
+  check(await btn.isVisible() && /Betting so far/i.test(await btn.textContent()), `${where}: no "Betting so far" button`);
+  check(!(await log.isVisible()), `${where}: the betting drawer is open before it is asked for`);
+  const clear = await page.evaluate(() => {
+    const R = (el) => el.getBoundingClientRect(), b = R(document.querySelector("#logBtn"));
+    const hit = (r) => b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom;
+    return [...document.querySelectorAll("#youCards .card, #boardCards > *, #oppCards .card, #chips .chip, #pot")].filter((e) => hit(R(e))).map((e) => e.id || e.className);
+  });
+  check(!clear.length, `${where}: the closed drawer's button covers ${clear.join(", ")}`);
+  const shut = async () => !(await log.isVisible());
+  await btn.click(); await wait(500);
+  check(!(await shut()) && (await page.locator("#logList li").count()) === spot.view.log.length, `${where}: the button did not open the betting drawer`);
+  await page.locator("#logClose").click(); await wait(500);
+  check(await shut(), `${where}: the X did not close the betting drawer`);
+  await btn.click(); await wait(500);
+  check(!(await shut()), `${where}: the button did not open the drawer a second time`);
+  await btn.click(); await wait(500);
+  check(await shut(), `${where}: a second tap on the button did not close the drawer`);
+  check(reveals.length === answered && (await page.evaluate(() => window.__poker.state.mode)) === "play", `${where}: the drawer answered or left the spot`);
+}
+
 // The button the test presses against each bot, so the quiz covers Check, Call and Raise.
 const PRESS = { calling_station: "call", maniac: "call", rock: "raise" };
 
@@ -243,7 +267,7 @@ async function layoutProblems(page) {
       ["opponent cards", union([...document.querySelectorAll("#oppCards .card")])], ["opponent name", one("#oppName")],
       ["stat line", one("#oppStat")], ["habit", one("#oppHabit")], ["just did", one("#justDid")],
       ["board", union([...document.querySelectorAll("#boardCards > *")])], ["pot", one("#pot")], ["reason", one("#reason")],
-      ["log", one("#log")], ["Plain AI seat", one('.pk-seat[data-seat="plain"]')], ["Coached AI seat", one('.pk-seat[data-seat="coached"]')],
+      ["betting button", one("#logBtn")], ["Plain AI seat", one('.pk-seat[data-seat="plain"]')], ["Coached AI seat", one('.pk-seat[data-seat="coached"]')],
       ["visitor cards", union([...document.querySelectorAll("#youCards .card")])], ["visitor move", one(".pk-youside")],
       ["buttons", union([...document.querySelectorAll("#chips .chip")])], ["next button", union([...document.querySelectorAll("#ctas .cta")])],
     ];
@@ -878,6 +902,7 @@ async function run() {
         if (k === 0) await page.screenshot({ path: path.join(OUT, `${tag}-2-spot.png`) });
         const where = `${tag} spot ${k + 1} (${spot.bot})`;
         await beforeAnswer(page, spot, where, reveals, k);
+        if (k === 0) await drawerChecks(page, spot, where, reveals, k);
         await watchPhases(page);
         await page.locator(`#chips .chip[data-btn="${PRESS[spot.bot]}"]`).click();
         await wait(300);

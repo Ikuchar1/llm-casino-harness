@@ -406,7 +406,17 @@
     $$(".pk-chips").forEach(function (c) { c.className = "pk-chips"; c.textContent = ""; });
     $$("#chips .chip").forEach(function (b) { b.disabled = true; b.classList.remove("pressed"); });
     $("#yourMove").classList.remove("on");
+    setLog(false);
   }
+
+  /** The "Betting so far" drawer: its button opens and closes it, and so does its X. */
+  function setLog(open) {
+    $("#log").classList.toggle("open", open);
+    $("#logBtn").classList.toggle("on", open);
+    $("#logBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("#logBtn").addEventListener("click", function (e) { e.stopPropagation(); setLog(!$("#log").classList.contains("open")); });
+  $("#logClose").addEventListener("click", function (e) { e.stopPropagation(); setLog(false); });
 
   function seatBox(seat) { return $('.pk-seat[data-seat="' + seat + '"]'); }
   function mark(moveEl, ok) {
@@ -846,7 +856,7 @@
   canvas.addEventListener("click", function (e) {
     if (state.mode === "attract") { startQuiz(); return; }   // even on the results sheet still sliding away
     if (state.mode === "lost") { startAttract(); return; }
-    if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
+    if (e.target.closest("button, .results, .pk-why, .pk-log")) return;   // a tap in a reading box is for reading
     if (state.revealing) { skipReveal(); return; }
     if (Date.now() - skip.at < SKIP_GRACE_MS) return;
     if (advanceHook) advanceHook();
