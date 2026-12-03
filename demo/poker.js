@@ -215,7 +215,8 @@
       console.warn(e);
       // only a server with no poker data (503 on the deal) needs staff; anything else starts over
       if (e.status === 503 && state.phase === "deal") {
-        showEmpty("Poker is not ready", "The spot quiz could not load. Run <code>scripts/export_poker_demo_data.py</code> and restart the demo server.");
+        console.log("Poker has no spot data: run scripts/export_poker_demo_data.py and restart the demo server.");
+        showEmpty("Poker is warming up", 'Try Blackjack in the meantime. <a class="homelink" href="./">Back to the games</a>');
       } else connectionLost(g);
     }
   }

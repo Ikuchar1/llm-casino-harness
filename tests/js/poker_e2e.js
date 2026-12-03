@@ -997,8 +997,26 @@ async function run() {
       await page.mouse.click(w / 2, h / 2);
       await lostThenAttract(page, `${tag}: a hung deal`, true);
       await page.unroute("**/api/poker/deal*");
-      serverFaults = false;
       check((await pokerBoard(port)).visitors === n, `${tag}: a quiz cut short by a server error was counted on the board`);
+      // no poker data (503 on the deal): visitors are sent to blackjack; the fix for staff goes to the console
+      const logged = [];
+      page.on("console", (m) => logged.push(m.text()));
+      await page.route("**/api/poker/deal*", (r) => r.fulfill({ status: 503, body: "no poker data" }));
+      await page.mouse.click(w / 2, h / 2);
+      await page.waitForSelector("#empty:not(.hide)", { timeout: 8000 }).catch(() => {});
+      const empty = (await page.locator("#empty").innerText()).replace(/\s+/g, " ").trim();
+      check(/Poker is warming up/i.test(empty) && /try Blackjack/i.test(empty), `${tag}: the no-data screen reads "${empty}"`);
+      check(!/export_poker_demo_data|\.py\b/.test(empty) && !(await page.locator("#empty code").count()), `${tag}: the no-data screen shows a command to visitors: "${empty}"`);
+      check(logged.some((t) => /scripts\/export_poker_demo_data\.py/.test(t)), `${tag}: the export command is not in the console (${JSON.stringify(logged)})`);
+      const home = page.locator("#empty a");
+      check((await home.count()) === 1 && new URL(await home.getAttribute("href"), page.url()).pathname === "/", `${tag}: the no-data screen has no link home`);
+      await page.screenshot({ path: path.join(OUT, `${tag}-6-not-ready.png`) });
+      if (await home.count()) {
+        await home.click();
+        await page.waitForURL((u) => !/poker\.html/.test(u.pathname), { timeout: 5000 }).catch(() => problems.push(`${tag}: the link on the no-data screen did not go home`));
+      }
+      await page.unroute("**/api/poker/deal*");
+      serverFaults = false;
       await page.close();
     }
   } finally {

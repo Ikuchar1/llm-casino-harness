@@ -378,6 +378,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .empty div{max-width:1200px}
 .empty h2{font-weight:400;font-variant:small-caps;letter-spacing:.2em;font-size:64px;color:var(--gold-2);margin-bottom:24px}
 .empty p{font-size:32px;line-height:1.5;color:var(--muted)}
+.empty .homelink{display:block;width:max-content;margin:32px auto 0;padding:16px 40px;border-radius:999px;background:var(--gold-2);color:#1c0f07;font:700 30px/1 var(--sans);text-decoration:none}
 .empty code{font:26px/1.5 ui-monospace,Menlo,monospace;color:var(--ink);background:rgba(255,255,255,.06);padding:4px 10px;border-radius:6px}
 
 @media (prefers-reduced-motion:reduce){
