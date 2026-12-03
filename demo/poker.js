@@ -30,6 +30,7 @@
     mode: "loading",       // loading | attract | play | reveal | tally | results | lost | empty
     phase: null,           // in a spot: spot | asking | verdict | runout | chips | name | done; then summary
     board: null, online: false, presenter: false,
+    revealing: false,      // a spot's reveal is running (a tap skips to its end)
     played: [],            // {spot, button, rv}: filled only after each press
     lastInput: Date.now(),
   };
@@ -42,18 +43,45 @@
     gen++;
     var old = pending; pending = [];
     old.forEach(function (p) { p.reject(ABORT); });
+    endReveal();
     return gen;
   }
   function ck(g) { if (g !== gen) throw ABORT; }
   function sleep(ms, g) {
+    if (skip.on) ms = 0;
     return new Promise(function (resolve, reject) {
       var entry = { reject: reject };
-      pending.push(entry);
-      setTimeout(function () {
+      function done() {
         pending = pending.filter(function (p) { return p !== entry; });
         if (g !== gen) reject(ABORT); else resolve();
-      }, ms);
+      }
+      var t = setTimeout(done, ms);
+      entry.wake = function () { clearTimeout(t); done(); };
+      pending.push(entry);
     });
+  }
+
+  // ---------- tap to skip the reveal ----------
+  // While a spot's reveal runs, a tap (or Space/Enter) jumps to its last step: every wait
+  // ends now, so the steps land at once, and the Next countdown that follows is shorter.
+  var skip = { on: false };
+  function startReveal() {
+    state.revealing = true; skip.on = false;
+    var note = $("#tapnote");
+    note.textContent = "tap to speed up"; note.classList.remove("hide");
+  }
+  function endReveal() {
+    var skipped = skip.on;
+    state.revealing = false; skip.on = false;
+    var note = document.getElementById("tapnote");
+    if (note) note.classList.add("hide");
+    return skipped;
+  }
+  function skipReveal() {
+    if (!state.revealing || skip.on) return;
+    skip.on = true;
+    $("#tapnote").classList.add("hide");
+    pending.slice().forEach(function (p) { if (p.wake) p.wake(); });
   }
 
   // ---------- scaling ----------
@@ -156,6 +184,7 @@
 
   // ---------- the quiz ----------
   var HOLD_MS = 9000;           // the "Next spot" button advances on its own after this
+  var SKIP_HOLD_MS = 5000;      // ...sooner when the visitor tapped to skip the reveal
   var STEP_MS = 1300;           // pause between reveal steps
   var lastDealUrl = "api/poker/deal";
 
@@ -174,10 +203,10 @@
       var spots = deal.spots || [];
       if (!spots.length) throw new Error("empty deal");
       for (var k = 0; k < spots.length; k++) {
-        await playSpot(spots[k], k, spots.length, g);
+        var skipped = await playSpot(spots[k], k, spots.length, g);
         // the presenter sets the pace: no countdown, Next waits for a tap
         var last = k + 1 === spots.length;
-        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g, state.presenter ? {} : { countdown: HOLD_MS });
+        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g, state.presenter ? {} : { countdown: skipped ? SKIP_HOLD_MS : HOLD_MS });
       }
       postResults();
       await runSummary(g);
@@ -205,7 +234,7 @@
     return out;
   }
 
-  /** One spot: show it, wait for a button, then the 4-step reveal. */
+  /** One spot: show it, wait for a button, then the 4-step reveal. True if a tap skipped it. */
   async function playSpot(spot, k, n, g) {
     clearSpot();
     state.phase = "spot";
@@ -219,6 +248,7 @@
     state.phase = "asking";
     var rv = await getJson("api/poker/reveal", { spot_id: spot.id, button: button }, g);
     state.played.push({ spot: spot, button: button, rv: rv });
+    startReveal();
     await sleep(500, g);
 
     // 1: a verdict on every seat, the reason, and each AI's exact move
@@ -277,6 +307,7 @@
     moreCue();
     await sleep(STEP_MS, g);
     state.phase = "done";
+    return endReveal();
   }
 
   function renderSpot(spot) {
@@ -828,12 +859,16 @@
     if (e.metaKey || e.ctrlKey || e.altKey || /^(Shift|Alt|Meta|Control|CapsLock|Tab)$/.test(e.key)) return;
     if (state.mode === "attract") { e.preventDefault(); startQuiz(); return; }
     if (state.mode === "lost") { e.preventDefault(); startAttract(); return; }
-    if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && advanceHook) { e.preventDefault(); advanceHook(); }
+    if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
+      if (state.revealing) { e.preventDefault(); skipReveal(); }
+      else if (advanceHook) { e.preventDefault(); advanceHook(); }
+    }
   });
   canvas.addEventListener("click", function (e) {
     if (state.mode === "attract") { startQuiz(); return; }   // even on the results sheet still sliding away
     if (state.mode === "lost") { startAttract(); return; }
     if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
+    if (state.revealing) { skipReveal(); return; }
     if (advanceHook) advanceHook();
   });
   // a quiz or results screen left alone goes back to attract (in presenter mode, only when the gear's switch started it)

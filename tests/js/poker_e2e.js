@@ -689,6 +689,45 @@ async function handChecks(browser, port, tag, w, h) {
   await page.close();
 }
 
+// A tap during the reveal jumps to its last step (like blackjack's fast-forward); a hint says so,
+// and the Next countdown is shorter after a skip than after a reveal left to run.
+async function skipChecks(browser, port, tag, w, h) {
+  const where = `${tag} tap to skip`;
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+  await page.goto(`http://127.0.0.1:${port}/poker.html`);
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  await page.mouse.click(w / 2, h / 2);
+  const answer = async () => {
+    await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 15000 });
+    await wait(500);
+    await page.locator("#chips .chip:not(:disabled)").first().click();
+    await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 });
+  };
+  const count = () => page.evaluate(() => { const b = document.querySelector("#ctas .cta.timed"); return b ? parseInt(b.style.getPropertyValue("--count"), 10) : null; });
+  // spot 1: tapped mid-reveal
+  await answer();
+  const hint = page.locator("#tapnote");
+  check(await hint.isVisible() && /tap to speed up/i.test(await hint.textContent()), `${where}: no "tap to speed up" hint during the reveal`);
+  await page.screenshot({ path: path.join(OUT, `${tag}-skip-hint.png`) });
+  const t0 = Date.now();
+  await page.mouse.click(w * 0.5, h * 0.12);
+  await page.waitForFunction(() => window.__poker.state.phase === "done", null, { timeout: 2500 })
+    .catch(() => problems.push(`${where}: a tap did not jump to the end of the reveal`));
+  check(Date.now() - t0 < 1500, `${where}: the skipped reveal still took ${Date.now() - t0} ms`);
+  check(await page.locator("#coachedWhy.on").count() && (await page.locator("#oppName").textContent()).trim() !== "Opponent", `${where}: the skipped reveal is missing its last step`);
+  check(!(await hint.isVisible()), `${where}: the hint stayed up after the reveal`);
+  await page.waitForSelector("#ctas .cta.next", { timeout: 3000 }).catch(() => {});
+  const fast = await count();
+  // spot 2: left to run
+  await page.locator("#ctas .cta.next").click();
+  await answer();
+  await page.waitForSelector("#ctas .cta.next", { timeout: 15000 }).catch(() => problems.push(`${where}: no Next button after an untouched reveal`));
+  const slow = await count();
+  check(fast && slow && fast < slow, `${where}: Next counts down ${fast} ms after a skip, ${slow} ms after a full reveal`);
+  await page.close();
+}
+
 async function boothChecks(browser, port, tag, w, h) {
   // a double tap on "Next spot": the second tap lands where Raise now is, and must not answer the new spot
   let where = `${tag} double tap on Next`;
@@ -785,6 +824,7 @@ async function run() {
       if (!ONLY || ONLY === "presenter") await presenterChecks(browser, port, results, `${w}x${h}`, w, h, SHOTS, w >= 1920);
       if (!ONLY || ONLY === "booth") await boothChecks(browser, port, `${w}x${h}`, w, h);
       if (!ONLY || ONLY === "attract") await attractChecks(browser, port, `${w}x${h}`, w, h);
+      if ((!ONLY && w === SIZES[0][0]) || ONLY === "skip") await skipChecks(browser, port, `${w}x${h}`, w, h);
       if ((!ONLY && w === SIZES[0][0]) || ONLY === "hand") await handChecks(browser, port, `${w}x${h}`, w, h);
       if (ONLY) continue;
       const tag = `${w}x${h}`;
