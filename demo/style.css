@@ -585,6 +585,15 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-why ul{list-style:none;display:flex;flex-direction:column;gap:4px}
 .pk-why li::before{content:"• ";color:var(--gold-2)}
 .pk-why .recheck{color:#cfc7b2;border-top:1px solid rgba(255,255,255,.1);padding-top:8px}
+/* the reveal shows one short "why"; "Show reasoning" opens the full reply below it */
+.pk-sum{font:24px/1.35 var(--sans);color:#ece6d6}
+.pk-showr{justify-self:start;padding:0;border:none;background:none;cursor:pointer;font:700 22px/1.2 var(--sans);color:var(--gold-2);text-decoration:underline;text-underline-offset:4px}
+.pk-showr::after{content:" ▾"}
+.pk-why.full .pk-showr::after{content:" ▴"}
+.pk-full{display:none}
+.pk-why.full .pk-full{display:grid;grid-template-columns:1fr;gap:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:10px}
+/* the Plain panel stops above the "Betting so far" button (top 660) */
+.pk-seat[data-seat="plain"]{max-height:540px}
 
 /* the visitor, bottom centre */
 .pk-you{position:absolute;left:960px;top:708px;transform:translateX(-50%);display:flex;align-items:center;gap:26px;z-index:6}

@@ -240,18 +240,26 @@ async function afterAnswer(page, spot, button, where, reveals, k) {
   // step 4: the bot's name and habit; the Coached AI's notes beside its reasoning
   check((await page.locator("#oppName").textContent()).trim() === spot.reveal.name, `${where}: opponent label is "${await page.locator("#oppName").textContent()}"`);
   check(await page.locator("#oppHabit").isVisible() && (await page.locator("#oppHabit").textContent()).includes(spot.reveal.habit), `${where}: habit not shown`);
-  const why = page.locator("#coachedWhy.on");
-  check(await why.isVisible(), `${where}: Coached notes box not shown`);
-  const whyText = (await why.textContent()).replace(/\s+/g, " ");
-  const c = spot.seats.coached, flat = (t) => t.replace(/\s+/g, " ").trim();
-  for (const note of c.notes) check(whyText.includes(flat(note)), `${where}: Coached note "${note}" missing`);
-  check(whyText.includes(flat(c.reasoning)), `${where}: Coached reasoning missing`);
-  if (c.recheck) check(/self-check reply/i.test(whyText) && whyText.includes(flat(c.recheck)), `${where}: Coached self-check reply missing`);
+  // each AI: its move plus one short "why", the full reply behind a closed "Show reasoning"
+  for (const seat of ["plain", "coached"]) {
+    const e = spot.seats[seat], box = page.locator(`.pk-seat[data-seat="${seat}"] .pk-why.on`);
+    check(await box.isVisible(), `${where}: no ${seat} summary box`);
+    if (!(await box.count())) continue;
+    const sum = ((await box.locator(".pk-sum").textContent()) || "").trim();
+    check(sum && sum === e.why && sum.length <= 111, `${where}: ${seat} summary reads "${sum}", expected the short why "${e.why}"`);
+    const btn = box.locator(".pk-showr");
+    check(await btn.isVisible() && (await btn.textContent()).trim() === "Show reasoning" && (await btn.getAttribute("aria-expanded")) === "false",
+      `${where}: ${seat} has no closed "Show reasoning" toggle`);
+    check(!(await box.locator(".pk-full").isVisible()), `${where}: ${seat} full reasoning is open before the toggle`);
+    const seen = (await box.innerText()).replace(/\s+/g, " ");
+    check(seen.length < 200, `${where}: ${seat} reveal shows ${seen.length} characters before "Show reasoning": "${seen}"`);
+  }
   check(!/tools_memory/.test(await page.content()), `${where}: the page says "tools_memory"`);
-  // the timed button to move on
-  const cta = page.locator("#ctas .cta.timed");
+  // the button to move on waits for a tap: no countdown ring
+  const cta = page.locator("#ctas .cta");
   const want = k < 2 ? "Next spot" : "See the score";
   check((await cta.count()) === 1 && (await cta.textContent()).trim() === want, `${where}: the button to move on is missing or not "${want}"`);
+  check(!(await page.locator("#ctas .cta.timed, #ctas .ring").count()), `${where}: the Next button counts down`);
 }
 
 // Overlap and off-screen problems on the spot table (after the blackjack test's layoutProblems).
@@ -281,11 +289,28 @@ async function layoutProblems(page) {
   });
 }
 
-// The spot with the longest Coached text, once its reveal is done: the visitor can read all of it.
-// Returns once the page has moved on by itself.
-async function readCoached(page, where) {
-  const issues = await layoutProblems(page);
+// The spot with the longest Coached text, once its reveal is done: "Show reasoning" opens each
+// AI's full reply (the Coached notes, reasoning and self-check), which the visitor can scroll
+// to the end, and closes it again. Nothing moves on until Next is tapped, which this then does.
+async function readReasoning(page, spot, where) {
+  let issues = await layoutProblems(page);
   check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
+  const flat = (t) => t.replace(/\s+/g, " ").trim();
+  for (const seat of ["plain", "coached"]) {
+    const box = page.locator(`.pk-seat[data-seat="${seat}"] .pk-why`), btn = box.locator(".pk-showr"), e = spot.seats[seat];
+    await btn.click();
+    await wait(300);
+    check(await box.locator(".pk-full").isVisible() && (await btn.textContent()).trim() === "Hide reasoning" && (await btn.getAttribute("aria-expanded")) === "true",
+      `${where}: "Show reasoning" did not open the ${seat} reply`);
+    const full = (await box.locator(".pk-full").textContent()).replace(/\s+/g, " ");
+    check(full.includes(flat(e.reasoning || "(no reply)")), `${where}: ${seat} reasoning missing once opened`);
+    for (const note of e.notes || []) check(full.includes(flat(note)), `${where}: ${seat} note "${note}" missing once opened`);
+    if (e.recheck) check(/self-check reply/i.test(full) && full.includes(flat(e.recheck)), `${where}: ${seat} self-check reply missing once opened`);
+    check((await page.evaluate(() => window.__poker.state.phase)) === "done", `${where}: opening the ${seat} reasoning moved on`);
+  }
+  issues = await layoutProblems(page);
+  check(!issues.length, `${where}: layout with the reasoning open: ${issues.join("; ")}`);
+  await page.screenshot({ path: path.join(OUT, `${where.split(" ")[0]}-3b-reasoning-open.png`) });
   const why = page.locator("#coachedWhy");
   const look = await why.evaluate((box) => {
     const canvas = document.querySelector("#canvas"), scale = canvas.getBoundingClientRect().height / canvas.offsetHeight;
@@ -297,26 +322,26 @@ async function readCoached(page, where) {
   check(look.overflows, `${where}: the longest Coached text does not overflow its box, so the scroll cue is untested`);
   const cue = page.locator("#coachedWhy .pk-more");
   check((await cue.count()) === 1 && (await cue.isVisible()) && (await cue.evaluate((e) => getComputedStyle(e).opacity)) !== "0", `${where}: no "scroll for more" cue on an overflowing Coached box`);
-  // the Coached panel stops above the rail: its bottom edge, at its middle, is inside the felt's curve
-  const fit = await page.evaluate(() => {
-    const f = document.querySelector(".felt").getBoundingClientRect(), s = document.querySelector('.pk-seat[data-seat="coached"]').getBoundingClientRect();
-    const rx = f.width / 2, ry = f.height * 0.74, ex = f.left + rx, ey = f.bottom - ry;
-    const x = s.left + s.width / 2, y = s.bottom;
-    return y <= ey ? 0 : ((x - ex) / rx) ** 2 + ((y - ey) / ry) ** 2;
-  });
-  check(fit <= 1, `${where}: the Coached panel runs past the table rail (${fit.toFixed(2)} of the felt curve)`);
+  // the panels stop above the rail: each bottom edge, at its middle, is inside the felt's curve
+  for (const seat of ["plain", "coached"]) {
+    const fit = await page.evaluate((seat) => {
+      const f = document.querySelector(".felt").getBoundingClientRect(), s = document.querySelector(`.pk-seat[data-seat="${seat}"]`).getBoundingClientRect();
+      const rx = f.width / 2, ry = f.height * 0.74, ex = f.left + rx, ey = f.bottom - ry;
+      const x = s.left + s.width / 2, y = s.bottom;
+      return y <= ey ? 0 : ((x - ex) / rx) ** 2 + ((y - ey) / ry) ** 2;
+    }, seat);
+    check(fit <= 1, `${where}: the ${seat} panel runs past the table rail (${fit.toFixed(2)} of the felt curve)`);
+  }
   // the cue's background is solid where its words sit, so no text shows through it
   const last = await cue.evaluate((e) => { const m = getComputedStyle(e).backgroundImage.match(/rgba?\([^)]*\)/g); return m ? m[m.length - 1] : ""; });
   check(/^rgb\(/.test(last) || /,\s*1\)$/.test(last), `${where}: the "scroll for more" cue ends in a see-through background (${last})`);
-  // the pointer over the box holds the Next-spot countdown, and a tap in the box does not move on
-  await why.hover();
-  await wait(10500);
-  check((await page.evaluate(() => window.__poker.state.phase)) === "done" && (await page.locator("#ctas .cta.timed").count()) === 1, `${where}: the countdown ran out while the visitor was over the Coached box`);
-  await why.click();
+  // a tap in the box does not move on
+  await why.locator("#coachedWhyIn").click({ position: { x: 20, y: 20 } });
   await wait(600);
   check((await page.evaluate(() => window.__poker.state.phase)) === "done", `${where}: a tap in the Coached box moved on to the next spot`);
   // the box scrolls to the end, and the cue goes once it has
-  for (let n = 0; n < 30; n++) {
+  await why.hover();
+  for (let n = 0; n < 40; n++) {
     await page.mouse.wheel(0, 150);
     await wait(60);
   }
@@ -326,12 +351,19 @@ async function readCoached(page, where) {
     return sc ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2 : false;
   });
   check(end, `${where}: the Coached box did not scroll to the end`);
-  check((await page.evaluate(() => window.__poker.state.phase)) === "done", `${where}: scrolling the Coached box moved on`);
   check(!(await cue.isVisible()) || (await cue.evaluate((e) => getComputedStyle(e).opacity)) === "0", `${where}: "scroll for more" cue still shown at the end of the box`);
-  // once the visitor leaves the box, the countdown resumes by itself
+  // "Hide reasoning" closes it again
+  for (const seat of ["plain", "coached"]) {
+    const box = page.locator(`.pk-seat[data-seat="${seat}"] .pk-why`), btn = box.locator(".pk-showr");
+    await btn.click();
+    await wait(200);
+    check(!(await box.locator(".pk-full").isVisible()) && (await btn.textContent()).trim() === "Show reasoning", `${where}: "Hide reasoning" did not close the ${seat} reply`);
+  }
+  // left alone, nothing moves on: the visitor presses Next
   await page.mouse.move(5, 5);
-  await page.waitForFunction(() => window.__poker.state.phase !== "done", null, { timeout: 15000 })
-    .catch(() => problems.push(`${where}: the countdown did not resume after the visitor left the Coached box`));
+  await wait(12000);
+  check((await page.evaluate(() => window.__poker.state.phase)) === "done" && (await page.locator("#ctas .cta").count()) === 1, `${where}: the spot moved on without Next`);
+  await page.locator("#ctas .cta").click();
 }
 
 // After a server error or timeout mid-quiz: a short "Connection lost" message (not the export
@@ -532,7 +564,7 @@ async function presenterEnd(page, port, results, sizeBefore, boardBefore, posted
 }
 
 // Out of presenter mode: the visitor attract screen, no tag, switch off, no #presenter in the URL,
-// and the visitor quiz (with its countdown) on the next tap.
+// and the visitor quiz on the next tap.
 async function backToNormal(page, where) {
   const ok = await page.waitForFunction(() => window.__poker.state.mode === "attract" && !window.__poker.state.presenter, null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -549,7 +581,7 @@ async function backToNormal(page, where) {
   await visitorQuizAfterExit(page, where);
 }
 
-// The visitor quiz after presenter mode is the normal one: the Next button counts down again, and the
+// The visitor quiz after presenter mode is the normal one: a plain Next button, and the
 // end posts the 3 visitor answers once, none of them a presenter spot.
 async function visitorQuizAfterExit(page, where) {
   const origin = new URL(page.url()).origin;
@@ -565,8 +597,8 @@ async function visitorQuizAfterExit(page, where) {
     await page.locator("#chips .chip:not(:disabled)").first().click();
     await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 }).catch(() => problems.push(`${where}: no reveal on visitor spot ${k + 1}`));
     for (let t = 0; t < 80 && (await page.evaluate(() => window.__poker.state.phase)) !== "done"; t++) await page.clock.runFor(250);
-    const cta = page.locator("#ctas .cta.timed");
-    check((await cta.count()) === 1, `${where}: visitor spot ${k + 1} Next button has no countdown`);
+    const cta = page.locator("#ctas .cta");
+    check((await cta.count()) === 1 && !(await page.locator("#ctas .cta.timed").count()), `${where}: visitor spot ${k + 1} has no plain Next button`);
     if (!(await cta.count())) break;
     await cta.click();
   }
@@ -716,8 +748,8 @@ async function handChecks(browser, port, tag, w, h) {
   await page.close();
 }
 
-// A tap during the reveal jumps to its last step (like blackjack's fast-forward); a hint says so,
-// and the Next countdown is shorter after a skip than after a reveal left to run.
+// A tap during the reveal jumps to its last step (like blackjack's fast-forward), with no hint on
+// screen; after it, as after a reveal left to run, Next waits for a tap.
 async function skipChecks(browser, port, tag, w, h) {
   const where = `${tag} tap to skip`;
   const page = await browser.newPage({ viewport: { width: w, height: h } });
@@ -731,11 +763,10 @@ async function skipChecks(browser, port, tag, w, h) {
     await page.locator("#chips .chip:not(:disabled)").first().click();
     await page.waitForFunction(() => window.__poker.state.phase === "verdict", null, { timeout: 5000 });
   };
-  const count = () => page.evaluate(() => { const b = document.querySelector("#ctas .cta.timed"); return b ? parseInt(b.style.getPropertyValue("--count"), 10) : null; });
   // spot 1: tapped mid-reveal
   await answer();
   const hint = page.locator("#tapnote");
-  check(await hint.isVisible() && /tap to speed up/i.test(await hint.textContent()), `${where}: no "tap to speed up" hint during the reveal`);
+  check(!(await hint.isVisible()) && !/tap to speed up|tap anywhere/i.test(await page.locator("#canvas").innerText()), `${where}: a tap hint shows during the reveal`);
   await page.screenshot({ path: path.join(OUT, `${tag}-skip-hint.png`) });
   const t0 = Date.now();
   await page.mouse.click(w * 0.5, h * 0.12);
@@ -744,14 +775,15 @@ async function skipChecks(browser, port, tag, w, h) {
   check(Date.now() - t0 < 1500, `${where}: the skipped reveal still took ${Date.now() - t0} ms`);
   check(await page.locator("#coachedWhy.on").count() && (await page.locator("#oppName").textContent()).trim() !== "Opponent", `${where}: the skipped reveal is missing its last step`);
   check(!(await hint.isVisible()), `${where}: the hint stayed up after the reveal`);
-  await page.waitForSelector("#ctas .cta.next", { timeout: 3000 }).catch(() => {});
-  const fast = await count();
+  await page.waitForSelector("#ctas .cta.next", { timeout: 3000 }).catch(() => problems.push(`${where}: no Next button after a skipped reveal`));
+  check(!(await page.locator("#ctas .cta.timed").count()), `${where}: Next counts down after a skip`);
+  await wait(8000);
+  check((await page.evaluate(() => window.__poker.state.played.length)) === 1 && (await page.evaluate(() => window.__poker.state.phase)) === "done", `${where}: a skipped spot moved on without Next`);
   // spot 2: left to run
   await page.locator("#ctas .cta.next").click();
   await answer();
   await page.waitForSelector("#ctas .cta.next", { timeout: 15000 }).catch(() => problems.push(`${where}: no Next button after an untouched reveal`));
-  const slow = await count();
-  check(fast && slow && fast < slow, `${where}: Next counts down ${fast} ms after a skip, ${slow} ms after a full reveal`);
+  check(!(await page.locator("#ctas .cta.timed").count()), `${where}: Next counts down after a full reveal`);
   // spot 3: a double tap to hurry skips this reveal and stays on this spot
   await page.locator("#ctas .cta.next").click();
   await answer();
@@ -909,7 +941,7 @@ async function run() {
         await afterAnswer(page, spot, PRESS[spot.bot], where, reveals, k);
         if (spot.bot === "calling_station") {
           await page.screenshot({ path: path.join(OUT, `${tag}-3-reveal-done.png`) });
-          await readCoached(page, where);
+          await readReasoning(page, spot, where);
         } else {
           const issues = await layoutProblems(page);
           check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
@@ -931,6 +963,10 @@ async function run() {
       const tally = await page.$$eval("#tallyRow .who", (els) => els.map((e) => [e.dataset.k, e.querySelector("i").textContent]));
       check(JSON.stringify(tally) === JSON.stringify([["you", String(score.you)], ["plain", String(score.plain)], ["coached", String(score.coached)]]),
         `${tag}: tally shows ${JSON.stringify(tally)}, expected ${JSON.stringify(score)}`);
+      // the tally waits for its button
+      await wait(7000);
+      check((await page.evaluate(() => window.__poker.state.mode)) === "tally" && !(await page.locator("#ctas .cta.timed").count()), `${tag}: the tally moved on without its button, or counts down`);
+      await page.locator("#ctas .cta").click();
       await page.waitForSelector("#results.on", { timeout: 10000 });
       await wait(900);
       check(posted.length === 1 && JSON.stringify(posted[0].answers) === JSON.stringify(reveals.map((r) => ({ spot_id: r.spot_id, button: r.button }))),
@@ -958,7 +994,15 @@ async function run() {
         await wait(600);
         const det = page.locator("#resBody tr.detail").nth(i);
         check(await det.evaluate((e) => e.classList.contains("open")), `${tag}: results row ${i + 1} did not open`);
+        // each AI box: the short why, its full reply behind a closed "Show reasoning"
+        for (const [k, name] of [["plain", "Plain AI said"], ["coached", "Coached AI said"]]) {
+          const box = det.locator(".why").filter({ hasText: name });
+          const sum = ((await box.locator(".txt.short").textContent().catch(() => "")) || "").trim();
+          check(sum === s.seats[k].why, `${tag}: results row ${i + 1} ${k} summary reads "${sum}", expected "${s.seats[k].why}"`);
+          check(!(await box.locator(".long").isVisible()) && (await box.locator(".more").textContent()).trim() === "Show reasoning", `${tag}: results row ${i + 1} ${k} reasoning is not behind a closed "Show reasoning"`);
+        }
         await det.locator(".more").evaluateAll((els) => els.forEach((b) => b.click()));
+        check((await det.locator(".more").allTextContents()).every((x) => x.trim() === "Hide reasoning"), `${tag}: results row ${i + 1}: an opened box does not offer "Hide reasoning"`);
         const t = (await det.textContent()).replace(/\s+/g, " ");
         const flat = (x) => x.replace(/\s+/g, " ").trim();
         check(t.includes("Plain AI said") && t.includes("Coached AI said"), `${tag}: results row ${i + 1} lacks the AI reasoning boxes`);

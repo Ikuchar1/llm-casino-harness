@@ -63,25 +63,20 @@
 
   // ---------- tap to skip the reveal ----------
   // While a spot's reveal runs, a tap (or Space/Enter) jumps to its last step: every wait
-  // ends now, so the steps land at once, and the Next countdown that follows is shorter.
+  // ends now, so the steps land at once. No hint says so; it is there for those who try.
   // A second tap of a double tap lands after the skip: canvas taps can advance only SKIP_GRACE_MS later.
   var skip = { on: false, at: 0 }, SKIP_GRACE_MS = 600;
   function startReveal() {
     state.revealing = true; skip.on = false;
-    var note = $("#tapnote");
-    note.textContent = "tap to speed up"; note.classList.remove("hide");
   }
   function endReveal() {
     var skipped = skip.on;
     state.revealing = false; skip.on = false;
-    var note = document.getElementById("tapnote");
-    if (note) note.classList.add("hide");
     return skipped;
   }
   function skipReveal() {
     if (!state.revealing || skip.on) return;
     skip.on = true; skip.at = Date.now();
-    $("#tapnote").classList.add("hide");
     pending.slice().forEach(function (p) { if (p.wake) p.wake(); });
   }
 
@@ -184,8 +179,6 @@
   }
 
   // ---------- the quiz ----------
-  var HOLD_MS = 9000;           // the "Next spot" button advances on its own after this
-  var SKIP_HOLD_MS = 5000;      // ...sooner when the visitor tapped to skip the reveal
   var STEP_MS = 1300;           // pause between reveal steps
   var lastDealUrl = "api/poker/deal";
 
@@ -204,10 +197,10 @@
       var spots = deal.spots || [];
       if (!spots.length) throw new Error("empty deal");
       for (var k = 0; k < spots.length; k++) {
-        var skipped = await playSpot(spots[k], k, spots.length, g);
-        // the presenter sets the pace: no countdown, Next waits for a tap
+        await playSpot(spots[k], k, spots.length, g);
+        // nothing moves on by itself: Next waits for a tap
         var last = k + 1 === spots.length;
-        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g, state.presenter ? {} : { countdown: skipped ? SKIP_HOLD_MS : HOLD_MS });
+        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g);
       }
       postResults();
       await runSummary(g);
@@ -295,18 +288,20 @@
     });
     await sleep(STEP_MS, g);
 
-    // 4: who the opponent was, and what the Coached AI had noted about it
+    // 4: who the opponent was, and each AI's one-line why (its full reply behind "Show reasoning")
     state.phase = "name";
     $("#oppName").textContent = rv.reveal.name;
     $("#oppName").classList.add("named");
     $("#oppStat").classList.add("gone");   // the habit takes the stat line's place
     $("#oppHabit").textContent = rv.reveal.habit;
     $("#oppHabit").classList.add("on");
-    var why = $("#coachedWhy"), whyIn = $("#coachedWhyIn");
-    whyIn.innerHTML = coachedNotes(rv.seats.coached);
-    whyIn.scrollTop = 0;
-    why.classList.add("on");
-    moreCue();
+    ["plain", "coached"].forEach(function (seat) {
+      var why = $(".pk-why", seatBox(seat)), whyIn = $(".pk-why-in", why);
+      whyIn.innerHTML = seatWhy(rv.seats[seat]);
+      whyIn.scrollTop = 0;
+      why.classList.add("on");
+      moreCue(why);
+    });
     await sleep(STEP_MS, g);
     state.phase = "done";
     return endReveal();
@@ -392,13 +387,12 @@
   function clearSpot() {
     chipResolve = null;
     clearTimeout(armTimer); $("#chips").classList.remove("arming");
-    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
+    ["#oppCards", "#boardCards", "#youCards", "#logList", "#plainWhyIn", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
     $("#oppName").textContent = "Opponent";
     $("#oppName").classList.remove("named");
     $("#oppHabit").classList.remove("on");
     $("#oppStat").classList.remove("gone");
-    $("#coachedWhy").classList.remove("on", "more");
-    readHolds.over = readHolds.scroll = false;
+    $$(".pk-why").forEach(function (w) { w.classList.remove("on", "more", "full"); });
     $("#reason").classList.remove("on");
     $$(".pk-move .txt").forEach(function (t) { t.textContent = ""; t.classList.remove("no-move"); });
     $$(".pk-move .m").forEach(function (m) { m.remove(); });
@@ -454,40 +448,37 @@
     var unit = Math.abs(n) === 1 ? " chip" : " chips";
     return n > 0 ? "won " + n + unit : n < 0 ? "lost " + -n + unit : "broke even";
   }
-  /** The Coached AI's box at the last reveal step: its notes on this opponent, then its reasoning. */
-  function coachedNotes(e) {
-    var html = "";
+  /** An AI's box at the last reveal step: its one-line why, then a closed "Show reasoning" that
+   * opens its notes on the opponent (Coached only), its reasoning and its self-check reply. */
+  function seatWhy(e) {
+    var html = '<p class="pk-sum">' + esc(e.why || "(no reply)") + "</p>" +
+      '<button class="pk-showr" type="button" aria-expanded="false">Show reasoning</button><div class="pk-full">';
     if (e.notes && e.notes.length) html += "<div><h5>Its notes on this opponent</h5><ul>" + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
     html += '<div class="reasoning"><h5>Its reasoning</h5><p>' + esc(e.reasoning || "(no reply)") + "</p></div>";
     if (e.recheck) html += '<div class="recheck"><h5>Self-check reply</h5><p>' + esc(e.recheck) + "</p></div>";
-    return html;
+    return html + "</div>";
   }
-  /** "Scroll for more" shows while the Coached box has text below the fold. */
-  function moreCue() {
-    var sc = $("#coachedWhyIn");
-    $("#coachedWhy").classList.toggle("more", sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4);
+  /** "Scroll for more" shows while a box has text below the fold. */
+  function moreCue(why) {
+    var sc = $(".pk-why-in", why);
+    why.classList.toggle("more", sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4);
   }
-  // While the visitor reads the Coached box (pointer over it, touching or scrolling it) the
-  // Next-spot countdown holds; it resumes once they leave.
-  var READ_SCROLL_MS = 1500;
-  var readHolds = { over: false, scroll: false }, scrollTimer = null;
-  function syncHold() {
-    if (!countdown) return;
-    if (readHolds.over || readHolds.scroll) countdown.pause(); else countdown.resume();
-  }
-  (function () {
-    var why = $("#coachedWhy"), sc = $("#coachedWhyIn");
-    why.addEventListener("pointerenter", function () { readHolds.over = true; syncHold(); });
-    why.addEventListener("pointerleave", function () { readHolds.over = false; syncHold(); });
-    why.addEventListener("pointercancel", function () { readHolds.over = false; syncHold(); });
-    sc.addEventListener("scroll", function () {
-      moreCue();
+  $$(".pk-why").forEach(function (why) {
+    var sc = $(".pk-why-in", why);
+    sc.addEventListener("scroll", function () { moreCue(why); state.lastInput = Date.now(); }, { passive: true });
+    why.addEventListener("click", function (e) {
+      var btn = e.target.closest(".pk-showr");
+      if (!btn) return;
+      e.stopPropagation();
+      var open = !why.classList.contains("full");
+      why.classList.toggle("full", open);
+      btn.textContent = open ? "Hide reasoning" : "Show reasoning";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open) sc.scrollTop = 0;
       state.lastInput = Date.now();
-      readHolds.scroll = true; syncHold();
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(function () { readHolds.scroll = false; syncHold(); }, READ_SCROLL_MS);
-    }, { passive: true });
-  })();
+      moreCue(why);
+    });
+  });
 
   // ---------- cards ----------
   var SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
@@ -528,52 +519,26 @@
     p.innerHTML = html;
   }
   var advanceHook = null;
-  var countdown = null;         // {pause, resume} for the running timed button
-  /** The big Next button (or a tap anywhere); opts.countdown advances on its own. */
-  function waitAdvance(label, g, opts) {
-    opts = opts || {};
+  /** The big Next button (or a tap anywhere). Nothing moves on by itself. */
+  function waitAdvance(label, g) {
     return new Promise(function (resolve, reject) {
-      var timer = null, left = opts.countdown, startedAt = 0;
-      var entry = { reject: function (e) { clearTimeout(timer); advanceHook = null; countdown = null; hideCtas(); reject(e); } };
+      var entry = { reject: function (e) { advanceHook = null; hideCtas(); reject(e); } };
       pending.push(entry);
       var el = document.createElement("button");
       el.className = "cta next";
       el.textContent = label;
-      if (opts.countdown) {
-        el.classList.add("timed");
-        el.style.setProperty("--count", opts.countdown + "ms");
-        el.insertAdjacentHTML("beforeend", RING);
-        countdown = {
-          pause: function () {
-            if (timer === null) return;
-            clearTimeout(timer); timer = null;
-            left = Math.max(0, left - (Date.now() - startedAt));
-            el.classList.add("paused");
-          },
-          resume: function () {
-            if (timer !== null) return;
-            startedAt = Date.now();
-            timer = setTimeout(go, left);
-            el.classList.remove("paused");
-          },
-        };
-        countdown.resume();
-        syncHold();
-      }
       el.addEventListener("click", function (e) { e.stopPropagation(); go(); });
       hideCtas();
       $("#ctas").appendChild(el);
       advanceHook = go;
       function go() {
         if (g !== gen) return;
-        clearTimeout(timer);
         pending = pending.filter(function (p) { return p !== entry; });
-        advanceHook = null; countdown = null; hideCtas();
+        advanceHook = null; hideCtas();
         resolve();
       }
     });
   }
-  var RING = '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="prog" cx="20" cy="20" r="16" pathLength="100"/></svg>';
   function hideCtas() { $("#ctas").innerHTML = ""; }
 
   // ---------- after the last spot: tally and results ----------
@@ -634,7 +599,7 @@
     var top = Math.max(sc.you, sc.plain, sc.coached);
     if (top > 0) whos.forEach(function (w) { if (sc[w.dataset.k] === top) w.classList.add("win"); });
     $("#verdict").classList.add("on");
-    await waitAdvance("See every spot", g, state.presenter ? {} : { countdown: 5000 });
+    await waitAdvance("See every spot", g);
     $("#tally").classList.remove("on");
   }
 
@@ -648,24 +613,17 @@
     if (e.no_move) return '<span class="act inv">no move ✗</span>';
     return '<span class="act ' + (e.right ? "ok" : "no") + '">' + esc(actionLabel(e.action, e.amount, view)) + "</span>";
   }
-  var SHORT_MAX = 140;
-  function firstSentence(t) {
-    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t), one = (m ? m[0] : t).trim();
-    if (one.length <= SHORT_MAX) return one;
-    var cutAt = one.lastIndexOf(" ", SHORT_MAX);
-    return one.slice(0, cutAt > 60 ? cutAt : SHORT_MAX).replace(/[\s,;:]+$/, "") + "…";
-  }
-  /** One AI's reasoning: its first sentence with a "more" toggle; the Coached AI adds its notes
-   * on the opponent (first, as in the reveal) and its self-check reply. The box scrolls past its
-   * height, with the reveal's "Scroll for more" cue while text is below the fold. */
+  /** One AI's box: its one-line why, with its full reply behind a closed "Show reasoning": the
+   * Coached AI's notes on the opponent (first, as in the reveal), its reasoning and self-check
+   * reply. The box scrolls past its height, with the reveal's "Scroll for more" cue. */
   function reasoningBox(e, k) {
-    var c = SEAT_COLOR[k], full = String(e.reasoning || "").trim() || "(no reply)", short = firstSentence(full);
-    var html = '<div class="whybox"><div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>";
+    var c = SEAT_COLOR[k], full = String(e.reasoning || "").trim() || "(no reply)";
+    var html = '<div class="whybox"><div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>" +
+      '<p class="txt short">' + esc(e.why || "(no reply)") + '</p><div class="long">';
     if (e.notes && e.notes.length) html += '<ul class="notes">' + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
-    var extra = e.recheck ? '<span class="first">Self-check reply: ' + esc(e.recheck) + "</span>" : "";
-    if (short === full && !extra) html += '<p class="txt">' + esc(full) + "</p>";
-    else html += '<p class="txt short">' + esc(short) + '</p><div class="long"><p class="txt">' + esc(full) + "</p>" + extra + "</div>" +
-      '<button class="more" type="button">more</button>';
+    html += '<p class="txt">' + esc(full) + "</p>";
+    if (e.recheck) html += '<span class="first">Self-check reply: ' + esc(e.recheck) + "</span>";
+    html += '</div><button class="more" type="button" aria-expanded="false">Show reasoning</button>';
     if (e.no_move) html += '<span class="flip">Its reply had no move we could use.</span>';
     return html + '</div><div class="pk-more">Scroll for more</div></div>';
   }
@@ -706,7 +664,8 @@
           ev.stopPropagation();
           var box = b.closest(".why"), on = !box.classList.contains("full");
           box.classList.toggle("full", on);
-          b.textContent = on ? "less" : "more";
+          b.textContent = on ? "Hide reasoning" : "Show reasoning";
+          b.setAttribute("aria-expanded", on ? "true" : "false");
           boxCue(box);
         });
       });
