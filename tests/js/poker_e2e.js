@@ -758,6 +758,18 @@ async function skipChecks(browser, port, tag, w, h) {
   await page.waitForSelector("#ctas .cta.next", { timeout: 15000 }).catch(() => problems.push(`${where}: no Next button after an untouched reveal`));
   const slow = await count();
   check(fast && slow && fast < slow, `${where}: Next counts down ${fast} ms after a skip, ${slow} ms after a full reveal`);
+  // spot 3: a double tap to hurry skips this reveal and stays on this spot
+  await page.locator("#ctas .cta.next").click();
+  await answer();
+  const before = await page.evaluate(() => window.__poker.state.played.length);
+  await page.mouse.click(w * 0.5, h * 0.12);
+  await wait(150);
+  await page.mouse.click(w * 0.5, h * 0.12);
+  await wait(1200);
+  const after = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase, played: window.__poker.state.played.length }));
+  check(after.mode !== "tally" && after.phase === "done" && after.played === before,
+    `${where}: a double tap during the reveal left ${JSON.stringify(after)} (played was ${before})`);
+  await page.screenshot({ path: path.join(OUT, `${tag}-skip-doubletap.png`) });
   await page.close();
 }
 

@@ -64,7 +64,8 @@
   // ---------- tap to skip the reveal ----------
   // While a spot's reveal runs, a tap (or Space/Enter) jumps to its last step: every wait
   // ends now, so the steps land at once, and the Next countdown that follows is shorter.
-  var skip = { on: false };
+  // A second tap of a double tap lands after the skip: canvas taps can advance only SKIP_GRACE_MS later.
+  var skip = { on: false, at: 0 }, SKIP_GRACE_MS = 600;
   function startReveal() {
     state.revealing = true; skip.on = false;
     var note = $("#tapnote");
@@ -79,7 +80,7 @@
   }
   function skipReveal() {
     if (!state.revealing || skip.on) return;
-    skip.on = true;
+    skip.on = true; skip.at = Date.now();
     $("#tapnote").classList.add("hide");
     pending.slice().forEach(function (p) { if (p.wake) p.wake(); });
   }
@@ -900,6 +901,7 @@
     if (state.mode === "lost") { startAttract(); return; }
     if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
     if (state.revealing) { skipReveal(); return; }
+    if (Date.now() - skip.at < SKIP_GRACE_MS) return;
     if (advanceHook) advanceHook();
   });
   // a quiz or results screen left alone goes back to attract (in presenter mode, only when the gear's switch started it)
