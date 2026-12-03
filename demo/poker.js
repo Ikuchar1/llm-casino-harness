@@ -114,13 +114,12 @@
     var rows = [["visitor", "Visitors", "var(--you)"], ["plain", "Plain AI", "var(--base)"], ["coached", "Coached AI", "var(--full)"]];
     [$("#attractBoard"), $("#resultsBoard")].forEach(function (box) {
       if (!box.firstChild) {   // build once; later renders only move the bars
-        var html = '<div class="title">Who reads the opponent best? <small>Right moves over the same spots</small></div>';
+        var html = '<div class="title">Who reads the opponent best?</div>';
         rows.forEach(function (row) {
           html += '<div class="col" data-who="' + row[0] + '"><div class="top"><span class="who">' + row[1] + '</span><span class="pct" style="color:' + row[2] +
             '">—</span></div><div class="bar"><b style="background:' + row[2] + '"></b></div></div>';
         });
-        box.innerHTML = html + '<div class="first">Be the first to play</div>' +
-          '<div class="foot"><span class="info"></span><span>' + esc($(".note").textContent) + "</span></div>";
+        box.innerHTML = html + '<div class="first">Be the first to play</div><div class="foot"><span class="info"></span></div>';
       }
       box.classList.toggle("zero", !n);
       rows.forEach(function (row) {
@@ -129,8 +128,9 @@
         var bar = $(".bar b", col);
         requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.width = pctWidth(b[row[0]]); }); });
       });
-      $(".foot .info", box).textContent = (state.online ? "Live board" : "Board offline") + " · " + n + (n === 1 ? " visitor" : " visitors") +
-        " · " + (b.spots_played || 0) + " spots";
+      // one short line under the columns, as on blackjack's board (hidden at 0 visitors)
+      $(".foot .info", box).textContent = "% of spots read right · " + n + (n === 1 ? " visitor" : " visitors") +
+        (state.online ? "" : " · offline, this screen only");
     });
   }
 

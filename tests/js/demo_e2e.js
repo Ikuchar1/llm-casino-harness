@@ -382,6 +382,39 @@ async function settingsCheck(page, port, tag, first) {
   await page.keyboard.press("Escape");
 }
 
+// The attract board is a tidy centred stack: a short title, the three columns, and at most one
+// short foot line (none with 0 visitors). `lines` lists its exact text lines when given.
+async function boardTidy(page, tag, what, title, lines, foot) {
+  const b = await page.evaluate(() => {
+    const box = document.querySelector("#attractBoard"), R = (e) => e.getBoundingClientRect();
+    const mid = (e) => { const r = R(e); return (r.left + r.right) / 2; };
+    const vis = (e) => e && e.offsetParent !== null && R(e).height > 0;
+    const t = box.querySelector(".title"), f = box.querySelector(".foot"), first = box.querySelector(".first");
+    const scale = R(document.querySelector("#canvas")).height / 1080;
+    return {
+      text: box.innerText.split("\n").map((x) => x.trim()).filter(Boolean),
+      title: t.textContent.trim(), center: mid(box), scale, zero: box.classList.contains("zero"),
+      titleMid: mid(t.firstChild && t.firstChild.nodeType === 3 ? (() => { const r = document.createRange(); r.selectNodeContents(t); return r; })() : t),
+      foot: vis(f) ? { text: f.innerText.trim(), mid: (() => { const r = document.createRange(); r.selectNodeContents(f); return (r.getBoundingClientRect().left + r.getBoundingClientRect().right) / 2; })(), h: R(f).height / scale } : null,
+      first: vis(first) ? (() => { const r = document.createRange(); r.selectNodeContents(first); return (r.getBoundingClientRect().left + r.getBoundingClientRect().right) / 2; })() : null,
+    };
+  });
+  const off = (x) => Math.abs(x - b.center) / b.scale;
+  if (b.title !== title) problems.push(`${tag}: ${what} title reads "${b.title}"`);
+  if (off(b.titleMid) > 3) problems.push(`${tag}: ${what} title is not centred (${Math.round(off(b.titleMid))}px off)`);
+  if (b.first != null && off(b.first) > 3) problems.push(`${tag}: ${what} "Be the first to play" is not centred`);
+  if (lines && JSON.stringify(b.text) !== JSON.stringify(lines)) problems.push(`${tag}: ${what} reads ${JSON.stringify(b.text)}`);
+  if (b.text.some((l) => l.includes(INTRO))) problems.push(`${tag}: ${what} repeats the intro copy`);
+  if (b.zero && b.foot) problems.push(`${tag}: ${what} shows a foot with 0 visitors ("${b.foot.text}")`);
+  if (foot && !b.zero) {
+    if (!b.foot || !foot.test(b.foot.text)) problems.push(`${tag}: ${what} foot reads "${b.foot && b.foot.text}"`);
+    else {
+      if (off(b.foot.mid) > 3) problems.push(`${tag}: ${what} foot is not centred`);
+      if (b.foot.h > 40) problems.push(`${tag}: ${what} foot runs to more than one line (${Math.round(b.foot.h)}px)`);
+    }
+  }
+}
+
 // The intro copy (corner note, bigboard foot) fits its box at this size: nothing clipped or
 // running past its container, and the note stays on screen.
 async function copyFits(page, tag, where) {
@@ -532,6 +565,7 @@ async function run() {
       await wait(2500);
       await blank.screenshot({ path: path.join(OUT, `${tag}-0-attract-empty.png`) });
       if (!(await blank.locator("#attractBoard.zero .first").isVisible())) problems.push(`${tag}: empty board does not say "Be the first to play"`);
+      await boardTidy(blank, tag, "empty attract board", "Who plays it best?", ["Who plays it best?", "Be the first to play"]);
       await blank.close();
 
       await page.goto(`http://127.0.0.1:${port}/index.html`);
@@ -544,8 +578,7 @@ async function run() {
       await page.screenshot({ path: path.join(FIX, `${tag}-attract.png`) });
       const note = (await page.locator(".note").textContent()).trim();
       if (note !== INTRO) problems.push(`${tag}: corner note reads "${note}"`);
-      const foot = (await page.locator("#attractBoard .foot").textContent());
-      if (!foot.includes(INTRO)) problems.push(`${tag}: attract board foot is missing the intro copy`);
+      await boardTidy(page, tag, "attract board", "Who plays it best?", null, /^% of first moves that match the best move · \d+ visitors?$/);
       if ((await page.title()) !== "Beat the AI") problems.push(`${tag}: page title is "${await page.title()}"`);
       const icon = await page.evaluate(async () => {
         const l = document.querySelector('link[rel="icon"]'), r = await fetch(l.href);
@@ -660,6 +693,8 @@ async function run() {
         if (Date.now() - idleAt < 28000) problems.push(`${tag}: idle results left after only ${Date.now() - idleAt} ms`);
         await wait(2000);
         await page.screenshot({ path: path.join(OUT, `${tag}-7c-attract-with-data.png`) });
+        await boardTidy(page, tag, "attract board with data", "Who plays it best?", null, /^% of first moves that match the best move · \d+ visitors?$/);
+        if (await page.locator("#attractBoard.zero").count()) problems.push(`${tag}: attract board still empty after a game`);
       }
 
       // presenter mode

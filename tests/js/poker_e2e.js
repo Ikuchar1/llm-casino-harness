@@ -913,6 +913,21 @@ async function run() {
       check((await page.title()) === "Beat the AI: Poker", `${tag}: page title is "${await page.title()}"`);
       check(await page.locator("#attract h1").isVisible(), `${tag}: attract headline not shown`);
       check(await page.locator("#attractBoard").isVisible(), `${tag}: attract board not shown`);
+      // the same tidy board as blackjack: a centred title, the columns, one short foot line
+      const pb = await page.evaluate(() => {
+        const box = document.querySelector("#attractBoard"), R = (e) => e.getBoundingClientRect();
+        const span = (e) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return (q.left + q.right) / 2; };
+        const b = R(box), scale = R(document.querySelector("#canvas")).height / 1080, mid = (b.left + b.right) / 2;
+        const t = box.querySelector(".title"), f = box.querySelector(".foot");
+        const fv = f.offsetParent !== null;
+        return { title: t.textContent.trim(), tOff: Math.abs(span(t) - mid) / scale, foot: fv ? f.innerText.trim() : null, fOff: fv ? Math.abs(span(f) - mid) / scale : 0, fH: fv ? R(f).height / scale : 0,
+          note: box.innerText.includes(document.querySelector(".note").textContent.trim()), zero: box.classList.contains("zero") };
+      });
+      check(pb.title === "Who reads the opponent best?", `${tag}: attract board title reads "${pb.title}"`);
+      check(pb.tOff <= 3, `${tag}: attract board title is not centred`);
+      check(!pb.note, `${tag}: attract board repeats the intro copy`);
+      if (pb.zero) check(pb.foot === null, `${tag}: an empty attract board shows a foot ("${pb.foot}")`);
+      else check(/^% of spots read right · \d+ visitors?$/.test(pb.foot || "") && pb.fOff <= 3 && pb.fH <= 40, `${tag}: attract board foot reads "${pb.foot}" (${Math.round(pb.fOff)}px off centre, ${Math.round(pb.fH)}px tall)`);
       const html = await page.content();
       check(!/tools_memory/.test(html), `${tag}: the page says "tools_memory"`);
 
@@ -974,7 +989,7 @@ async function run() {
       const rows = await page.$$eval("#resBody tr.row", (els) => els.map((e) => [...e.children].map((td) => td.textContent.trim())));
       check(rows.length === 3, `${tag}: results table has ${rows.length} rows`);
       const side = (await page.locator("#results .res-side").innerText()).replace(/\s+/g, " ");
-      check(/Who reads the opponent best/.test(side) && /Live board|Board offline/.test(side), `${tag}: the visitor results sidebar lacks the live board: "${side}"`);
+      check(/Who reads the opponent best/.test(side) && /% of spots read right · \d+ visitors?/.test(side), `${tag}: the visitor results sidebar lacks the live board: "${side}"`);
       played.forEach((s, i) => {
         const r = rows[i] || [], label = chipLabel(s.view, s.buttons[PRESS[s.bot]], PRESS[s.bot]);
         check((r[1] || "").startsWith(label), `${tag}: results row ${i + 1} "You" reads "${r[1]}"`);

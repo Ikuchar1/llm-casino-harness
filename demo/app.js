@@ -890,13 +890,12 @@
     var rows = [["visitor", "Visitors", "var(--you)"], ["baseline", "Plain AI", "var(--base)"], ["full", "Coached AI", "var(--full)"]];
     [$("#attractBoard"), $("#resultsBoard")].forEach(function (box) {
       if (!box.firstChild) {   // build once; later renders only move the bars
-        var html = '<div class="title">Who plays it best? <small>First moves that match the best move, over the same hands</small></div>';
+        var html = '<div class="title">Who plays it best?</div>';
         rows.forEach(function (row) {
           html += '<div class="col" data-who="' + row[0] + '"><div class="top"><span class="who">' + row[1] + '</span><span class="pct" style="color:' + row[2] +
             '">—</span></div><div class="bar"><b style="background:' + row[2] + '"></b></div></div>';
         });
-        box.innerHTML = html + '<div class="first">Be the first to play</div>' +
-          '<div class="foot"><span class="info"></span><span>Both AIs are the same free, open-source model. The Coached AI also gets the odds, a few tips, and a second look.</span></div>';
+        box.innerHTML = html + '<div class="first">Be the first to play</div><div class="foot"><span class="info"></span></div>';
       }
       box.classList.toggle("zero", !n);
       rows.forEach(function (row) {
@@ -905,8 +904,9 @@
         var bar = $(".bar b", col);
         requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.width = pctWidth(b[row[0]]); }); });
       });
-      $(".foot .info", box).textContent = (state.online ? "Live board" : "Board offline: this screen only") + " · " + n + (n === 1 ? " visitor" : " visitors") +
-        " · " + (b.deals_played || 0) + " hands";
+      // one short line under the columns: what the % means and who it counts (hidden at 0 visitors)
+      $(".foot .info", box).textContent = "% of first moves that match the best move · " + n + (n === 1 ? " visitor" : " visitors") +
+        (state.online ? "" : " · offline, this screen only");
     });
     $("#boardInfo").textContent = n + (n === 1 ? " visitor" : " visitors") + " · " + (b.deals_played || 0) + " hands" +
       (state.online ? "" : " · offline, this screen only");

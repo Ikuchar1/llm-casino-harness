@@ -260,14 +260,15 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .bigboard .pct{font:800 58px/1 var(--sans);font-variant-numeric:tabular-nums}
 .bigboard .bar{height:22px;background:rgba(255,255,255,.08);border-radius:11px;overflow:hidden}
 .bigboard .bar b{display:block;height:100%;width:0;border-radius:11px;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
-.bigboard .title{grid-column:1/-1;font-variant:small-caps;letter-spacing:.14em;font-size:30px;color:var(--gold-2);margin-bottom:-14px}
+.bigboard .title{grid-column:1/-1;text-align:center;font-variant:small-caps;letter-spacing:.14em;font-size:30px;color:var(--gold-2);margin-bottom:-14px}
 .bigboard .title small{font:24px/1.3 var(--sans);letter-spacing:.01em;color:#d8cdb0;margin-left:14px;font-variant:normal}
 .bigboard.stack .title small{display:block;margin:6px 0 0}
-.bigboard .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:30px;font:24px/1.3 var(--sans);color:#d8cdb0;margin-top:-6px}
+.bigboard .foot{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:30px;font:24px/1.3 var(--sans);color:#d8cdb0;margin-top:-6px}
 /* no games yet: one invitation instead of three rows of dashes */
 .bigboard .first{display:none;grid-column:1/-1;text-align:center;font-variant:small-caps;letter-spacing:.14em;font-size:48px;color:var(--gold-2);padding:6px 0}
-.bigboard.zero .col{display:none}.bigboard.zero .first{display:block}
+.bigboard.zero .col,.bigboard.zero .foot{display:none}.bigboard.zero .first{display:block}
 .bigboard.stack{grid-template-columns:1fr;gap:26px}
+.bigboard.stack .title{text-align:left}
 .bigboard.stack .foot{flex-direction:column;align-items:flex-start;gap:8px;margin-top:0}
 
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .6s;z-index:50}
@@ -425,6 +426,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .attract .bigboard .foot{font-size:22px;margin-top:-2px}
 /* the board count stays on one line; the intro copy takes the rest and wraps evenly if it must */
 .bigboard .foot .info{white-space:nowrap;flex:none}
+.bigboard.stack .foot .info{white-space:normal;flex:initial}
 .bigboard .foot>span{text-wrap:balance}
 
 /* ---------- booth polish ---------- */
