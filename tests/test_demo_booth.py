@@ -20,6 +20,7 @@ def load(name):
 
 
 server_mod = load("demo_server")
+export = load("export_demo_data")
 
 BOARD_DATA = {"scenarios": [{
     "id": "a", "legal": ["hit", "stand"], "basic": "hit",
@@ -152,3 +153,24 @@ def test_a_busy_port_says_so_in_one_line_and_exits_non_zero(tmp_path, monkeypatc
     assert code != 0
     assert f"Port {port} is busy — another demo server running? Find it with: lsof -ti :{port}" in err
     assert "Traceback" not in err
+
+
+# ---------- the export with no runs on this machine ----------
+
+
+def test_export_with_no_ready_deals_refuses_to_overwrite_the_demo_data(tmp_path, capsys):
+    out = tmp_path / "demo_data.json"
+    out.write_text('{"committed": true}\n')
+    code = export.main(["--baseline", str(tmp_path / "no_baseline"), "--full", str(tmp_path / "no_full"),
+                        "--out", str(out)])
+    assert code != 0
+    assert out.read_text() == '{"committed": true}\n'
+    err = capsys.readouterr().err
+    assert "0 ready deals" in err and "--force" in err
+
+
+def test_export_with_no_ready_deals_writes_when_forced(tmp_path):
+    out = tmp_path / "demo_data.json"
+    assert export.main(["--baseline", str(tmp_path / "no_baseline"), "--full", str(tmp_path / "no_full"),
+                        "--out", str(out), "--force"]) == 0
+    assert json.loads(out.read_text())["counts"]["ready"] == 0

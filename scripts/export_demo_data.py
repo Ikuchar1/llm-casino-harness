@@ -14,7 +14,9 @@ saw) and, per agent seat, the recorded answer, reasoning and full played-out han
 A seat with no finished hand for a scenario is marked "pending". That covers a run
 that is still going (its decisions.jsonl may be partial) and a missing run folder.
 Re-run the export once a run finishes; the demo server picks up the new file on its
-next request.
+next request. If no scenario is ready in both seats (say the git-ignored runs/ folders
+are not on this machine), it refuses to write, so the committed demo_data.json is kept;
+--force writes anyway.
 
 The shoe is written as one string with one character per card ("T" = the rank 10,
 every other rank is its own one-letter name), so demo/engine.js can replay any play-out.
@@ -335,6 +337,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
                         help="full harness scenario run folder (default runs/mac_demo_scenarios_prob_strat_self)")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help=f"run seed of both runs (default {DEFAULT_SEED})")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output file (default demo/demo_data.json)")
+    parser.add_argument("--force", action="store_true",
+                        help="write even when no deal is ready (by default that refuses, to keep the committed file)")
     return parser.parse_args(argv)
 
 
@@ -345,8 +349,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     except ValueError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
-    write_demo_data(data, args.out)
     counts = data["counts"]
+    if counts["ready"] == 0 and not args.force:
+        statuses = ", ".join(f"{seat} [{data['sources'][seat]['status']}] {data['sources'][seat]['dir']}"
+                             for seat in SEATS)
+        print(f"ERROR: 0 ready deals, so {_display_path(args.out)} was left as it is ({statuses}). "
+              "The runs/mac_demo_* folders are not in git; the committed demo_data.json already holds them. "
+              "Pass --force to write anyway.", file=sys.stderr)
+        return 1
+    write_demo_data(data, args.out)
     print(f"Wrote {_display_path(args.out)}")
     for seat in SEATS:
         source = data["sources"][seat]
