@@ -1,9 +1,11 @@
 # Results summary (all HCC runs complete, 2026-12-02)
 
-A quick reference for the report (due Dec 16) and the presentation (Dec 8).
+A quick reference for the report (due Dec 17) and the presentation (Dec 8).
 All numbers come from generated files; the source of each section is listed.
-`results/` is gitignored. To rebuild it, unpack the three `hcc_*.tar.gz` archives
-in the worktree root, then rerun `scripts/headline.py --out results/headline`.
+The report outputs are committed: `results/blackjack/`, `results/headline/`,
+`results/poker/` (7b) and `results/poker_qwen2.5-14b/` (tables, charts as PNG and PDF,
+summaries). The raw poker matches (`results/poker_runs/`) are not; to rebuild them,
+unpack the `hcc_*.tar.gz` archives, then rerun `scripts/headline.py --out results/headline`.
 
 ## Blackjack (source: `results/blackjack/`, label v3)
 

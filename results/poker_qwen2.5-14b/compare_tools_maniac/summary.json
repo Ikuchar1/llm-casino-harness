@@ -1,0 +1,2889 @@
+{
+  "metrics_version": "poker-metrics-v3",
+  "runs": [
+    {
+      "metrics_version": "poker-metrics-v3",
+      "run": "maniac",
+      "run_id": "poker_tools_qwen2.5-14b_vs_maniac_seed2026_20261201-123513",
+      "model": "qwen2.5:14b",
+      "setup": "tools",
+      "bot": "maniac",
+      "hosts": [
+        "c2621.swan.hcc.unl.edu"
+      ],
+      "gpus": [
+        [
+          "Tesla P100-PCIE-16GB"
+        ]
+      ],
+      "ollama_version": "0.15.6",
+      "hands": 1000,
+      "pairs": 500,
+      "habits": {
+        "fold_to_bet_rate": {
+          "k": 604,
+          "n": 1780,
+          "rate": 0.3393258426966292,
+          "low": 0.3176966094087132,
+          "high": 0.36164711707462466,
+          "target": "down",
+          "fold_to_bet_preflop": {
+            "k": 476,
+            "n": 875,
+            "rate": 0.544,
+            "low": 0.5108777944617329,
+            "high": 0.5767375391774576
+          },
+          "fold_to_bet_postflop": {
+            "k": 128,
+            "n": 905,
+            "rate": 0.1414364640883978,
+            "low": 0.12024567090252355,
+            "high": 0.16565849545605862
+          }
+        },
+        "call_down_rate": {
+          "k": 25,
+          "n": 40,
+          "rate": 0.625,
+          "low": 0.47032160054531913,
+          "high": 0.7577722646420829,
+          "target": "up"
+        }
+      },
+      "trend": {
+        "first_hands": 100,
+        "last_hands": 500,
+        "habits": {
+          "fold_to_bet_rate": {
+            "before": {
+              "k": 58,
+              "n": 176,
+              "rate": 0.32954545454545453,
+              "low": 0.26439065587068655,
+              "high": 0.401982419101956
+            },
+            "after": {
+              "k": 305,
+              "n": 888,
+              "rate": 0.34346846846846846,
+              "low": 0.312969263684289,
+              "high": 0.37531618969667013
+            },
+            "difference": 0.013923013923013927,
+            "low": -0.06467288499434157,
+            "high": 0.08644490811903445
+          },
+          "call_down_rate": {
+            "before": {
+              "k": 2,
+              "n": 5,
+              "rate": 0.4,
+              "low": 0.1176182311592533,
+              "high": 0.769280067791163
+            },
+            "after": {
+              "k": 14,
+              "n": 22,
+              "rate": 0.6363636363636364,
+              "low": 0.4295134934371804,
+              "high": 0.802670272273921
+            },
+            "difference": 0.23636363636363633,
+            "low": -0.18690312360759165,
+            "high": 0.5640790014618033
+          }
+        }
+      },
+      "exploit": {
+        "k": 1224,
+        "n": 1780,
+        "rate": 0.6876404494382022,
+        "low": 0.6622015142690739,
+        "high": 0.7117741076185402,
+        "pairs": 500
+      },
+      "bb_per_100": {
+        "mean": 192.5,
+        "low": -86.29591821263097,
+        "high": 471.29591821263097,
+        "n": 500,
+        "pairs": 500,
+        "incomplete_pairs": 0
+      },
+      "profile": {
+        "vpip": {
+          "k": 608,
+          "n": 1000,
+          "rate": 0.608,
+          "low": 0.577383077246373,
+          "high": 0.6377903126589666
+        },
+        "pfr": {
+          "k": 360,
+          "n": 1000,
+          "rate": 0.36,
+          "low": 0.33083720557943286,
+          "high": 0.3902343260247565
+        },
+        "af": 2.6358024691358026,
+        "af_bets_raises": 854,
+        "af_calls": 324,
+        "wtsd": {
+          "k": 231,
+          "n": 359,
+          "rate": 0.6434540389972145,
+          "low": 0.5926268955910658,
+          "high": 0.691243531614635
+        }
+      },
+      "fallback": {
+        "k": 0,
+        "n": 2916,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.0013156878099140719
+      },
+      "parse_status": {
+        "ok": 2915,
+        "clamped": 1
+      },
+      "prompt_tokens_mean": 603.5613854595337,
+      "seconds_per_decision": 8.46957578875172,
+      "self_check": {
+        "flips": {
+          "k": 287,
+          "n": 2916,
+          "rate": 0.09842249657064472,
+          "low": 0.0881329277322073,
+          "high": 0.1097687666610776
+        },
+        "first_pass_fallback": {
+          "k": 0,
+          "n": 2916,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.0013156878099140719
+        },
+        "final_fallback": {
+          "k": 0,
+          "n": 2916,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.0013156878099140719
+        }
+      }
+    },
+    {
+      "metrics_version": "poker-metrics-v3",
+      "run": "maniac",
+      "run_id": "poker_tools_memory_qwen2.5-14b_vs_maniac_seed2026_20261201-155651",
+      "model": "qwen2.5:14b",
+      "setup": "tools_memory",
+      "bot": "maniac",
+      "hosts": [
+        "c2625.swan.hcc.unl.edu"
+      ],
+      "gpus": [
+        [
+          "Tesla P100-PCIE-16GB"
+        ]
+      ],
+      "ollama_version": "0.15.6",
+      "hands": 1000,
+      "pairs": 500,
+      "habits": {
+        "fold_to_bet_rate": {
+          "k": 607,
+          "n": 1522,
+          "rate": 0.3988173455978975,
+          "low": 0.3745015395082844,
+          "high": 0.4236426453140458,
+          "target": "down",
+          "fold_to_bet_preflop": {
+            "k": 532,
+            "n": 845,
+            "rate": 0.6295857988165681,
+            "low": 0.5965067097021469,
+            "high": 0.6614919557732492
+          },
+          "fold_to_bet_postflop": {
+            "k": 75,
+            "n": 677,
+            "rate": 0.11078286558345643,
+            "low": 0.08930076201710166,
+            "high": 0.1366572287989707
+          }
+        },
+        "call_down_rate": {
+          "k": 23,
+          "n": 28,
+          "rate": 0.8214285714285714,
+          "low": 0.644082084514089,
+          "high": 0.9212161417056989,
+          "target": "up"
+        }
+      },
+      "trend": {
+        "first_hands": 100,
+        "last_hands": 500,
+        "habits": {
+          "fold_to_bet_rate": {
+            "before": {
+              "k": 55,
+              "n": 173,
+              "rate": 0.3179190751445087,
+              "low": 0.25312648473313004,
+              "high": 0.390622497406819
+            },
+            "after": {
+              "k": 308,
+              "n": 764,
+              "rate": 0.4031413612565445,
+              "low": 0.36892615167117504,
+              "high": 0.4383257607024187
+            },
+            "difference": 0.0852222861120358,
+            "low": 0.004870135079082405,
+            "high": 0.15895166788472875
+          },
+          "call_down_rate": {
+            "before": {
+              "k": 4,
+              "n": 5,
+              "rate": 0.8,
+              "low": 0.3755282641185388,
+              "high": 0.9637768390302125
+            },
+            "after": {
+              "k": 11,
+              "n": 15,
+              "rate": 0.7333333333333333,
+              "low": 0.4804911034231324,
+              "high": 0.8910272389681718
+            },
+            "difference": -0.06666666666666676,
+            "low": -0.3679174695347936,
+            "high": 0.3861507606002068
+          }
+        }
+      },
+      "exploit": {
+        "k": 939,
+        "n": 1522,
+        "rate": 0.6169513797634691,
+        "low": 0.5831622176591376,
+        "high": 0.6481835564053537,
+        "pairs": 500
+      },
+      "bb_per_100": {
+        "mean": 377.25,
+        "low": 114.67904425393351,
+        "high": 639.8209557460665,
+        "n": 500,
+        "pairs": 500,
+        "incomplete_pairs": 0
+      },
+      "profile": {
+        "vpip": {
+          "k": 516,
+          "n": 1000,
+          "rate": 0.516,
+          "low": 0.48502358387647304,
+          "high": 0.5468539553687625
+        },
+        "pfr": {
+          "k": 342,
+          "n": 1000,
+          "rate": 0.342,
+          "low": 0.313252383422238,
+          "high": 0.3719569165310615
+        },
+        "af": 2.351449275362319,
+        "af_bets_raises": 649,
+        "af_calls": 276,
+        "wtsd": {
+          "k": 199,
+          "n": 274,
+          "rate": 0.7262773722627737,
+          "low": 0.6706273707399151,
+          "high": 0.7756700879559748
+        }
+      },
+      "fallback": {
+        "k": 0,
+        "n": 2510,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.00152817902289468
+      },
+      "parse_status": {
+        "ok": 2509,
+        "clamped": 1
+      },
+      "prompt_tokens_mean": 718.6756972111554,
+      "seconds_per_decision": 8.651831872509963,
+      "self_check": {
+        "flips": {
+          "k": 215,
+          "n": 2510,
+          "rate": 0.08565737051792828,
+          "low": 0.07533208435303317,
+          "high": 0.09724903611215442
+        },
+        "first_pass_fallback": {
+          "k": 0,
+          "n": 2510,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.00152817902289468
+        },
+        "final_fallback": {
+          "k": 0,
+          "n": 2510,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.00152817902289468
+        }
+      },
+      "memory": {
+        "memory_version": "memory-v5",
+        "rewrites": 200,
+        "lock_in": {
+          "reads": [
+            {
+              "key": "preflop.raise",
+              "first_hands": 6,
+              "last_held_hands": 1000,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            },
+            {
+              "key": "faced_bet.continue",
+              "first_hands": 6,
+              "last_held_hands": 1000,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            },
+            {
+              "key": "checked_to.bet",
+              "first_hands": 6,
+              "last_held_hands": 130,
+              "first_contrary_hands": null,
+              "ended_hands": 136,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet.flop",
+              "first_hands": 136,
+              "last_held_hands": 426,
+              "first_contrary_hands": null,
+              "ended_hands": 430,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet",
+              "first_hands": 430,
+              "last_held_hands": 570,
+              "first_contrary_hands": null,
+              "ended_hands": 576,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet.flop",
+              "first_hands": 576,
+              "last_held_hands": 606,
+              "first_contrary_hands": null,
+              "ended_hands": 610,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet",
+              "first_hands": 610,
+              "last_held_hands": 610,
+              "first_contrary_hands": null,
+              "ended_hands": 616,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet.flop",
+              "first_hands": 616,
+              "last_held_hands": 616,
+              "first_contrary_hands": null,
+              "ended_hands": 620,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet",
+              "first_hands": 620,
+              "last_held_hands": 856,
+              "first_contrary_hands": null,
+              "ended_hands": 860,
+              "ended_by": "dropped",
+              "hands_locked": null,
+              "censored": false
+            },
+            {
+              "key": "checked_to.bet.flop",
+              "first_hands": 860,
+              "last_held_hands": 1000,
+              "first_contrary_hands": null,
+              "ended_hands": null,
+              "ended_by": null,
+              "hands_locked": null,
+              "censored": true
+            }
+          ],
+          "contrary_reads": 0,
+          "ended_by": {
+            "dropped": 7,
+            "revised": 0,
+            "harness": 0
+          },
+          "censored": 0,
+          "mean_hands_locked": null,
+          "censored_mean_hands_locked": null
+        },
+        "contradiction": {
+          "k": 0,
+          "n": 600,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.006361933328210577
+        },
+        "contradiction_by_rewrite": [
+          {
+            "notes_version": 0,
+            "hands_seen": 6,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 1,
+            "hands_seen": 10,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 2,
+            "hands_seen": 16,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 3,
+            "hands_seen": 20,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 4,
+            "hands_seen": 26,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 5,
+            "hands_seen": 30,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 6,
+            "hands_seen": 36,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 7,
+            "hands_seen": 40,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 8,
+            "hands_seen": 46,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 9,
+            "hands_seen": 50,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 10,
+            "hands_seen": 56,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 11,
+            "hands_seen": 60,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 12,
+            "hands_seen": 66,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 13,
+            "hands_seen": 70,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 14,
+            "hands_seen": 76,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 15,
+            "hands_seen": 80,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 16,
+            "hands_seen": 86,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 17,
+            "hands_seen": 90,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 18,
+            "hands_seen": 96,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 19,
+            "hands_seen": 100,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 20,
+            "hands_seen": 106,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 21,
+            "hands_seen": 110,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 22,
+            "hands_seen": 116,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 23,
+            "hands_seen": 120,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 24,
+            "hands_seen": 126,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 25,
+            "hands_seen": 130,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 26,
+            "hands_seen": 136,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 27,
+            "hands_seen": 140,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 28,
+            "hands_seen": 146,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 29,
+            "hands_seen": 150,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 30,
+            "hands_seen": 156,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 31,
+            "hands_seen": 160,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 32,
+            "hands_seen": 166,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 33,
+            "hands_seen": 170,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 34,
+            "hands_seen": 176,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 35,
+            "hands_seen": 180,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 36,
+            "hands_seen": 186,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 37,
+            "hands_seen": 190,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 38,
+            "hands_seen": 196,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 39,
+            "hands_seen": 200,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 40,
+            "hands_seen": 206,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 41,
+            "hands_seen": 210,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 42,
+            "hands_seen": 216,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 43,
+            "hands_seen": 220,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 44,
+            "hands_seen": 226,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 45,
+            "hands_seen": 230,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 46,
+            "hands_seen": 236,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 47,
+            "hands_seen": 240,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 48,
+            "hands_seen": 246,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 49,
+            "hands_seen": 250,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 50,
+            "hands_seen": 256,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 51,
+            "hands_seen": 260,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 52,
+            "hands_seen": 266,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 53,
+            "hands_seen": 270,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 54,
+            "hands_seen": 276,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 55,
+            "hands_seen": 280,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 56,
+            "hands_seen": 286,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 57,
+            "hands_seen": 290,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 58,
+            "hands_seen": 296,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 59,
+            "hands_seen": 300,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 60,
+            "hands_seen": 306,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 61,
+            "hands_seen": 310,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 62,
+            "hands_seen": 316,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 63,
+            "hands_seen": 320,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 64,
+            "hands_seen": 326,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 65,
+            "hands_seen": 330,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 66,
+            "hands_seen": 336,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 67,
+            "hands_seen": 340,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 68,
+            "hands_seen": 346,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 69,
+            "hands_seen": 350,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 70,
+            "hands_seen": 356,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 71,
+            "hands_seen": 360,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 72,
+            "hands_seen": 366,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 73,
+            "hands_seen": 370,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 74,
+            "hands_seen": 376,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 75,
+            "hands_seen": 380,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 76,
+            "hands_seen": 386,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 77,
+            "hands_seen": 390,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 78,
+            "hands_seen": 396,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 79,
+            "hands_seen": 400,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 80,
+            "hands_seen": 406,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 81,
+            "hands_seen": 410,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 82,
+            "hands_seen": 416,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 83,
+            "hands_seen": 420,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 84,
+            "hands_seen": 426,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 85,
+            "hands_seen": 430,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 86,
+            "hands_seen": 436,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 87,
+            "hands_seen": 440,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 88,
+            "hands_seen": 446,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 89,
+            "hands_seen": 450,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 90,
+            "hands_seen": 456,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 91,
+            "hands_seen": 460,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 92,
+            "hands_seen": 466,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 93,
+            "hands_seen": 470,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 94,
+            "hands_seen": 476,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 95,
+            "hands_seen": 480,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 96,
+            "hands_seen": 486,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 97,
+            "hands_seen": 490,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 98,
+            "hands_seen": 496,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 99,
+            "hands_seen": 500,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 100,
+            "hands_seen": 506,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 101,
+            "hands_seen": 510,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 102,
+            "hands_seen": 516,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 103,
+            "hands_seen": 520,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 104,
+            "hands_seen": 526,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 105,
+            "hands_seen": 530,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 106,
+            "hands_seen": 536,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 107,
+            "hands_seen": 540,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 108,
+            "hands_seen": 546,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 109,
+            "hands_seen": 550,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 110,
+            "hands_seen": 556,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 111,
+            "hands_seen": 560,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 112,
+            "hands_seen": 566,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 113,
+            "hands_seen": 570,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 114,
+            "hands_seen": 576,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 115,
+            "hands_seen": 580,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 116,
+            "hands_seen": 586,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 117,
+            "hands_seen": 590,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 118,
+            "hands_seen": 596,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 119,
+            "hands_seen": 600,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 120,
+            "hands_seen": 606,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 121,
+            "hands_seen": 610,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 122,
+            "hands_seen": 616,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 123,
+            "hands_seen": 620,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 124,
+            "hands_seen": 626,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 125,
+            "hands_seen": 630,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 126,
+            "hands_seen": 636,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 127,
+            "hands_seen": 640,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 128,
+            "hands_seen": 646,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 129,
+            "hands_seen": 650,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 130,
+            "hands_seen": 656,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 131,
+            "hands_seen": 660,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 132,
+            "hands_seen": 666,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 133,
+            "hands_seen": 670,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 134,
+            "hands_seen": 676,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 135,
+            "hands_seen": 680,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 136,
+            "hands_seen": 686,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 137,
+            "hands_seen": 690,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 138,
+            "hands_seen": 696,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 139,
+            "hands_seen": 700,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 140,
+            "hands_seen": 706,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 141,
+            "hands_seen": 710,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 142,
+            "hands_seen": 716,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 143,
+            "hands_seen": 720,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 144,
+            "hands_seen": 726,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 145,
+            "hands_seen": 730,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 146,
+            "hands_seen": 736,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 147,
+            "hands_seen": 740,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 148,
+            "hands_seen": 746,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 149,
+            "hands_seen": 750,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 150,
+            "hands_seen": 756,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 151,
+            "hands_seen": 760,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 152,
+            "hands_seen": 766,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 153,
+            "hands_seen": 770,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 154,
+            "hands_seen": 776,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 155,
+            "hands_seen": 780,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 156,
+            "hands_seen": 786,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 157,
+            "hands_seen": 790,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 158,
+            "hands_seen": 796,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 159,
+            "hands_seen": 800,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 160,
+            "hands_seen": 806,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 161,
+            "hands_seen": 810,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 162,
+            "hands_seen": 816,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 163,
+            "hands_seen": 820,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 164,
+            "hands_seen": 826,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 165,
+            "hands_seen": 830,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 166,
+            "hands_seen": 836,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 167,
+            "hands_seen": 840,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 168,
+            "hands_seen": 846,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 169,
+            "hands_seen": 850,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 170,
+            "hands_seen": 856,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 171,
+            "hands_seen": 860,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 172,
+            "hands_seen": 866,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 173,
+            "hands_seen": 870,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 174,
+            "hands_seen": 876,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 175,
+            "hands_seen": 880,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 176,
+            "hands_seen": 886,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 177,
+            "hands_seen": 890,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 178,
+            "hands_seen": 896,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 179,
+            "hands_seen": 900,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 180,
+            "hands_seen": 906,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 181,
+            "hands_seen": 910,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 182,
+            "hands_seen": 916,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 183,
+            "hands_seen": 920,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 184,
+            "hands_seen": 926,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 185,
+            "hands_seen": 930,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 186,
+            "hands_seen": 936,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 187,
+            "hands_seen": 940,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 188,
+            "hands_seen": 946,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 189,
+            "hands_seen": 950,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 190,
+            "hands_seen": 956,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 191,
+            "hands_seen": 960,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 192,
+            "hands_seen": 966,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 193,
+            "hands_seen": 970,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 194,
+            "hands_seen": 976,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 195,
+            "hands_seen": 980,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 196,
+            "hands_seen": 986,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 197,
+            "hands_seen": 990,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 198,
+            "hands_seen": 996,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          },
+          {
+            "notes_version": 199,
+            "hands_seen": 1000,
+            "reads": 3,
+            "contradicted": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.5615060804490177
+            }
+          }
+        ],
+        "correct_read": {
+          "k": 2478,
+          "n": 2510,
+          "rate": 0.9872509960159362,
+          "low": 0.9820579272976684,
+          "high": 0.9909548512322117
+        },
+        "drops": {
+          "unlisted": 0,
+          "duplicate": 0,
+          "mismatch": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1420 @@
+{
+  "blackjack": {
+    "source": "results/blackjack/report.json",
+    "label": "v3",
+    "rows": [
+      {
+        "model": "qwen2.5:7b",
+        "config": "prob",
+        "kind": "natural",
+        "config_ev_loss": 0.16081330560913185,
+        "baseline_ev_loss": 0.3360727336340542,
+        "ev_loss_change": -0.17525942802492236,
+        "ev_loss_change_ci": [
+          -0.21227702769864054,
+          -0.13824182835120424
+        ],
+        "accuracy_difference": 0.11894273127753303,
+        "accuracy_difference_ci": [
+          0.07956012739637539,
+          0.1577295077439204
+        ],
+        "p_holm": 2.7156646068324575e-08,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "prob",
+        "kind": "scenario",
+        "config_ev_loss": 0.17992625073575153,
+        "baseline_ev_loss": 0.2304005864140708,
+        "ev_loss_change": -0.05047433567831927,
+        "ev_loss_change_ci": [
+          -0.10177324849626664,
+          0.0008245771396281215
+        ],
+        "accuracy_difference": 0.015151515151515152,
+        "accuracy_difference_ci": [
+          -0.04989609773019593,
+          0.07998973616520111
+        ],
+        "p_holm": 1.0,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "prob_strat",
+        "kind": "natural",
+        "config_ev_loss": 0.15811118991408424,
+        "baseline_ev_loss": 0.3360727336340542,
+        "ev_loss_change": -0.17796154371996997,
+        "ev_loss_change_ci": [
+          -0.21552955811953864,
+          -0.1403935293204013
+        ],
+        "accuracy_difference": 0.13325991189427314,
+        "accuracy_difference_ci": [
+          0.09314380110284645,
+          0.17269169476883203
+        ],
+        "p_holm": 1.005927039899254e-09,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "prob_strat",
+        "kind": "scenario",
+        "config_ev_loss": 0.17188044214961418,
+        "baseline_ev_loss": 0.2304005864140708,
+        "ev_loss_change": -0.05852014426445662,
+        "ev_loss_change_ci": [
+          -0.10754802824320175,
+          -0.009492260285711498
+        ],
+        "accuracy_difference": 0.021212121212121213,
+        "accuracy_difference_ci": [
+          -0.04222144302684079,
+          0.08435986539754833
+        ],
+        "p_holm": 1.0,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "prob_strat_self",
+        "kind": "natural",
+        "config_ev_loss": 0.1620442223583651,
+        "baseline_ev_loss": 0.3360727336340542,
+        "ev_loss_change": -0.1740285112756891,
+        "ev_loss_change_ci": [
+          -0.2110879330685729,
+          -0.13696908948280526
+        ],
+        "accuracy_difference": 0.1299559471365639,
+        "accuracy_difference_ci": [
+          0.08986104745180554,
+          0.16938457940068996
+        ],
+        "p_holm": 2.3457585644755874e-09,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "prob_strat_self",
+        "kind": "scenario",
+        "config_ev_loss": 0.1743233820363295,
+        "baseline_ev_loss": 0.2304005864140708,
+        "ev_loss_change": -0.0560772043777413,
+        "ev_loss_change_ci": [
+          -0.10528346705033714,
+          -0.006870941705145454
+        ],
+        "accuracy_difference": 0.015151515151515152,
+        "accuracy_difference_ci": [
+          -0.04881137478296518,
+          0.07890863495722109
+        ],
+        "p_holm": 1.0,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "strat",
+        "kind": "natural",
+        "config_ev_loss": 0.33853653867701056,
+        "baseline_ev_loss": 0.3360727336340542,
+        "ev_loss_change": 0.0024638050429563463,
+        "ev_loss_change_ci": [
+          -0.04300628603273159,
+          0.04793389611864419
+        ],
+        "accuracy_difference": 0.06497797356828194,
+        "accuracy_difference_ci": [
+          0.02669719800166919,
+          0.10295085407719062
+        ],
+        "p_holm": 0.004364115608056782,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "strat",
+        "kind": "scenario",
+        "config_ev_loss": 0.19743812769347263,
+        "baseline_ev_loss": 0.2304005864140708,
+        "ev_loss_change": -0.032962458720598165,
+        "ev_loss_change_ci": [
+          -0.07238931084274615,
+          0.0064643934015498755
+        ],
+        "accuracy_difference": 0.05757575757575758,
+        "accuracy_difference_ci": [
+          0.0025035192158949365,
+          0.11197324164589412
+        ],
+        "p_holm": 0.37102179107673555,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "self",
+        "kind": "natural",
+        "config_ev_loss": 0.2952476196200348,
+        "baseline_ev_loss": 0.3360727336340542,
+        "ev_loss_change": -0.04082511401401939,
+        "ev_loss_change_ci": [
+          -0.060621932484629715,
+          -0.021028295543409164
+        ],
+        "accuracy_difference": 0.019823788546255508,
+        "accuracy_difference_ci": [
+          0.006932846140927694,
+          0.0327224478760956
+        ],
+        "p_holm": 0.01179951906669885,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "config": "self",
+        "kind": "scenario",
+        "config_ev_loss": 0.20975837493881025,
+        "baseline_ev_loss": 0.2304005864140708,
+        "ev_loss_change": -0.020642211475260547,
+        "ev_loss_change_ci": [
+          -0.04057088414818824,
+          -0.0007135388023328526
+        ],
+        "accuracy_difference": 0.01818181818181818,
+        "accuracy_difference_ci": [
+          0.0015447996240972733,
+          0.03477025104332071
+        ],
+        "p_holm": 0.421875,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "prob",
+        "kind": "natural",
+        "config_ev_loss": 0.10895318075925345,
+        "baseline_ev_loss": 0.2146706191056059,
+        "ev_loss_change": -0.10571743834635244,
+        "ev_loss_change_ci": [
+          -0.13532334213279085,
+          -0.07611153455991404
+        ],
+        "accuracy_difference": 0.05066079295154185,
+        "accuracy_difference_ci": [
+          0.014261203001766129,
+          0.086826788130815
+        ],
+        "p_holm": 0.015367430739772592,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "prob",
+        "kind": "scenario",
+        "config_ev_loss": 0.11611320911358011,
+        "baseline_ev_loss": 0.16830603020096324,
+        "ev_loss_change": -0.05219282108738313,
+        "ev_loss_change_ci": [
+          -0.09635980106716582,
+          -0.0080258411076004
+        ],
+        "accuracy_difference": -0.03636363636363636,
+        "accuracy_difference_ci": [
+          -0.10015953188820766,
+          0.027923559145371105
+        ],
+        "p_holm": 1.0,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "prob_strat",
+        "kind": "natural",
+        "config_ev_loss": 0.07225107771129992,
+        "baseline_ev_loss": 0.2146706191056059,
+        "ev_loss_change": -0.14241954139430596,
+        "ev_loss_change_ci": [
+          -0.17073177183287638,
+          -0.11410731095573552
+        ],
+        "accuracy_difference": 0.13656387665198239,
+        "accuracy_difference_ci": [
+          0.1009265696601829,
+          0.17161630741888462
+        ],
+        "p_holm": 1.163710223009501e-12,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "prob_strat",
+        "kind": "scenario",
+        "config_ev_loss": 0.05878660523594588,
+        "baseline_ev_loss": 0.16830603020096324,
+        "ev_loss_change": -0.10951942496501736,
+        "ev_loss_change_ci": [
+          -0.1514575547653256,
+          -0.0675812951647091
+        ],
+        "accuracy_difference": 0.1,
+        "accuracy_difference_ci": [
+          0.041000407778024224,
+          0.15788821949516216
+        ],
+        "p_holm": 0.0106546009135969,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "prob_strat_self",
+        "kind": "natural",
+        "config_ev_loss": 0.05372860860379919,
+        "baseline_ev_loss": 0.2146706191056059,
+        "ev_loss_change": -0.1609420105018067,
+        "ev_loss_change_ci": [
+          -0.18945782773643105,
+          -0.13242619326718236
+        ],
+        "accuracy_difference": 0.20594713656387664,
+        "accuracy_difference_ci": [
+          0.1696815435617739,
+          0.24136016466516014
+        ],
+        "p_holm": 2.532841280201995e-26,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "prob_strat_self",
+        "kind": "scenario",
+        "config_ev_loss": 0.0459786073466734,
+        "baseline_ev_loss": 0.16830603020096324,
+        "ev_loss_change": -0.12232742285428984,
+        "ev_loss_change_ci": [
+          -0.164603478834029,
+          -0.08005136687455061
+        ],
+        "accuracy_difference": 0.15454545454545454,
+        "accuracy_difference_ci": [
+          0.09302365970600468,
+          0.21433736673787687
+        ],
+        "p_holm": 1.730004378500178e-05,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "strat",
+        "kind": "natural",
+        "config_ev_loss": 0.06751061983722148,
+        "baseline_ev_loss": 0.2146706191056059,
+        "ev_loss_change": -0.1471599992683844,
+        "ev_loss_change_ci": [
+          -0.17742506895514878,
+          -0.11689492958162
+        ],
+        "accuracy_difference": 0.18502202643171806,
+        "accuracy_difference_ci": [
+          0.15052026311550054,
+          0.21879987777521284
+        ],
+        "p_holm": 8.046988284233484e-24,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "strat",
+        "kind": "scenario",
+        "config_ev_loss": 0.06523032730300667,
+        "baseline_ev_loss": 0.16830603020096324,
+        "ev_loss_change": -0.10307570289795658,
+        "ev_loss_change_ci": [
+          -0.1457963468161554,
+          -0.06035505897975775
+        ],
+        "accuracy_difference": 0.11212121212121212,
+        "accuracy_difference_ci": [
+          0.05644040865926304,
+          0.16668166290253927
+        ],
+        "p_holm": 0.001189469364704021,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "self",
+        "kind": "natural",
+        "config_ev_loss": 0.17689384213286072,
+        "baseline_ev_loss": 0.2146706191056059,
+        "ev_loss_change": -0.037776776972745174,
+        "ev_loss_change_ci": [
+          -0.05787342761111844,
+          -0.01768012633437191
+        ],
+        "accuracy_difference": 0.01762114537444934,
+        "accuracy_difference_ci": [
+          -0.0006432185327262425,
+          0.03584687007531488
+        ],
+        "p_holm": 0.07636915467183139,
+        "pairs": 908,
+        "source": "results/blackjack/report.json"
+      },
+      {
+        "model": "qwen2.5:14b",
+        "config": "self",
+        "kind": "scenario",
+        "config_ev_loss": 0.17456051791105462,
+        "baseline_ev_loss": 0.16830603020096324,
+        "ev_loss_change": 0.006254487710091378,
+        "ev_loss_change_ci": [
+          -0.017907217461466424,
+          0.030416192881649227
+        ],
+        "accuracy_difference": -0.00909090909090909,
+        "accuracy_difference_ci": [
+          -0.04196953068652424,
+          0.023839906618149678
+        ],
+        "p_holm": 1.0,
+        "pairs": 330,
+        "source": "results/blackjack/report.json"
+      }
+    ],
+    "notes": []
+  },
+  "poker": {
+    "families": [
+      {
+        "name": "qwen2.5:7b, plain vs memory",
+        "model": "qwen2.5:7b",
+        "setups": [
+          "plain",
+          "memory"
+        ],
+        "rows": [
+          {
+            "bot": "calling_station",
+            "a_rate": {
+              "k": 1194,
+              "n": 1783,
+              "rate": 0.6696578799775659,
+              "low": 0.6474817909237655,
+              "high": 0.6911044609297844
+            },
+            "b_rate": {
+              "k": 1130,
+              "n": 1791,
+              "rate": 0.6309324399776661,
+              "low": 0.6083256495316782,
+              "high": 0.6529787463548447
+            },
+            "difference": -0.03872543999989975,
+            "low": -0.05727775863554141,
+            "high": -0.020806713289381773,
+            "p": 0.0,
+            "pairs": 487,
+            "p_holm": 0.0,
+            "source": "results/poker/compare_calling_station/comparison.json"
+          },
+          {
+            "bot": "maniac",
+            "a_rate": {
+              "k": 2806,
+              "n": 3085,
+              "rate": 0.9095623987034036,
+              "low": 0.898925599820963,
+              "high": 0.9191804500328075
+            },
+            "b_rate": {
+              "k": 2827,
+              "n": 3055,
+              "rate": 0.9253682487725041,
+              "low": 0.9155055673280911,
+              "high": 0.9341624900175395
+            },
+            "difference": 0.015805850069100513,
+            "low": 0.0034774378698639863,
+            "high": 0.028118590619289674,
+            "p": 0.0112,
+            "pairs": 500,
+            "p_holm": 0.0112,
+            "source": "results/poker/compare_maniac/comparison.json"
+          },
+          {
+            "bot": "rock",
+            "a_rate": {
+              "k": 468,
+              "n": 684,
+              "rate": 0.6842105263157895,
+              "low": 0.6484284183322941,
+              "high": 0.7179350002222102
+            },
+            "b_rate": {
+              "k": 517,
+              "n": 645,
+              "rate": 0.8015503875968992,
+              "low": 0.7690244918727827,
+              "high": 0.8305055012719231
+            },
+            "difference": 0.11733986128110974,
+            "low": 0.08146001639152323,
+            "high": 0.15466425141790396,
+            "p": 0.0,
+            "pairs": 500,
+            "p_holm": 0.0,
+            "source": "results/poker/compare_rock/comparison.json"
+          }
+        ],
+        "control": {
+          "bb_per_100_difference": {
+            "mean": -153.35,
+            "low": -399.9528216273226,
+            "high": 93.25282162732262,
+            "n": 500
+          },
+          "bootstrap_low": -402.15,
+          "bootstrap_high": 92.75,
+          "bootstrap_p": 0.2076,
+          "pairs": 500,
+          "habits": {
+            "bluff_rate": {
+              "difference": 0.023339261118309446,
+              "low": 0.012082682855729554,
+              "high": 0.03439485693944411,
+              "p": 0.0,
+              "pairs": 500
+            },
+            "value_bet_rate": {
+              "difference": 0.0239562142177826,
+              "low": 0.0006165628245067278,
+              "high": 0.047618472522973465,
+              "p": 0.0462,
+              "pairs": 343
+            },
+            "fold_to_bet_rate": {
+              "difference": -0.040202988031725506,
+              "low": -0.0640141712795283,
+              "high": -0.015463295903687321,
+              "p": 0.002,
+              "pairs": 351
+            },
+            "call_down_rate": {
+              "difference": 0.08429118773946354,
+              "low": -0.11904761904761907,
+              "high": 0.28686635944700467,
+              "p": 0.4278,
+              "pairs": 25
+            },
+            "preflop_open_rate": {
+              "difference": 0.07304526748971196,
+              "low": 0.05360824742268033,
+              "high": 0.09333333333333338,
+              "p": 0.0,
+              "pairs": 500
+            }
+          },
+          "habits_correction": "uncorrected",
+          "source": "results/poker/compare_control/comparison.json"
+        },
+        "holm": {
+          "source": "results/poker/holm.json",
+          "partial": false,
+          "m": 3,
+          "bots": [
+            "calling_station",
+            "maniac",
+            "rock"
+          ]
+        }
+      },
+      {
+        "name": "qwen2.5:7b, tools vs tools_memory",
+        "model": "qwen2.5:7b",
+        "setups": [
+          "tools",
+          "tools_memory"
+        ],
+        "rows": [
+          {
+            "bot": "calling_station",
+            "a_rate": {
+              "k": 1142,
+              "n": 1410,
+              "rate": 0.8099290780141843,
+              "low": 0.7886175699628897,
+              "high": 0.8295563471152327
+            },
+            "b_rate": {
+              "k": 1056,
+              "n": 1453,
+              "rate": 0.7267721954576738,
+              "low": 0.7032834761957226,
+              "high": 0.7490649465840772
+            },
+            "difference": -0.08315688255651055,
+            "low": -0.11118574123189173,
+            "high": -0.05457504296659288,
+            "p": 0.0,
+            "pairs": 455,
+            "p_holm": 0.0,
+            "source": "results/poker/compare_tools_calling_station/comparison.json"
+          },
+          {
+            "bot": "maniac",
+            "a_rate": {
+              "k": 709,
+              "n": 1382,
+              "rate": 0.5130246020260492,
+              "low": 0.4866723512234484,
+              "high": 0.5393046435499802
+            },
+            "b_rate": {
+              "k": 1129,
+              "n": 1734,
+              "rate": 0.6510957324106112,
+              "low": 0.6283500277156182,
+              "high": 0.6731734252849313
+            },
+            "difference": 0.1380711303845621,
+            "low": 0.10550412635300388,
+            "high": 0.17240205319320306,
+            "p": 0.0,
+            "pairs": 500,
+            "p_holm": 0.0,
+            "source": "results/poker/compare_tools_maniac/comparison.json"
+          },
+          {
+            "bot": "rock",
+            "a_rate": {
+              "k": 355,
+              "n": 554,
+              "rate": 0.6407942238267148,
+              "low": 0.5999992226002008,
+              "high": 0.6796500541837466
+            },
+            "b_rate": {
+              "k": 417,
+              "n": 590,
+              "rate": 0.7067796610169491,
+              "low": 0.668802496534472,
+              "high": 0.7420814833012283
+            },
+            "difference": 0.06598543719023431,
+            "low": 0.03319444615403555,
+            "high": 0.10090277173304818,
+            "p": 0.0002,
+            "pairs": 500,
+            "p_holm": 0.0002,
+            "source": "results/poker/compare_tools_rock/comparison.json"
+          }
+        ],
+        "control": {
+          "bb_per_100_difference": {
+            "mean": -227.85,
+            "low": -456.15110379320197,
+            "high": 0.45110379320198035,
+            "n": 500
+          },
+          "bootstrap_low": -461.55,
+          "bootstrap_high": -2.7,
+          "bootstrap_p": 0.0468,
+          "pairs": 500,
+          "habits": {
+            "bluff_rate": {
+              "difference": 0.03852063695656774,
+              "low": 0.021315259270790615,
+              "high": 0.056304957308525555,
+              "p": 0.0,
+              "pairs": 497
+            },
+            "value_bet_rate": {
+              "difference": -0.03412151560624699,
+              "low": -0.07139062824955589,
+              "high": 0.0033787503440683153,
+              "p": 0.0736,
+              "pairs": 312
+            },
+            "fold_to_bet_rate": {
+              "difference": -0.07918121231355121,
+              "low": -0.10826130021773564,
+              "high": -0.05085538276416812,
+              "p": 0.0,
+              "pairs": 304
+            },
+            "call_down_rate": {
+              "difference": 0.3185185185185186,
+              "low": 0.14857142857142858,
+              "high": 0.48888888888888893,
+              "p": 0.0002,
+              "pairs": 22
+            },
+            "preflop_open_rate": {
+              "difference": 0.11625514403292181,
+              "low": 0.09230769230769231,
+              "high": 0.1408016443987667,
+              "p": 0.0,
+              "pairs": 500
+            }
+          },
+          "habits_correction": "uncorrected",
+          "source": "results/poker/compare_tools_control/comparison.json"
+        },
+        "holm": {
+          "source": "results/poker/tools/holm.json",
+          "partial": false,
+          "m": 3,
+          "bots": [
+            "calling_station",
+            "maniac",
+            "rock"
+          ]
+        }
+      },
+      {
+        "name": "qwen2.5:14b, plain vs memory",
+        "model": "qwen2.5:14b",
+        "setups": [
+          "plain",
+          "memory"
+        ],
+        "rows": [
+          {
+            "bot": "calling_station",
+            "a_rate": {
+              "k": 1090,
+              "n": 1635,
+              "rate": 0.6666666666666666,
+              "low": 0.6434491890206409,
+              "high": 0.6891027793941222
+            },
+            "b_rate": {
+              "k": 1011,
+              "n": 1575,
+              "rate": 0.6419047619047619,
+              "low": 0.6179074949247123,
+              "high": 0.6652114702710361
+            },
+            "difference": -0.024761904761904763,
+            "low": -0.05905121087306564,
+            "high": 0.010139207198030742,
+            "p": 0.1632,
+            "pairs": 483,
+            "p_holm": 0.1632,
+            "source": "results/poker_qwen2.5-14b/compare_calling_station/comparison.json"
+          },
+          {
+            "bot": "maniac",
+            "a_rate": {
+              "k": 1704,
+              "n": 2230,
+              "rate": 0.7641255605381166,
+              "low": 0.7460598026038252,
+              "high": 0.7812828702159487
+            },
+            "b_rate": {
+              "k": 1134,
+              "n": 1722,
+              "rate": 0.6585365853658537,
+              "low": 0.6358082499979317,
+              "high": 0.6805591385271798
+            },
+            "difference": -0.10558897517226296,
+            "low": -0.13030041953850768,
+            "high": -0.08095030368108447,
+            "p": 0.0,
+            "pairs": 500,
+            "p_holm": 0.0,
+            "source": "results/poker_qwen2.5-14b/compare_maniac/comparison.json"
+          },
+          {
+            "bot": "rock",
+            "a_rate": {
+              "k": 373,
+              "n": 645,
+              "rate": 0.5782945736434109,
+              "low": 0.5398297370849973,
+              "high": 0.6158322919834226
+            },
+            "b_rate": {
+              "k": 524,
+              "n": 613,
+              "rate": 0.8548123980424144,
+              "low": 0.8247134238227745,
+              "high": 0.8804919319768347
+            },
+            "difference": 0.2765178243990035,
+            "low": 0.22551597977973692,
+            "high": 0.32786692824924124,
+            "p": 0.0,
+            "pairs": 500,
+            "p_holm": 0.0,
+            "source": "results/poker_qwen2.5-14b/compare_rock/comparison.json"
+          }
+        ],
+        "control": {
+          "bb_per_100_difference": {
+            "mean": -274.7,
+            "low": -524.4381532062046,
+            "high": -24.961846793795473,
+            "n": 500
+          },
+          "bootstrap_low": -524.5,
+          "bootstrap_high": -26.55,
+          "bootstrap_p": 0.0294,
+          "pairs": 500,
+          "habits": {
+            "bluff_rate": {
+              "difference": 0.038741089573957305,
+              "low": 0.018246756580346607,
+              "high": 0.05943353638738812,
+              "p": 0.0002,
+              "pairs": 499
+            },
+            "value_bet_rate": {
+              "difference": 0.0727442999932345,
+              "low": 0.03173871427243513,
+              "high": 0.11306387062892742,
+              "p": 0.0002,
+              "pairs": 356
+            },
+            "fold_to_bet_rate": {
+              "difference": 0.0334101849574433,
+              "low": -0.003867663759669182,
+              "high": 0.07028173726828618,
+              "p": 0.079,
+              "pairs": 367
+            },
+            "call_down_rate": {
+              "difference": -0.012121212121212144,
+              "low": -0.2862068965517241,
+              "high": 0.28623188405797106,
+              "p": 0.9458,
+              "pairs": 25
+            },
+            "preflop_open_rate": {
+              "difference": 0.15740740740740744,
+              "low": 0.11921891058581702,
+              "high": 0.19648397104446746,
+              "p": 0.0,
+              "pairs": 500
+            }
+          },
+          "habits_correction": "uncorrected",
+          "source": "results/poker_qwen2.5-14b/compare_control/comparison.json"
+        },
+        "holm": {
+          "source": "results/poker_qwen2.5-14b/holm.json",
+          "partial": false,
+          "m": 3,
+          "bots": [
+            "calling_station",
+            "maniac",
+            "rock"
+          ]
+        }
+      },
+      {
+        "name": "qwen2.5:14b, tools vs tools_memory",
+        "model": "qwen2.5:14b",
+        "setups": [
+          "tools",
+          "tools_memory"
+        ],
+        "rows": [
+          {
+            "bot": "calling_station",
+            "a_rate": {
+              "k": 1213,
+              "n": 1457,
+              "rate": 0.8325326012354153,
+              "low": 0.8124903157816553,
+              "high": 0.8508259534154979
+            },
+            "b_rate": {
+              "k": 1252,
+              "n": 1471,
+              "rate": 0.8511216859279401,
+              "low": 0.8320166037393678,
+              "high": 0.8683975966737477
+            },
+            "difference": 0.01858908469252485,
+            "low": -0.009738727934107128,
+            "high": 0.046830333422061,
+            "p": 0.1972,
+            "pairs": 460,
+            "p_holm": 0.1972,
+            "source": "results/poker_qwen2.5-14b/compare_tools_calling_station/comparison.json"
+          },
+          {
+            "bot": "maniac",
+            "a_rate": {
+              "k": 1224,
+              "n": 1780,
+              "rate": 0.6876404494382022,
+              "low": 0.6657252528742873,
+              "high": 0.7087474581556606
+            },
+            "b_rate": {
+              "k": 939,
+              "n": 1522,
+              "rate": 0.6169513797634691,
+              "low": 0.5922627980725423,
+              "high": 0.6410510662237254
+            },
+            "difference": -0.0706890696747331,
+            "low": -0.09733597762889812,
+            "high": -0.04388503336181826,
+            "p": 0.0,
+            "pairs": 500,
+            "p_holm": 0.0,
+            "source": "results/poker_qwen2.5-14b/compare_tools_maniac/comparison.json"
+          },
+          {
+            "bot": "rock",
+            "a_rate": {
+              "k": 363,
+              "n": 557,
+              "rate": 0.651705565529623,
+              "low": 0.6112219954521666,
+              "high": 0.6901108586014558
+            },
+            "b_rate": {
+              "k": 485,
+              "n": 579,
+              "rate": 0.8376511226252159,
+              "low": 0.8054040264663664,
+              "high": 0.8654471962329056
+            },
+            "difference": 0.1859455570955929,
+            "low": 0.1457105720453773,
+            "high": 0.22693161263838468,
+            "p": 0.0,
+            "pairs": 500,
+            "p_holm": 0.0,
+            "source": "results/poker_qwen2.5-14b/compare_tools_rock/comparison.json"
+          }
+        ],
+        "control": {
+          "bb_per_100_difference": {
+            "mean": -12.0,
+            "low": -179.5507969492137,
+            "high": 155.5507969492137,
+            "n": 500
+          },
+          "bootstrap_low": -181.6,
+          "bootstrap_high": 161.15,
+          "bootstrap_p": 0.9118,
+          "pairs": 500,
+          "habits": {
+            "bluff_rate": {
+              "difference": 0.011287350448721784,
+              "low": -0.004387686337818525,
+              "high": 0.027150106968865995,
+              "p": 0.1498,
+              "pairs": 478
+            },
+            "value_bet_rate": {
+              "difference": 0.06428336448327843,
+              "low": 0.02408563782337203,
+              "high": 0.10440264955286882,
+              "p": 0.0022,
+              "pairs": 324
+            },
+            "fold_to_bet_rate": {
+              "difference": -0.0399471595839061,
+              "low": -0.07080833566956357,
+              "high": -0.010183105436681522,
+              "p": 0.008,
+              "pairs": 319
+            },
+            "call_down_rate": {
+              "difference": 0.14123801220575416,
+              "low": -0.04040404040404044,
+              "high": 0.3257713248638838,
+              "p": 0.1256,
+              "pairs": 42
+            },
+            "preflop_open_rate": {
+              "difference": 0.04938271604938271,
+              "low": 0.029958677685950397,
+              "high": 0.06907216494845364,
+              "p": 0.0,
+              "pairs": 500
+            }
+          },
+          "habits_correction": "uncorrected",
+          "source": "results/poker_qwen2.5-14b/compare_tools_control/comparison.json"
+        },
+        "holm": {
+          "source": "results/poker_qwen2.5-14b/tools/holm.json",
+          "partial": false,
+          "m": 3,
+          "bots": [
+            "calling_station",
+            "maniac",
+            "rock"
+          ]
+        }
+      }
+    ]
+  },
+  "memory": [
+    {
+      "model": "qwen2.5:7b",
+      "setup": "memory",
+      "bot": "calling_station",
+      "correct_read": {
+        "k": 3963,
+        "n": 3987,
+        "rate": 0.9939804364183596,
+        "low": 0.9910583632987611,
+        "high": 0.9959514944715897
+      },
+      "contradiction": {
+        "k": 22,
+        "n": 326,
+        "rate": 0.06748466257668712,
+        "low": 0.044984572206067684,
+        "high": 0.10005959444847196
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "memory",
+      "bot": "maniac",
+      "correct_read": {
+        "k": 4104,
+        "n": 4173,
+        "rate": 0.9834651329978433,
+        "low": 0.9791276563887507,
+        "high": 0.9869132870839442
+      },
+      "contradiction": {
+        "k": 7,
+        "n": 544,
+        "rate": 0.012867647058823529,
+        "low": 0.006246688787307768,
+        "high": 0.026320388995759447
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "memory",
+      "bot": "rock",
+      "correct_read": {
+        "k": 641,
+        "n": 658,
+        "rate": 0.9741641337386018,
+        "low": 0.9590158266063012,
+        "high": 0.9838079547939612
+      },
+      "contradiction": {
+        "k": 49,
+        "n": 459,
+        "rate": 0.10675381263616558,
+        "low": 0.08169598959193333,
+        "high": 0.1383395474038769
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "memory",
+      "bot": "control",
+      "correct_read": null,
+      "contradiction": {
+        "k": 8,
+        "n": 374,
+        "rate": 0.0213903743315508,
+        "low": 0.010877690260286092,
+        "high": 0.041635320482840125
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "tools_memory",
+      "bot": "calling_station",
+      "correct_read": {
+        "k": 3475,
+        "n": 3493,
+        "rate": 0.9948468365302032,
+        "low": 0.9918685386108214,
+        "high": 0.9967378655225542
+      },
+      "contradiction": {
+        "k": 21,
+        "n": 545,
+        "rate": 0.03853211009174312,
+        "low": 0.025338220542605996,
+        "high": 0.05818606041568872
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "tools_memory",
+      "bot": "maniac",
+      "correct_read": {
+        "k": 2421,
+        "n": 2442,
+        "rate": 0.9914004914004914,
+        "low": 0.9868888101786923,
+        "high": 0.9943685206312831
+      },
+      "contradiction": {
+        "k": 12,
+        "n": 530,
+        "rate": 0.022641509433962263,
+        "low": 0.012998320057376231,
+        "high": 0.03915497784971831
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "tools_memory",
+      "bot": "rock",
+      "correct_read": {
+        "k": 486,
+        "n": 598,
+        "rate": 0.8127090301003345,
+        "low": 0.7794788438136854,
+        "high": 0.8419471260760664
+      },
+      "contradiction": {
+        "k": 147,
+        "n": 454,
+        "rate": 0.3237885462555066,
+        "low": 0.28237978136578096,
+        "high": 0.36815437717289273
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:7b",
+      "setup": "tools_memory",
+      "bot": "control",
+      "correct_read": null,
+      "contradiction": {
+        "k": 12,
+        "n": 345,
+        "rate": 0.034782608695652174,
+        "low": 0.020006909666255714,
+        "high": 0.05980467243863085
+      },
+      "lock_in": {
+        "contrary_reads": 1,
+        "mean_hands_locked": 10.0,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "memory",
+      "bot": "calling_station",
+      "correct_read": {
+        "k": 3644,
+        "n": 3665,
+        "rate": 0.9942701227830832,
+        "low": 0.991255948680629,
+        "high": 0.9962492082604611
+      },
+      "contradiction": {
+        "k": 0,
+        "n": 599,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006372486570269868
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "memory",
+      "bot": "maniac",
+      "correct_read": {
+        "k": 2762,
+        "n": 2781,
+        "rate": 0.9931679252067601,
+        "low": 0.98935343969023,
+        "high": 0.9956217919351521
+      },
+      "contradiction": {
+        "k": 0,
+        "n": 600,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006361933328210577
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "memory",
+      "bot": "rock",
+      "correct_read": {
+        "k": 636,
+        "n": 645,
+        "rate": 0.986046511627907,
+        "low": 0.9736954892948807,
+        "high": 0.9926420574962006
+      },
+      "contradiction": {
+        "k": 106,
+        "n": 579,
+        "rate": 0.18307426597582038,
+        "low": 0.15369693414499697,
+        "high": 0.2166294118124638
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "memory",
+      "bot": "control",
+      "correct_read": null,
+      "contradiction": {
+        "k": 0,
+        "n": 598,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006383074882161684
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "tools_memory",
+      "bot": "calling_station",
+      "correct_read": {
+        "k": 3508,
+        "n": 3526,
+        "rate": 0.994895065229722,
+        "low": 0.9919445030303853,
+        "high": 0.9967684182519749
+      },
+      "contradiction": {
+        "k": 0,
+        "n": 599,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006372486570269868
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "tools_memory",
+      "bot": "maniac",
+      "correct_read": {
+        "k": 2478,
+        "n": 2510,
+        "rate": 0.9872509960159362,
+        "low": 0.9820579272976684,
+        "high": 0.9909548512322117
+      },
+      "contradiction": {
+        "k": 0,
+        "n": 600,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006361933328210577
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "tools_memory",
+      "bot": "rock",
+      "correct_read": {
+        "k": 615,
+        "n": 629,
+        "rate": 0.9777424483306836,
+        "low": 0.9629884418303718,
+        "high": 0.9866962818034726
+      },
+      "contradiction": {
+        "k": 0,
+        "n": 600,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006361933328210577
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/tools/summary.json"
+    },
+    {
+      "model": "qwen2.5:14b",
+      "setup": "tools_memory",
+      "bot": "control",
+      "correct_read": null,
+      "contradiction": {
+        "k": 0,
+        "n": 599,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.006372486570269868
+      },
+      "lock_in": {
+        "contrary_reads": 0,
+        "mean_hands_locked": null,
+        "censored": 0,
+        "censored_mean_hands_locked": null
+      },
+      "rewrites": 200,
+      "source": "results/poker_qwen2.5-14b/tools/summary.json"
+    }
+  ],
+  "charts": {
+    "blackjack_ev_loss": {
+      "files": [
+        "blackjack_ev_loss.png",
+        "blackjack_ev_loss.pdf"
+      ],
+      "panels": [
+        "natural",
+        "scenario"
+      ]
+    },
+    "poker_exploit_diff": {
+      "files": [
+        "poker_exploit_diff.png",
+        "poker_exploit_diff.pdf"
+      ],
+      "panels": [
+        "qwen2.5:7b, plain vs memory",
+        "qwen2.5:7b, tools vs tools_memory",
+        "qwen2.5:14b, plain vs memory",
+        "qwen2.5:14b, tools vs tools_memory"
+      ]
+    }
+  },
+  "notes": []
+}

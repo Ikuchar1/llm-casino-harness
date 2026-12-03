@@ -131,7 +131,8 @@ Experiment results only, from [docs/results-summary.md](docs/results-summary.md)
 | `docs/` | Plans, results summary, report draft, methods record, ADRs (architecture decision records) in `docs/adr/`, booth checklist, [developer guide](docs/developer-guide.md), README screenshots in `docs/images/` |
 | `paper/` | Milestone 2 short paper |
 | `CONTEXT.md` | Glossary of project terms |
-| `runs/`, `results/` | Raw run output and analysis output. Git-ignored |
+| `results/` | Final report outputs, committed: `blackjack/` (summary, tables, charts), `headline/` (headline numbers and the two main figures), `poker/` (7b) and `poker_qwen2.5-14b/` (summaries and figures). Raw poker matches (`results/poker_runs/`) are git-ignored |
+| `runs/` | Raw run output. Git-ignored |
 
 ## 5. Starting the UI
 
