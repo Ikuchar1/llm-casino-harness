@@ -11,7 +11,8 @@
 //   presenter mode (Shift+Alt+P), search a deal, play it, a random one, See results ->
 //   results -> forced deals from the presenter chart (a 9-card hand, split hands, agent
 //   splits, a long dealer hand, a pair of 10s, a soft hand, a double, an AI reply with no
-//   move) with a geometry check that nothing overlaps. Also an attract screen with an empty board.
+//   move) with a geometry check that nothing overlaps. Also an attract screen with an empty board,
+//   and the friendly "not ready" screen (no deal ready / no demo_data.json; the command only in the console).
 //   Then the settings popup (gear / Shift+Alt+S): it clears the header board, the table and
 //   the controls; its text is >= 14px on screen; Escape and a click outside close it without
 //   starting a game; its switch turns presenter mode on (closing the popup, so "16 vs 10" +
@@ -41,7 +42,7 @@ const OUT = opt("--out", fs.mkdtempSync(path.join(os.tmpdir(), "demo-e2e-")));
 const PY = opt("--python", [path.join(ROOT, ".venv", "bin", "python"), path.join(ROOT, "..", "..", "..", ".venv", "bin", "python")]
   .find((p) => fs.existsSync(p)) || "python3");
 const SIZES = opt("--sizes", "1280x720,1920x1080,2560x1440").split(",").map((s) => s.split("x").map(Number));
-const ONLY = opt("--only", "");   // "gear": just the kiosk gear checks
+const ONLY = opt("--only", "");   // "gear": just the kiosk gear checks; "empty": just the "not ready" screens
 fs.mkdirSync(OUT, { recursive: true });
 
 function freePort() {
@@ -477,14 +478,46 @@ async function gearKioskCheck(browser, port, w, h, tag) {
   await page.close();
 }
 
+// With no deal ready (or no demo_data.json), visitors see a friendly "not ready" screen with a
+// way home; the command that fixes it goes to the console only.
+async function notReadyCheck(browser, port, w, h, tag) {
+  const data = await (await fetch(`http://127.0.0.1:${port}/demo_data.json`)).json();
+  data.scenarios.forEach((s) => { s.ready = false; });
+  for (const [why, reply] of [["no deal ready", { status: 200, contentType: "application/json", body: JSON.stringify(data) }], ["no data file", { status: 404, body: "" }]]) {
+    const where = `${tag} not ready (${why})`;
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+    const logs = [];
+    page.on("console", (m) => logs.push(m.text()));
+    await page.route("**/demo_data.json*", (r) => r.fulfill(reply));
+    await page.goto(`http://127.0.0.1:${port}/index.html`);
+    await page.waitForSelector("#empty:not(.hide)", { timeout: 5000 }).catch(() => problems.push(`${where}: no "not ready" screen`));
+    await page.screenshot({ path: path.join(OUT, `${tag}-0-not-ready-${why.replace(/ /g, "-")}.png`) });
+    const text = await page.locator("#empty").innerText();
+    if (/export_demo_data|demo_server|\.py|localhost/.test(text)) problems.push(`${where}: the screen shows a command: "${text.replace(/\s+/g, " ")}"`);
+    if (!/warming up/i.test(text)) problems.push(`${where}: the screen reads "${text.replace(/\s+/g, " ")}"`);
+    if (!logs.some((l) => /export_demo_data\.py/.test(l))) problems.push(`${where}: the export command is not in the console`);
+    const home = page.locator("#empty a.homelink");
+    if (!(await home.count())) problems.push(`${where}: no link back to the games`);
+    else {
+      await home.click();
+      await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 3000 }).catch(() => problems.push(`${where}: the link went to ${page.url()}`));
+    }
+    await page.close();
+  }
+}
+
 async function run() {
   const { proc, port } = await startServer();
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
     for (const [w, h] of SIZES) {
       const tag = `${w}x${h}`;
-      if (tag === `${SIZES[0][0]}x${SIZES[0][1]}`) await gearKioskCheck(browser, port, w, h, tag);
-      if (ONLY === "gear") continue;
+      if (tag === `${SIZES[0][0]}x${SIZES[0][1]}`) {
+        if (ONLY !== "empty") await gearKioskCheck(browser, port, w, h, tag);
+        if (ONLY !== "gear") await notReadyCheck(browser, port, w, h, tag);
+      }
+      if (ONLY) continue;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       page.on("pageerror", (e) => problems.push(`${tag} pageerror: ${e.message}`));
       page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text()}`); });

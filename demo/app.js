@@ -656,7 +656,7 @@
   var FAST_HOLD_MS = 1200;   // ...sooner when the visitor tapped to speed the reveal up
 
   async function startGame() {
-    if (!READY.length) return showEmpty();
+    if (!READY.length) return showEmpty("no deal ready");
     var g = newFlow();
     setMode("play"); state.presenter = false; state.game = [];
     setPresenterUi(false);
@@ -958,7 +958,7 @@
 
   // ---------- attract mode ----------
   async function startAttract() {
-    if (!READY.length) return showEmpty();
+    if (!READY.length) return showEmpty("no deal ready");
     var g = newFlow();
     setMode("attract"); state.presenter = false; state.presenterIdles = false;
     setPresenterUi(false); closePanel();
@@ -1257,11 +1257,13 @@
   setInterval(function () { if (!state.presenter) fetchBoard(); }, BOARD_POLL_MS);
 
   // ---------- empty / error ----------
-  function showEmpty(title, text) {
+  // Visitors get a friendly "not ready" screen with a way home; the fix for the operator goes to the console.
+  function showEmpty(why) {
+    console.log("Blackjack has no deals to show (" + why + "): run scripts/export_demo_data.py and restart the demo server (.venv/bin/python scripts/demo_server.py).");
     newFlow();
     setMode("empty");
-    $("#emptyTitle").textContent = title || "No deals ready yet";
-    $("#emptyText").innerHTML = text || "Neither agent seat has a deal both of them have answered.<br>Run <code>scripts/export_demo_data.py</code> again once the Coached AI (full harness) run has hands in it.";
+    $("#emptyTitle").textContent = "Blackjack is warming up";
+    $("#emptyText").innerHTML = 'Try Poker in the meantime. <a class="homelink" href="./">Back to the games</a>';
     $("#empty").classList.remove("hide");
   }
   function esc(t) {
@@ -1278,11 +1280,11 @@
     data.scenarios.forEach(function (s) { BY_ID[s.id] = s; });
     buildChart();
     fetchBoard();
-    if (!READY.length) { showEmpty(); if (location.hash === "#presenter") enterPresenter(); return; }
+    if (!READY.length) { showEmpty("no deal both agent seats answered"); if (location.hash === "#presenter") enterPresenter(); return; }
     if (location.hash === "#presenter") enterPresenter(); else startAttract();
   }).catch(function (err) {
     console.warn(err);
-    showEmpty("Demo data not found", "Start the demo with <code>.venv/bin/python scripts/demo_server.py</code> and open <code>http://localhost:8000</code>.<br>If it still fails, run <code>scripts/export_demo_data.py</code> first.");
+    showEmpty("demo_data.json did not load");
   });
 
   // for the end-to-end check
