@@ -136,8 +136,13 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
       check((await page.evaluate(() => window.__poker.state.mode)) === "play", `${where}: pressing the disabled ${name} button left the spot`);
     }
   }
+  // the "Your move" line names the live buttons: "Check or bet against this opponent", "Fold, call or all-in ..."
+  const words = ["fold", "call", "raise"].filter((n) => spot.buttons[n].action !== null).map((n) => chipLabel(v, spot.buttons[n], n).toLowerCase());
+  const wantMove = (words.length > 1 ? words.slice(0, -1).join(", ") + " or " + words[words.length - 1] : words[0]).replace(/^./, (c) => c.toUpperCase()) + " against this opponent";
+  const gotMove = (await page.locator("#yourMove small").textContent()).trim();
+  check(gotMove === wantMove, `${where}: "Your move" reads "${gotMove}", expected "${wantMove}"`);
   // Check and Bet when nothing is owed, Call and Raise otherwise
-  const call = (await page.locator('#chips .chip[data-btn="call"]').textContent()).trim();
+  const call =(await page.locator('#chips .chip[data-btn="call"]').textContent()).trim();
   check(v.to_call === 0 ? call.startsWith("Check") : call.startsWith("Call"), `${where}: to_call ${v.to_call} but the button reads "${call}"`);
   const raise = (await page.locator('#chips .chip[data-btn="raise"]').textContent()).trim();
   if (spot.buttons.raise.action !== null) check(v.to_call === 0 ? /^Bet/.test(raise) : /^Raise/.test(raise), `${where}: to_call ${v.to_call} but the raise button reads "${raise}"`);

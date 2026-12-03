@@ -345,6 +345,7 @@
     });
     armChips(spot);
     $("#chips").style.display = "flex";
+    $("#yourMove small").textContent = moveLine(spot);
     $("#yourMove").classList.add("on");
   }
 
@@ -431,6 +432,13 @@
     if (name === "raise" && d.enabled && d.amount >= spot.view.stack) return "All-in";
     if (name === "raise" && d.enabled && spot.view.to_call === 0) return "Bet";
     return d.label;
+  }
+  /** "Your move" names the live chips: "Check or bet against this opponent", "Fold or call ...". */
+  function moveLine(spot) {
+    var words = ["fold", "call", "raise"].filter(function (n) { return spot.buttons[n].enabled; })
+      .map(function (n) { return chipLabel(spot, n).toLowerCase(); });
+    var list = words.length > 1 ? words.slice(0, -1).join(", ") + " or " + words[words.length - 1] : words[0] || "";
+    return list.charAt(0).toUpperCase() + list.slice(1) + " against this opponent";
   }
   function chipsText(n) { return n > 0 ? "won " + n : n < 0 ? "lost " + -n : "broke even"; }
   /** The Coached AI's box at the last reveal step: its notes on this opponent, then its reasoning. */
