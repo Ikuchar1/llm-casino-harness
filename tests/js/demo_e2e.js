@@ -5,9 +5,9 @@
 // Starts scripts/demo_server.py on a free port with a throwaway results file (so the
 // real demo/visitor_results.jsonl is never touched), then at each window size:
 //   attract screen -> tap -> play 3 hands, each followed by the automatic in-place reveal
-//   and the timed "Next hand" (never clicked: the test checks both run with no taps, and
-//   taps once mid-reveal to check fast-forward) -> tally (5 s countdown) -> results (first
-//   row opens on its own; at the first size, left idle it returns to attract) ->
+//   (it runs with no taps; one tap mid-reveal checks fast-forward, with no hint on screen) and
+//   a "Next hand" that waits for a tap (no countdown) -> tally (waits for its button too) ->
+//   results (every row collapsed; at the first size, left idle it returns to attract) ->
 //   presenter mode (Shift+Alt+P), search a deal, play it, a random one, See results ->
 //   results -> forced deals from the presenter chart (a 9-card hand, split hands, agent
 //   splits, a long dealer hand, a pair of 10s, a soft hand, a double, an AI reply with no
@@ -178,12 +178,11 @@ async function playAndReveal(page, tag, { chip = "stand", shots = {}, ffAt = nul
         const bar = await page.locator("#chips.reveal").boundingBox().catch(() => null);
         const vp = page.viewportSize();
         if (!bar) problems.push(`${tag}: ${label} has no chip bar during the "${ph}" phase to tap`);
-        const noteShown = await page.locator("#tapnote:not(.hide)").count();
-        if (!noteShown) problems.push(`${tag}: ${label} "or tap anywhere" not shown before the tap`);
+        if (await page.locator("#tapnote:not(.hide)").count()) problems.push(`${tag}: ${label} a tap hint shows during the reveal`);
         if (bar) await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
         else await page.mouse.click(vp.width * 0.5, vp.height * 0.06);
         await wait(60);
-        if (!(await page.locator("#tapnote.hide").count())) problems.push(`${tag}: ${label} a tap on the chip bar during the reveal did not fast-forward`);
+        if (!(await page.evaluate(() => window.__demo.fastForwarded))) problems.push(`${tag}: ${label} a tap on the chip bar during the reveal did not fast-forward`);
       }
     }
     await wait(40);
@@ -555,9 +554,9 @@ async function run() {
       if (icon.type !== "image/svg+xml" || icon.status !== 200 || !icon.ctype.startsWith("image/svg+xml")) problems.push(`${tag}: favicon not served as SVG (${JSON.stringify(icon)})`);
 
       // a visitor game
-      // Each hand: play it, then the reveal runs on its own and "Next hand" counts down and
-      // advances on its own. Nothing here clicks the Next button. Hand 2 is tapped once
-      // mid-reveal (fast-forward); hands 1 and 3 run untouched.
+      // Each hand: play it, then the reveal runs on its own and "Next hand" waits for a tap
+      // (no countdown, no hint). Hand 2 is tapped once mid-reveal (fast-forward); hands 1 and 3
+      // run untouched. Hand 1's hold is left alone for 8 s to check nothing moves on.
       await page.mouse.click(w / 2, h / 2);
       const times = [], decisions = [];
       for (let k = 0; k < 3; k++) {
@@ -573,18 +572,19 @@ async function run() {
         times.push(ms);
         const badges = await page.locator(".seat.you .badge.on").count();
         if (!badges) problems.push(`${tag}: hand ${k + 1} reveal ended without an outcome on the You seat`);
-        const ring = await page.locator("#ctas .cta.next.timed .ring").count();
-        if (!ring) problems.push(`${tag}: hand ${k + 1} has no countdown ring on the Next button`);
+        if (await page.locator("#ctas .cta.timed, #ctas .ring").count()) problems.push(`${tag}: hand ${k + 1} Next button has a countdown`);
+        if (await page.locator("#tapnote:not(.hide)").count()) problems.push(`${tag}: hand ${k + 1} shows a tap hint`);
         if (k === 0) { await wait(1500); await page.screenshot({ path: path.join(OUT, `${tag}-4-hold.png`) }); }
         const issues = await layoutProblems(page);
         if (issues.length) problems.push(`${tag}: hand ${k + 1} layout: ${issues.join("; ")}`);
-        // the hold advances on its own
-        if (k < 2) await page.waitForFunction(() => window.__demo.state.phase === "deal", null, { timeout: 8000 });
-        else await page.waitForFunction(() => !!document.querySelector("#tally.on"), null, { timeout: 12000 });
-        // 3 s hold; 1.2 s after a reveal the visitor tapped to speed up (hand 2)
-        const hold = Date.now() - held, floor = k === 1 ? 1000 : 2600;
-        if (hold < floor) problems.push(`${tag}: hand ${k + 1} hold was only ${hold} ms`);
-        if (k === 1 && hold > 2400) problems.push(`${tag}: hold after a fast-forwarded reveal was ${hold} ms, expected about 1.2 s`);
+        // nothing moves on by itself: the hold waits for Next
+        if (k === 0) {
+          await wait(8000 - (Date.now() - held));
+          if ((await phase(page)) !== "hold") problems.push(`${tag}: hand 1 moved on without a tap on Next`);
+        }
+        await page.locator("#ctas .cta.next").click();
+        if (k < 2) await page.waitForFunction(() => window.__demo.state.phase === "deal", null, { timeout: 4000 });
+        else await page.waitForFunction(() => !!document.querySelector("#tally.on"), null, { timeout: 4000 });
       }
       console.log(`${tag}: reveal took ${times.map((t) => (t / 1000).toFixed(1) + " s").join(", ")} (hand 2 fast-forwarded); ` +
         `deal to decision ${decisions.map((t) => (t / 1000).toFixed(1) + " s").join(", ")}`);
@@ -592,12 +592,14 @@ async function run() {
       if (decisions.slice(1).some((t) => t > 3200)) problems.push(`${tag}: deal to decision too slow: ${decisions.join(", ")} ms`);
       if (times[0] > 9000 || times[2] > 9000) problems.push(`${tag}: reveal too slow: ${times.join(", ")} ms`);
       if (times[1] >= Math.min(times[0], times[2])) problems.push(`${tag}: fast-forward did not shorten the reveal (${times.join(", ")} ms)`);
-      await page.waitForSelector("#ctas .cta.timed .ring", { timeout: 8000 }).catch(() => problems.push(`${tag}: tally has no countdown ring`));
+      await page.waitForSelector("#ctas .cta.next", { timeout: 8000 });
       await page.screenshot({ path: path.join(OUT, `${tag}-6-tally.png`) });
-      // the tally moves on by itself after 5 s
-      const tallyAt = Date.now();
-      await page.waitForSelector("#results.on", { timeout: 9000 }).catch(() => problems.push(`${tag}: tally did not move on by itself`));
-      if (Date.now() - tallyAt < 3500) problems.push(`${tag}: tally left after only ${Date.now() - tallyAt} ms`);
+      // the tally waits for its button
+      if (await page.locator("#ctas .cta.timed, #ctas .ring").count()) problems.push(`${tag}: tally button has a countdown`);
+      await wait(7000);
+      if (await page.locator("#results.on").count()) problems.push(`${tag}: tally moved on without a tap`);
+      await page.locator("#ctas .cta.next").click();
+      await page.waitForSelector("#results.on", { timeout: 4000 }).catch(() => problems.push(`${tag}: tally button did not open the results`));
       await wait(1500);
       if (await page.locator("#resBody tr.row.open").count()) problems.push(`${tag}: a results row opened on its own (all should start collapsed)`);
       await page.screenshot({ path: path.join(OUT, `${tag}-7-results.png`) });
@@ -647,16 +649,15 @@ async function run() {
       const plaque = await page.locator("#plaqueN").textContent();
       if (!plaque.includes(String(after.visitors))) problems.push(`${tag}: plaque says "${plaque}", board has ${after.visitors}`);
 
-      // results left alone: a ring on Play again for the last 5 s, a touch restarts it, then attract
+      // results left alone: no ring on Play again; after the idle timeout (30 s) it goes to attract
       if (tag === `${SIZES[0][0]}x${SIZES[0][1]}`) {
-        await page.waitForSelector("#againBtn.timed .ring", { timeout: 16000 });
-        await page.screenshot({ path: path.join(OUT, `${tag}-7b-results-idle.png`) });
         await page.mouse.click(w * 0.3, h * 0.08);
-        await wait(300);
-        if (await page.locator("#againBtn.timed").count()) problems.push(`${tag}: a touch did not restart the results timer`);
         const idleAt = Date.now();
+        await wait(16000);
+        if (await page.locator("#againBtn.timed, #againBtn .ring").count()) problems.push(`${tag}: Play again shows a countdown ring`);
+        await page.screenshot({ path: path.join(OUT, `${tag}-7b-results-idle.png`) });
         await page.waitForSelector("#attract:not(.hide)", { timeout: 24000 }).catch(() => problems.push(`${tag}: idle results never went back to attract`));
-        if (Date.now() - idleAt < 18000) problems.push(`${tag}: idle results left after only ${Date.now() - idleAt} ms`);
+        if (Date.now() - idleAt < 28000) problems.push(`${tag}: idle results left after only ${Date.now() - idleAt} ms`);
         await wait(2000);
         await page.screenshot({ path: path.join(OUT, `${tag}-7c-attract-with-data.png`) });
       }

@@ -233,8 +233,6 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .cta.ghost{background:rgba(0,0,0,.35);color:var(--gold-2);border-color:#6d5528;box-shadow:none;font-size:28px;padding:22px 40px}
 .cta.next{animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{50%{box-shadow:0 8px 40px rgba(243,217,143,.75),inset 0 2px 0 #fff8dd}}
-.tapnote{position:absolute;left:50%;top:1044px;transform:translateX(-50%);font:24px/1 var(--sans);color:var(--ink);letter-spacing:.06em;z-index:20}
-#canvas[data-mode="attract"] .tapnote{display:none}
 
 .note{position:absolute;left:40px;bottom:14px;font:italic 24px/1.2 var(--serif);color:#cfc3a3;z-index:20;max-width:440px;text-wrap:balance}
 
@@ -385,7 +383,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 @media (prefers-reduced-motion:reduce){
   .lamp,.live::before,.think i,.cta.next,.attract .call p{animation:none}
 }
-#canvas[data-mode="tally"] .controls,#canvas[data-mode="tally"] .tapnote{z-index:57}
+#canvas[data-mode="tally"] .controls{z-index:57}
 .bigboard.stack .title{font-size:26px;letter-spacing:.1em}
 .bigboard.stack .who{font-size:26px;letter-spacing:.1em;white-space:nowrap}
 .res-side .cta{font-size:30px;letter-spacing:.1em;padding-left:20px;padding-right:20px}
@@ -399,13 +397,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .bigboard.stack .title small{white-space:normal}
 
 /* ---------- the automatic reveal ---------- */
-/* "Next hand" after a reveal starts on its own: a ring on the button runs down the hold */
-.cta.timed{display:inline-flex;align-items:center;gap:20px;padding-right:44px}
-.cta .ring{width:46px;height:46px;transform:rotate(-90deg);flex:none}
-.cta .ring circle{fill:none;stroke-width:4.5}
-.cta .ring .track{stroke:rgba(27,18,8,.2)}
-.cta .ring .prog{stroke:#1b1208;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;animation:countdown var(--count,4000ms) linear forwards}
-@keyframes countdown{to{stroke-dashoffset:100}}
 /* a badge may carry a second line: the dealer this seat's own draws gave it */
 .badge{display:flex;flex-direction:column;align-items:center;gap:5px}
 .badge small{font:600 22px/1 var(--sans);letter-spacing:.02em;text-transform:none}
@@ -459,8 +450,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 @media (prefers-reduced-motion:reduce){
   .yourmove.on b,.pips > span.cur,.seat > .their.on,.chip.best{animation:none}
 }
-
-#againBtn.timed{display:flex;justify-content:center}
 
 /* ---------- operator settings (gear, bottom-right; Shift+Alt+S) ---------- */
 /* sizes are in 1920x1080 canvas px; the smallest text (21px) is still 14px on a 1280x720 screen */
@@ -610,8 +599,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .chip.off:disabled{opacity:.18;filter:grayscale(1)}
 #canvas.pk #chips.arming .chip:not(.off):disabled{opacity:1;filter:none}
 #canvas.pk .chip.off span{text-decoration:line-through;text-decoration-thickness:3px}
-/* the countdown ring stops while the visitor reads the Coached box */
-#canvas.pk .cta.timed.paused .ring .prog{animation-play-state:paused}
 
 /* attract: a dimmed sample spot deals itself behind the call (sampleLoop in poker.js) */
 #canvas.pk:not([data-mode="play"]):not([data-mode="reveal"]) .pk-logbtn,#canvas.pk:not([data-mode="play"]):not([data-mode="reveal"]) .pk-log,

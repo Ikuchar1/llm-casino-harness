@@ -57,8 +57,6 @@
     old.forEach(function (p) { p.reject(ABORT); });
     state.revealing = false;
     if (typeof ff !== "undefined" && ff) ff.on = false;
-    var tn = document.getElementById("tapnote");
-    if (tn) tn.classList.add("hide");
     return gen;
   }
   function ck(g) { if (g !== gen) throw ABORT; }
@@ -78,7 +76,7 @@
 
   // ---------- fast-forward (a tap during the reveal sequence) ----------
   // The sequence keeps every step but runs them at FF_TEMPO: pending waits end now, and
-  // running card/chip animations finish fast.
+  // running card/chip animations finish fast. No hint says so; it is there for those who try.
   var FF_TEMPO = 0.3;
   var ff = { on: false };
   function tempo() { return ff.on ? FF_TEMPO : 1; }
@@ -94,52 +92,40 @@
   function fastForward() {
     if (!state.revealing || ff.on) return;
     ff.on = true;
-    $("#tapnote").classList.add("hide");
     hurryAnimations();
     pending.slice().forEach(function (p) { if (p.wake) p.wake(); });
   }
   function swallow(e) { if (e !== ABORT) { console.error(e); } }
 
   // One "advance" at a time: the big Next button, Space/Enter/→, and (unless opts.noTap)
-  // a tap anywhere. opts.countdown (ms) advances on its own and draws a ring on the button.
+  // a tap anywhere. Nothing moves on by itself.
   var advanceHook = null, advanceTap = false;
   function waitAdvance(label, g, opts) {
     opts = opts || {};
     return new Promise(function (resolve, reject) {
-      var timer = null;
-      var entry = { reject: function (e) { clearTimeout(timer); advanceHook = null; hideCtas(); reject(e); } };
+      var entry = { reject: function (e) { advanceHook = null; hideCtas(); reject(e); } };
       pending.push(entry);
-      setCtas([{ label: label, cls: "next", fn: go, countdown: opts.countdown }].concat(opts.extra || []));
-      $("#tapnote").textContent = "or tap anywhere";
-      $("#tapnote").classList.toggle("hide", !!opts.noTap);
+      setCtas([{ label: label, cls: "next", fn: go }].concat(opts.extra || []));
       advanceHook = go; advanceTap = !opts.noTap;
-      if (opts.countdown) timer = setTimeout(go, opts.countdown);
       function go() {
         if (g !== gen) return;
-        clearTimeout(timer);
         pending = pending.filter(function (p) { return p !== entry; });
         advanceHook = null; hideCtas();
         resolve();
       }
     });
   }
-  var RING = '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="prog" cx="20" cy="20" r="16" pathLength="100"/></svg>';
   function setCtas(list) {
     var box = $("#ctas"); box.innerHTML = "";
     list.forEach(function (b) {
       var el = document.createElement("button");
       el.className = "cta " + (b.cls || "");
       el.textContent = b.label;
-      if (b.countdown) {
-        el.classList.add("timed");
-        el.style.setProperty("--count", b.countdown + "ms");
-        el.insertAdjacentHTML("beforeend", RING);
-      }
       el.addEventListener("click", function (e) { e.stopPropagation(); b.fn(); });
       box.appendChild(el);
     });
   }
-  function hideCtas() { $("#ctas").innerHTML = ""; $("#tapnote").classList.add("hide"); }
+  function hideCtas() { $("#ctas").innerHTML = ""; }
 
   // ---------- scaling ----------
   function fit() {
@@ -567,12 +553,10 @@
    * then the dealer resolves and the outcome badges land. About 6 s; a tap speeds it up.
    * `you` is the visitor's playDeal result, or null in attract mode. */
   async function revealSequence(s, you, g) {
-    state.revealing = true; ff.on = false;
+    state.revealing = true; ff.on = false; lastFast = false;
     var fast = false;
-    var note = $("#tapnote");
     // playDeal stops at the dealer's turn with the visitor's last split hand still outlined
     setActive(seats.you, -1);
-    note.textContent = "tap to speed up"; note.classList.remove("hide");
     try {
       var keys = ["baseline", "full"], entries = {}, rounds = {};
       keys.forEach(function (k) {
@@ -636,9 +620,9 @@
       await sleep(300, g);
     } finally {
       fast = ff.on;
+      lastFast = fast;
       clearBestChip();
       state.revealing = false; ff.on = false;
-      note.classList.add("hide");
       if (g === gen) state.phase = "hold";
     }
     return fast;
@@ -652,9 +636,6 @@
     return out;
   }
 
-  var HOLD_MS = 3000;   // after the reveal, the next hand starts on its own
-  var FAST_HOLD_MS = 1200;   // ...sooner when the visitor tapped to speed the reveal up
-
   async function startGame() {
     if (!READY.length) return showEmpty("no deal ready");
     var g = newFlow();
@@ -666,10 +647,11 @@
     try {
       for (var k = 0; k < deals.length; k++) {
         var hand = await playDeal(deals[k], g, k, deals.length);
-        var fast = await revealSequence(hand.s, hand, g);
+        await revealSequence(hand.s, hand, g);
         state.game.push(hand);
         setPips(k + 1, deals.length, null, k);
-        await waitAdvance(k + 1 < deals.length ? "Next hand" : "See the score", g, { countdown: fast ? FAST_HOLD_MS : HOLD_MS });
+        // nothing moves on by itself: Next waits for a tap
+        await waitAdvance(k + 1 < deals.length ? "Next hand" : "See the score", g);
       }
       postResults(state.game);
       await runSummary(state.game, g);
@@ -732,7 +714,7 @@
     if (top > 0) whos.forEach(function (w) { if (sc[w.dataset.k] === top) w.classList.add("win"); });
     await sleep(400, g);
     $("#verdict").classList.add("on");
-    await waitAdvance("See every hand", g, state.presenter ? {} : { countdown: 5000 });
+    await waitAdvance("See every hand", g);
     $("#tally").classList.remove("on");
   }
 
@@ -844,35 +826,9 @@
     $("#scrim").classList.add("on");
     $("#results").classList.add("on");
     hideCtas(); setChips(null);
-    armResultsIdle();
   }
 
-  // Results left alone go back to attract: 15 s, then a ring on "Play again" runs the last
-  // 5 s. Any touch, key or scroll starts the 20 s over. Presenter results never time out.
-  var RES_IDLE_MS = 15000, RES_RING_MS = 5000, resIdle = [];
-  function disarmResultsIdle() {
-    resIdle.forEach(clearTimeout); resIdle = [];
-    var b = $("#againBtn"), r = $(".ring", b);
-    b.classList.remove("timed");
-    if (r) r.remove();
-  }
-  function armResultsIdle() {
-    disarmResultsIdle();
-    if (state.presenter || state.mode !== "results") return;
-    var g = gen;
-    resIdle.push(setTimeout(function () {
-      if (g !== gen || state.mode !== "results") return;
-      var b = $("#againBtn");
-      b.classList.add("timed");
-      b.style.setProperty("--count", RES_RING_MS + "ms");
-      b.insertAdjacentHTML("beforeend", RING);
-      resIdle.push(setTimeout(function () {
-        if (g === gen && state.mode === "results" && !state.presenter) startAttract();
-      }, RES_RING_MS));
-    }, RES_IDLE_MS));
-  }
   function leaveOverlays() {
-    disarmResultsIdle();
     $("#results").classList.remove("on");
     $("#tally").classList.remove("on");
     $("#scrim").classList.remove("on");
@@ -1210,7 +1166,6 @@
   // ---------- input ----------
   function touch() {
     state.lastInput = Date.now();
-    if (state.mode === "results" && resIdle.length) armResultsIdle();
   }
   // kiosk: a long-press (or right-click) opens no menu
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
@@ -1288,5 +1243,7 @@
   });
 
   // for the end-to-end check
-  window.__demo = { state: state, get gen() { return gen; } };
+  // the e2e test reads whether the last reveal was fast-forwarded (there is no hint to check)
+  var lastFast = false;
+  window.__demo = { state: state, get gen() { return gen; }, get fastForwarded() { return ff.on || lastFast; } };
 })();
