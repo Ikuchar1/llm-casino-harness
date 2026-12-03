@@ -418,10 +418,11 @@ def poker_chart(families: list[dict[str, Any]], out: Path) -> dict[str, Any]:
             ax.annotate(f"{100 * r['difference']:+.1f} pp\nHolm p {_p(r['p_holm'])}", (x, top),
                         xytext=(0, 10), textcoords="offset points", ha="center", va="bottom", fontsize=15,
                         color=INK)
-        ax.set_xticks(range(len(bots)), [BOT_LABELS.get(b, b) for b in bots])
+        ax.set_xticks(range(len(bots)), [BOT_LABELS.get(b, b).replace(" ", "\n") for b in bots])
         ax.set_xlim(-0.6, len(bots) - 0.4)
         a, b = (SETUP_LABELS.get(s, s) for s in fam["setups"])
-        ax.set_title(f"{model_label(fam['model'])}: {b} − {a}", loc="left", color=INK)
+        ax.set_title(f"{model_label(fam['model'])}\n{a.lower()} → {b.lower()}", loc="left", color=INK,
+                     fontsize=17)
         ax.grid(axis="y", color=GRID, linewidth=1)
         ax.set_axisbelow(True)
         ax.margins(y=0.3)
