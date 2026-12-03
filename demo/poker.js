@@ -289,13 +289,15 @@
     board.innerHTML = "";
     v.board.forEach(function (code) { board.appendChild(cardEl(code)); });
     for (var i = v.board.length; i < 5; i++) board.insertAdjacentHTML("beforeend", '<div class="pk-slot"></div>');
-    $("#pot").innerHTML = "Pot <b>" + v.pot + "</b> · " + (v.to_call ? "To call <b>" + v.to_call + "</b>" : "Nothing to call");
+    $("#pot").innerHTML = "Pot <b>" + v.pot + "</b> chips";
+    $("#youHand").innerHTML = "<small>You have:</small> <b>" + esc(handName(v.hole_cards, v.board)) + "</b> · " +
+      (v.to_call ? "call costs " + v.to_call : "nothing to call");
     var log = $("#logList");
     log.innerHTML = "";
     v.log.forEach(function (e, i) {
       var li = document.createElement("li");
       li.className = (e.who === "opponent" ? "opp" : "") + (i === v.log.length - 1 ? " last" : "");
-      li.innerHTML = "<i>" + esc(e.street) + "</i><span>" + esc(e.text) + "</span>";
+      li.innerHTML = "<i>" + esc(e.street) + "</i><span>" + esc(plainLog(e)) + "</span>";
       log.appendChild(li);
     });
     var lastOpp = v.log.slice().reverse().filter(function (e) { return e.who === "opponent"; })[0];
@@ -358,7 +360,7 @@
   function clearSpot() {
     chipResolve = null;
     clearTimeout(armTimer); $("#chips").classList.remove("arming");
-    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
+    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#youHand", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
     $("#oppName").textContent = "Opponent";
     $("#oppName").classList.remove("named");
     $("#oppHabit").classList.remove("on");
@@ -452,6 +454,60 @@
     if (code) c.dataset.card = code;
     c.innerHTML = '<div class="in">' + frontHtml(code) + '<div class="face back"></div></div>';
     return c;
+  }
+
+  // ---------- the visitor's hand in words ----------
+  var RANK_ONE = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "jack", 12: "queen", 13: "king", 14: "ace" };
+  function rankWords(r) { return r === 6 ? "sixes" : RANK_ONE[r] + "s"; }
+  function rankValue(code) { return "23456789TJQKA".indexOf(code[0]) + 2; }
+  /** The highest straight in these rank values (an ace also plays low), or 0. */
+  function straightHigh(values) {
+    var has = {};
+    values.forEach(function (r) { has[r] = true; if (r === 14) has[1] = true; });
+    for (var top = 14; top >= 5; top--) {
+      var run = true;
+      for (var k = 0; k < 5 && run; k++) run = !!has[top - k];
+      if (run) return top;
+    }
+    return 0;
+  }
+  /** The best hand from the hole cards and the board, for someone who does not play poker:
+   *  "king-high", "pair of kings", "two pair, kings and eights", ... "straight flush"; with a
+   *  flush draw ("..., with a flush draw") while cards are still to come. */
+  function handName(hole, board) {
+    var cards = hole.concat(board), count = {}, suits = {};
+    cards.forEach(function (c) {
+      var r = rankValue(c);
+      count[r] = (count[r] || 0) + 1;
+      (suits[c[1]] = suits[c[1]] || []).push(r);
+    });
+    var ranks = Object.keys(count).map(Number).sort(function (a, b) { return b - a; });
+    var atLeast = function (n) { return ranks.filter(function (r) { return count[r] >= n; }); };
+    var flush = Object.keys(suits).filter(function (u) { return suits[u].length >= 5; })[0];
+    var quads = atLeast(4), trips = atLeast(3), pairs = atLeast(2);
+    var name, made = false;
+    if (flush && straightHigh(suits[flush])) return "straight flush";
+    if (quads.length) return "four of a kind, " + rankWords(quads[0]);
+    var under = pairs.filter(function (r) { return r !== trips[0]; });
+    if (trips.length && under.length) return "full house, " + rankWords(trips[0]) + " full of " + rankWords(under[0]);
+    if (flush) return "flush";
+    if (straightHigh(ranks)) return "straight";
+    if (trips.length) name = "three of a kind, " + rankWords(trips[0]);
+    else if (pairs.length >= 2) name = "two pair, " + rankWords(pairs[0]) + " and " + rankWords(pairs[1]);
+    else if (pairs.length) name = "pair of " + rankWords(pairs[0]);
+    else name = RANK_ONE[ranks[0]] + "-high";
+    // four to a flush, one of them in the visitor's hand, with a card still to come
+    var draw = board.length >= 3 && board.length < 5 && Object.keys(suits).some(function (u) {
+      return suits[u].length === 4 && hole.some(function (c) { return c[1] === u; });
+    });
+    return draw ? name + ", with a flush draw" : name;
+  }
+  /** The blinds line in plain words: "Both put money in before the flop: you 1 (small blind), opponent 2 (big blind)". */
+  function plainLog(e) {
+    if (e.who !== "blinds") return e.text;
+    return e.text.replace(/^(You|Opponent) posts? (\d+) \(small blind\), (you|opponent) posts? (\d+) \(big blind\)$/, function (m, a, x, b, y) {
+      return "Both put money in before the flop: " + a.toLowerCase() + " " + x + " (small blind), " + b + " " + y + " (big blind)";
+    });
   }
 
   // ---------- pips, buttons under the table ----------
@@ -797,5 +853,5 @@
   setInterval(fetchBoard, BOARD_POLL_MS);
 
   // for the end-to-end check
-  window.__poker = { state: state, startQuiz: startQuiz, get gen() { return gen; } };
+  window.__poker = { state: state, startQuiz: startQuiz, handName: handName, get gen() { return gen; } };
 })();

@@ -103,9 +103,16 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
   check(board.join() === v.board.join(), `${where}: board shows ${board} not ${v.board}`);
   const pot = await page.locator("#pot").textContent();
   check(pot.includes(String(v.pot)), `${where}: pot line "${pot}" lacks the pot ${v.pot}`);
-  check(v.to_call ? pot.includes(String(v.to_call)) : /nothing to call/i.test(pot), `${where}: pot line "${pot}" has the wrong to-call`);
+  // the visitor's hand in words, and what a call costs, under "You"
+  const hand = (await page.locator("#youHand").innerText()).replace(/\s+/g, " ").trim();
+  const handWant = await page.evaluate((x) => window.__poker.handName(x.hole_cards, x.board), v);
+  check(hand === `You have: ${handWant} · ${v.to_call ? `call costs ${v.to_call}` : "nothing to call"}`, `${where}: hand line reads "${hand}"`);
   const log = await page.$$eval("#logList li", (els) => els.map((e) => e.textContent));
-  check(log.length === v.log.length && v.log.every((e, i) => log[i].includes(e.text)), `${where}: action log is ${JSON.stringify(log)}`);
+  // the blinds read in plain words: who put in what before the flop, then the names
+  const plainLog = (e) => e.who !== "blinds" ? e.text : e.text.replace(/^(You|Opponent) posts? (\d+) \(small blind\), (you|opponent) posts? (\d+) \(big blind\)$/,
+    (m, a, x, b, y) => `Both put money in before the flop: ${a.toLowerCase()} ${x} (small blind), ${b} ${y} (big blind)`);
+  check(log.length === v.log.length && v.log.every((e, i) => log[i].includes(plainLog(e))), `${where}: action log is ${JSON.stringify(log)}`);
+  check(!log.some((t) => /\bposts?\b/.test(t)), `${where}: the action log still says "post": ${JSON.stringify(log)}`);
   const lastOpp = [...v.log].reverse().find((e) => e.who === "opponent");
   if (lastOpp) check((await page.locator("#justText").textContent()).includes(lastOpp.text.replace(/^Opponent /, "")), `${where}: "just did" bubble reads "${await page.locator("#justText").textContent()}"`);
   // the bubble reads "OPPONENT / raises to 4", with no "just"
@@ -652,6 +659,36 @@ async function attractChecks(browser, port, tag, w, h) {
   await page.close();
 }
 
+// The visitor's hand named in words (high card up to a straight flush, plus a flush draw).
+async function handChecks(browser, port, tag, w, h) {
+  const where = `${tag} hand words`;
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+  await page.goto(`http://127.0.0.1:${port}/poker.html`);
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  const cases = [
+    [["Kc", "7d"], [], "king-high"],
+    [["Kc", "Kd"], [], "pair of kings"],
+    [["Ah", "Kd"], ["8c", "2s", "5d"], "ace-high"],
+    [["Kh", "Kd"], ["8c", "Ac", "3c", "2s"], "pair of kings"],
+    [["Kc", "8d"], ["8c", "Ks", "3h"], "two pair, kings and eights"],
+    [["9c", "9d"], ["8c", "Ks", "9h"], "three of a kind, nines"],
+    [["6c", "7d"], ["8c", "9s", "Th"], "straight"],
+    [["Ac", "2d"], ["3c", "4s", "5h"], "straight"],
+    [["Ac", "2c"], ["9c", "4c", "Jc"], "flush"],
+    [["9c", "9d"], ["8c", "8s", "9h"], "full house, nines full of eights"],
+    [["9c", "9d"], ["9s", "8s", "9h"], "four of a kind, nines"],
+    [["6c", "7c"], ["8c", "9c", "Tc"], "straight flush"],
+    [["Ac", "2c"], ["9c", "4c", "Jd"], "ace-high, with a flush draw"],
+    [["Kc", "Kd"], ["8c", "Ac", "3c", "2s"], "pair of kings, with a flush draw"],
+    [["Kc", "5c"], ["Kd", "8c", "3c", "2s"], "pair of kings, with a flush draw"],
+    [["Ac", "2c"], ["9c", "4c", "Jd", "3d", "7h"], "ace-high"],
+  ];
+  const got = await page.evaluate((cs) => cs.map(([hole, board]) => window.__poker.handName(hole, board)), cases);
+  cases.forEach(([hole, board, want], i) => check(got[i] === want, `${where}: ${hole} on [${board}] reads "${got[i]}", expected "${want}"`));
+  await page.close();
+}
+
 async function boothChecks(browser, port, tag, w, h) {
   // a double tap on "Next spot": the second tap lands where Raise now is, and must not answer the new spot
   let where = `${tag} double tap on Next`;
@@ -748,6 +785,7 @@ async function run() {
       if (!ONLY || ONLY === "presenter") await presenterChecks(browser, port, results, `${w}x${h}`, w, h, SHOTS, w >= 1920);
       if (!ONLY || ONLY === "booth") await boothChecks(browser, port, `${w}x${h}`, w, h);
       if (!ONLY || ONLY === "attract") await attractChecks(browser, port, `${w}x${h}`, w, h);
+      if ((!ONLY && w === SIZES[0][0]) || ONLY === "hand") await handChecks(browser, port, `${w}x${h}`, w, h);
       if (ONLY) continue;
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
