@@ -562,7 +562,7 @@ Some of the memory effect may not be about the bot at all. Memory raised preflop
 
 **Tools versus memory.** In poker, tools often changed the exploit rate more than memory did (4 of 6 bot-model cells against the tools → tools+memory change, one of them by 0.5 points; 3 of 6 against plain → memory). Tools made both models much tighter and roughly halved 7b's loss to the control bot. Tighter play meant fewer weak-hand bets against the station but more folds against the maniac. No setup beat all three leak bots by a clear margin.
 
-**Related findings.** Other work reports that memory effects in poker depend on the model (Poker Arena, arXiv 2606.13815), and that LLM opponent models can lock on to early beliefs (DERELAB, arXiv 2608.30413). With count-based gating we saw almost no lock-in; we did not run without gating, so we cannot say the gating caused this. [TODO: tie to the Related Work section once merged.]
+**Related findings.** Other work reports that memory effects in poker depend on the model (Poker Arena, arXiv 2606.13815), and LLMs show confirmation bias, holding on to a belief after evidence should overturn it (DERELAB, arXiv 2608.30413). Lock-in is the poker version of that failure. With count-based gating we saw almost no lock-in; we did not run without gating, so we cannot say the gating caused this. [TODO: tie to the Related Work section once merged.]
 
 ---
 
@@ -611,9 +611,9 @@ For small models, giving the right information was easier than getting the model
 [TODO: final reference list and BibTeX; confirm author lists and years for the arXiv entries.]
 
 - Huang, J. et al. (2023). Large language models cannot self-correct reasoning yet. arXiv:2310.01798.
-- Newcombe, R. G. (1998). Improved confidence intervals for the difference between binomial proportions based on paired data (method 10). *Statistics in Medicine*. [TODO: confirm exact title.]
-- Poker Arena. arXiv:2606.13815. [TODO: full citation.]
-- DERELAB. arXiv:2608.30413. [TODO: full citation.]
+- Newcombe, R. G. (1998). Improved confidence intervals for the difference between binomial proportions based on paired data. *Statistics in Medicine*, 17(22), 2635–2650. (We use method 10.)
+- Singla, P., Garg, S., & Singh, V. (2026). Poker Arena: Multi-axis profiling of strategic reasoning and memory in LLMs. arXiv:2606.13815.
+- Sadhu, J., Shahad, S., & Marino, K. (2026). DERELAB: Probing defeasible reasoning and confirmation bias in LLMs with a generative benchmark. arXiv:2608.30413.
 - Qwen Team (2024). Qwen2.5 technical report. arXiv:2412.15115.
 - Shackleford, M. (n.d.). Blackjack basic strategy. Wizard of Odds.
 - Other related work from `docs/research/`, to place in Related Work: GTO Wizard Benchmark (arXiv:2603.23660), PokerSkill (2605.30094), Suspicion-Agent (2309.17277), ToolPoker (2602.00528), Agent-Pro (2402.17574), PokerBench (2501.08328), Hypothetical Minds (2407.07086), ExpeL (2308.10144), Generative Agents (2304.03442), Readable Minds (2604.04157).
