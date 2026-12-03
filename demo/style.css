@@ -13,8 +13,9 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-/* kiosk: no long-press menu, no zoom (viewport meta), no double-tap zoom (touch-action) */
-html,body{height:100%;background:#050604;touch-action:manipulation}
+/* kiosk: no zoom. Desktop Chrome ignores the viewport meta, so touch-action allows only panning
+   (no pinch, no double-tap zoom); each page's script cancels ctrl+wheel (trackpad pinch) and the long-press menu */
+html,body{height:100%;background:#050604;touch-action:pan-x pan-y}
 body{color:var(--ink);font-family:var(--serif);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit}
 .hide{display:none!important}

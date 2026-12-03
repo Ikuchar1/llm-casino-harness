@@ -222,9 +222,31 @@ async function kioskLockdown(page, port, where) {
       return { meta: (document.querySelector('meta[name="viewport"]') || {}).content || "", touch: getComputedStyle(document.documentElement).touchAction, menu: ev.defaultPrevented };
     });
     check(/maximum-scale=1\b/.test(k.meta) && /user-scalable=no/.test(k.meta), `${where} ${url}: viewport is "${k.meta}"`);
-    check(k.touch === "manipulation", `${where} ${url}: touch-action is "${k.touch}"`);
+    check(k.touch === "pan-x pan-y", `${where} ${url}: touch-action is "${k.touch}"`);
     check(k.menu, `${where} ${url}: the context menu is not cancelled`);
   }
+}
+
+// Desktop Chrome ignores the viewport meta: a touch pinch or a trackpad pinch (ctrl+wheel) must
+// still leave the page at scale 1, and a tap must still start poker after it.
+async function pinchLocked(browser, port, w, h) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  for (const url of ["/", GAMES.bj.url, GAMES.pk.url]) {
+    for (const source of ["touch", "mouse"]) {
+      await page.goto(`http://127.0.0.1:${port}${url}`);
+      await wait(500);
+      await cdp.send("Input.synthesizePinchGesture", { x: w / 2, y: h / 2, scaleFactor: 2, gestureSourceType: source });
+      await wait(300);
+      const scale = await page.evaluate(() => window.visualViewport.scale);
+      check(Math.abs(scale - 1) < 0.01, `${w}x${h} ${url}: a ${source} pinch zoomed the page to ${scale.toFixed(2)}`);
+    }
+  }
+  await page.mouse.click(w / 2, h / 2);
+  await page.waitForFunction(() => window.__poker && window.__poker.state.mode !== "attract", null, { timeout: 5000 })
+    .catch(() => problems.push(`${w}x${h} poker: a tap after the pinches did not start the quiz`));
+  await ctx.close();
 }
 
 // A game that can't load shows its "not ready" screen; the switcher must stay above it.
@@ -265,6 +287,7 @@ async function run() {
       await gameScreens(page, port, files, tag, w, h);
       await page.close();
       await notReadyScreens(browser, port, w, h);
+      await pinchLocked(browser, port, w, h);
     }
   } finally {
     await browser.close();

@@ -884,6 +884,8 @@
   function touch() { state.lastInput = Date.now(); }
   // kiosk: a long-press (or right-click) opens no menu
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  // kiosk: a trackpad pinch (ctrl+wheel) does not zoom
+  document.addEventListener("wheel", function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
   document.addEventListener("pointerdown", touch, true);
   document.addEventListener("keydown", touch, true);
   document.addEventListener("wheel", touch, { capture: true, passive: true });

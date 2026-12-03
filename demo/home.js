@@ -7,6 +7,8 @@
   var canvas = document.getElementById("canvas");
   // kiosk: a long-press (or right-click) opens no menu
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  // kiosk: a trackpad pinch (ctrl+wheel) does not zoom
+  document.addEventListener("wheel", function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
   function fit() {
     var scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
