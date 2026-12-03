@@ -3,6 +3,9 @@
 Usage (from the repo root):
     .venv/bin/python scripts/run_scenarios.py --seed 2026 --out runs/scenarios_seed2026
     .venv/bin/python scripts/run_scenarios.py --seed 2026 --out runs/scenarios_smoke --limit 5
+    .venv/bin/python scripts/run_scenarios.py --seed 2026 --config prob --limit 5
+
+Uses the same --config harness configs as scripts/run_baseline.py (default baseline).
 
 Uses the same model, prompt, parser and sampling as scripts/run_baseline.py. The
 330 scenarios are played in a fixed order, and scenario i is logged as hand_number i.
@@ -28,10 +31,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Let the script import the project packages when run from anywhere.
 sys.path.insert(0, str(REPO_ROOT))
 
-from agent.config import BASELINE  # noqa: E402
-from agent.llm_player import LLMPlayer  # noqa: E402
+from agent.config import CONFIG_NAMES, HarnessConfig, get_config  # noqa: E402
+from agent.llm_player import LLMPlayer, component_versions  # noqa: E402
 from agent.ollama_client import (  # noqa: E402
-    DEFAULT_BASE_URL,
     DEFAULT_KEEP_ALIVE,
     DEFAULT_MODEL,
     DEFAULT_OPTIONS,
@@ -39,9 +41,11 @@ from agent.ollama_client import (  # noqa: E402
     OllamaUnavailableError,
     get_model_digest,
     get_ollama_version,
+    resolve_base_url,
 )
 from agent.parser import PARSER_VERSION  # noqa: E402
-from agent.prompt import PROMPT_VERSION, build_system_prompt  # noqa: E402
+from agent.platform_info import platform_info  # noqa: E402
+from agent.prompt import PROMPT_VERSION  # noqa: E402
 from agent.run_log import RunInfo, RunWriter, check_resume_compatible  # noqa: E402
 from agent.scenario_runner import RUN_TYPE, run_scenarios  # noqa: E402
 from agent.scenarios import COMPOSITION_RULE, SCENARIO_SET_VERSION, build_scenarios  # noqa: E402
@@ -55,10 +59,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Ollama model tag (default {DEFAULT_MODEL})")
     parser.add_argument("--out", type=Path, default=None, help="run directory (default runs/<run_id>)")
     parser.add_argument("--limit", type=int, default=None, help="play only the first N scenarios (smoke test)")
+    parser.add_argument("--config", choices=CONFIG_NAMES, default="baseline",
+                        help="harness config (default baseline; see docs/ablation-plan.md)")
     return parser.parse_args()
 
 
-def load_or_create_metadata(out_dir: Optional[Path], args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
+def load_or_create_metadata(
+    out_dir: Optional[Path], args: argparse.Namespace, config: HarnessConfig
+) -> tuple[Path, dict[str, Any]]:
     """Reuse metadata.json when resuming (and check it matches); otherwise start a new run."""
     if out_dir is not None and (out_dir / "metadata.json").exists():
         metadata = json.loads((out_dir / "metadata.json").read_text())
@@ -67,9 +75,10 @@ def load_or_create_metadata(out_dir: Optional[Path], args: argparse.Namespace) -
             "scenario_set_version": SCENARIO_SET_VERSION,
             "model": args.model,
             "run_seed": args.seed,
-            "harness_config": BASELINE.name,
+            "harness_config": config.name,
             "prompt_version": PROMPT_VERSION,
             "parser_version": PARSER_VERSION,
+            **component_versions(config),
         }
         try:
             check_resume_compatible(metadata, expected)
@@ -78,15 +87,15 @@ def load_or_create_metadata(out_dir: Optional[Path], args: argparse.Namespace) -
         return out_dir, metadata
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    run_id = f"scenarios_{BASELINE.name}_{args.model.replace(':', '-')}_seed{args.seed}_{timestamp}"
+    run_id = f"scenarios_{config.name}_{args.model.replace(':', '-')}_seed{args.seed}_{timestamp}"
     out_dir = out_dir if out_dir is not None else REPO_ROOT / "runs" / run_id
     metadata = {
         "run_id": run_id,
         "run_type": RUN_TYPE,
         "scenario_set_version": SCENARIO_SET_VERSION,
         "model": args.model,
-        "harness_config": BASELINE.name,
-        "harness_flags": BASELINE.flags(),
+        "harness_config": config.name,
+        "harness_flags": config.flags(),
         "prompt_version": PROMPT_VERSION,
         "parser_version": PARSER_VERSION,
         "run_seed": args.seed,
@@ -101,14 +110,21 @@ def main() -> int:
     all_scenarios = build_scenarios()
     scenarios = all_scenarios[: args.limit] if args.limit is not None else all_scenarios
 
-    out_dir, metadata = load_or_create_metadata(args.out, args)
+    config = get_config(args.config)
+    try:  # before anything is written, so an unbuilt config leaves no run folder behind
+        player = LLMPlayer(OllamaClient(model=args.model), config, DEFAULT_RULES)
+    except NotImplementedError as error:
+        print(f"ERROR: harness config {config.name!r} can't run yet: {error}", file=sys.stderr)
+        return 2
+    out_dir, metadata = load_or_create_metadata(args.out, args, config)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    ollama_url = resolve_base_url()  # OLLAMA_HOST if set, else localhost:11434
     try:
         digest = get_model_digest(args.model)
         ollama_version = get_ollama_version()
     except Exception as error:  # noqa: BLE001 - any failure here means Ollama isn't usable
-        print(f"ERROR: could not reach Ollama at {DEFAULT_BASE_URL}: {error}", file=sys.stderr)
+        print(f"ERROR: could not reach Ollama at {ollama_url}: {error}", file=sys.stderr)
         return 1
     if digest is None:
         print(f"ERROR: model {args.model!r} is not installed in Ollama (try: ollama pull {args.model})", file=sys.stderr)
@@ -117,22 +133,29 @@ def main() -> int:
         print(f"ERROR: model digest changed since this run started ({metadata['model_digest']} -> {digest}).",
               file=sys.stderr)
         return 1
+    # Same rule as scripts/run_baseline.py: a resume on another Ollama server version is refused.
+    if metadata.get("ollama_version") not in (None, ollama_version):
+        print(f"ERROR: ollama_version changed since this run started ({metadata['ollama_version']} -> "
+              f"{ollama_version}). Re-run on the original version or use a new --out.", file=sys.stderr)
+        return 1
 
+    where = platform_info()  # also kept per session: a resumed job may land on another node
     metadata.update({
         "model_digest": digest,
         "ollama_version": ollama_version,
-        "ollama_url": DEFAULT_BASE_URL,
+        "ollama_url": ollama_url,
         "ollama_options": DEFAULT_OPTIONS,
         "keep_alive": DEFAULT_KEEP_ALIVE,
         "rule_set": dataclasses.asdict(DEFAULT_RULES),
-        "system_prompt": build_system_prompt(DEFAULT_RULES),
+        **player.run_metadata(),  # system_prompt, plus strategy-info / self-eval versions when on
         "scenario_count": len(all_scenarios),
         "composition_rule": COMPOSITION_RULE,
         "n_hands": len(scenarios),  # scenarios played so far (smaller than scenario_count with --limit)
         "python_version": platform.python_version(),
+        **where,  # hostname, platform, gpus, slurm_job_id of the latest session
         "git_commit": git_commit(),
     })
-    session = {"started_at": now_iso(), "ended_at": None, "status": "running"}
+    session = {"started_at": now_iso(), "ended_at": None, "status": "running", **where}
     metadata["sessions"].append(session)
 
     def save_metadata() -> None:
@@ -144,7 +167,7 @@ def main() -> int:
         run_id=metadata["run_id"],
         model=args.model,
         model_digest=digest,
-        harness_config=BASELINE,
+        harness_config=config,
         run_seed=args.seed,
         ollama_seed=DEFAULT_OPTIONS.get("seed"),
         prompt_version=PROMPT_VERSION,
@@ -156,7 +179,6 @@ def main() -> int:
     print(f"Model {args.model} ({digest[:12]}), seed {args.seed}, scenarios 1..{len(scenarios)} "
           f"of {len(all_scenarios)}" + (f", resuming ({already} already done)" if already else ""), flush=True)
 
-    player = LLMPlayer(OllamaClient(model=args.model), BASELINE, DEFAULT_RULES)
     exit_code = 0
     try:
         run_scenarios(player, writer, info, scenarios, DEFAULT_RULES, on_hand=print_progress)

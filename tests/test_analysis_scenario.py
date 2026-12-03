@@ -226,6 +226,18 @@ def test_scenario_heatmap_rows_drop_rows_outside_the_scenario_set():
     assert "hard 20" in natural and "soft 13" in natural  # natural runs keep every standard row
 
 
+def test_the_ev_loss_heatmap_legend_says_grey_cells_are_outside_the_scenario_set(monkeypatch, tmp_path):
+    import analysis.charts as charts
+
+    footers = []
+    monkeypatch.setattr(charts, "_grid_heatmap", lambda *args, footer, **kwargs: footers.append(footer))
+    charts.ev_loss_heatmap_chart(summarize_run(scenario_run()), tmp_path / "scenario.png")
+    charts.ev_loss_heatmap_chart(summarize_run(natural_run()), tmp_path / "natural.png")
+
+    assert footers[0].endswith("Grey: not in the scenario set.")
+    assert footers[1].endswith("Grey: no decisions.")
+
+
 def test_scenario_results_skip_the_by_count_mistake_list():
     """Every cell is played once, so a by-count list would just be alphabetical ×1 entries."""
     text = results_markdown(summarize_run(scenario_run()), [])

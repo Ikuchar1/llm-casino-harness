@@ -1,0 +1,29 @@
+plain_calling_station: qwen2.5:7b (plain) vs calling_station, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.35.0
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  bluff_rate         down   18.8% [14.6%, 23.9%] (51/271)      -1.6% [-17.0%, +9.4%]
+  value_bet_rate     up     96.2% [90.6%, 98.5%] (101/105)     -4.4% [-10.9%, +17.3%]
+  exploit rate 66.9% [57.2%, 75.7%] (111/166) over 48 seed pairs (pair bootstrap)
+  bb/100 352.0 [49.6, 654.4] over 50 seed pairs
+  VPIP 96.0%  PFR 90.0%  AF n/a (271/0)  WTSD 100.0%
+  fallback 0.0% [0.0%, 1.0%] (0/388); parse status: ok 388; prompt tokens/decision 515; s/decision 10.77
+
+memory_calling_station: qwen2.5:7b (memory) vs calling_station, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local, Mac.lan; GPU not recorded; Ollama 0.35.0
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  bluff_rate         down   20.8% [16.5%, 25.9%] (60/288)      -0.9% [-16.1%, +10.3%]
+  value_bet_rate     up     98.1% [93.4%, 99.5%] (105/107)     -2.2% [-7.6%, +19.4%]
+  exploit rate 64.0% [54.9%, 72.2%] (110/172) over 48 seed pairs (pair bootstrap)
+  bb/100 254.5 [-34.8, 543.8] over 50 seed pairs
+  VPIP 99.0%  PFR 98.0%  AF n/a (288/0)  WTSD 100.0%
+  fallback 0.0% [0.0%, 1.0%] (0/397); parse status: ok 397; prompt tokens/decision 619; s/decision 15.48
+  memory: 20 rewrites (memory-v5); contradicted 3.4% [1.0%, 11.7%] (2/58); correct reads 94.7% [92.0%, 96.5%] (376/397)
+  lock-in: 0 of 9 reads held contrary counts (mean n/a hands over the ended ones; 0 censored, n/a hands so far); drops unlisted 1, duplicate 1, mismatch 0
+
+memory - plain (memory_calling_station - plain_calling_station), vs calling_station, 50 seed pairs
+  bb/100 difference -97.5 [-493.5, 298.5] (mean ± 1.96 SE); paired bootstrap [-505.0, 288.0], p = 0.613
+  exploit rate difference 66.9% -> 64.0%  -2.9% [-8.7%, +2.2%] (seed-pair bootstrap over 48 pairs), p = 0.285
+  habit metrics (secondary, descriptive; seed-pair bootstrap, p uncorrected):
+  bluff_rate         18.8% -> 20.8%  +2.0% [-0.3%, +5.0%]  p = 0.101
+  value_bet_rate     96.2% -> 98.1%  +1.9% [-2.6%, +6.7%]  p = 0.348
+-> results/poker_pilot_mac/pilot2/v3/compare_calling_station

@@ -1,0 +1,4 @@
+plain_maniac start HEAD a6f50d2b9597599efad9ba22f6631910300b5830 dirty:  ollama: ollama version is 0.40.19
+memory_maniac start HEAD c30b73e635677db45c54aa5270650088bb9ffc7d dirty:  ollama: ollama version is 0.40.19
+plain_control start HEAD 9ac3c78c6799eb02505150734677676de7455904 dirty:  ollama: ollama version is 0.40.19
+memory_control start HEAD 9ac3c78c6799eb02505150734677676de7455904 dirty:  ollama: ollama version is 0.40.19

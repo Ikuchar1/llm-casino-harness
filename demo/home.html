@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Beat the AI</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Home screen: pick a game. Each half is a dimmed table of that game; a tap anywhere on it opens the game. -->
+<div id="canvas" class="home" data-mode="home">
+  <div class="lamp"></div>
+
+  <a class="home-half" data-game="bj" href="index.html">
+    <div class="home-scene">
+      <div class="table"><div class="felt"></div></div>
+      <div class="home-cards bj">
+        <div class="card"><div class="in"><div class="face front red"><div class="cn tl">7<small>♦</small></div><div class="pip">♦</div><div class="cn br">7<small>♦</small></div></div><div class="face back"></div></div></div>
+        <div class="card down"><div class="in"><div class="face front"></div><div class="face back"></div></div></div>
+      </div>
+    </div>
+    <div class="home-lbl">
+      <span class="suit">♠</span>
+      <h2>Blackjack</h2>
+      <div class="sub">Hit, stand, double or split</div>
+      <span class="cta next">Tap to play</span>
+    </div>
+    <div class="home-line" data-board="api/board" data-plain="baseline" data-coached="full">Live board</div>
+  </a>
+
+  <a class="home-half" data-game="pk" href="poker.html">
+    <div class="home-scene">
+      <div class="table"><div class="felt"></div></div>
+      <div class="home-cards pk">
+        <div class="card down"><div class="in"><div class="face front"></div><div class="face back"></div></div></div>
+        <div class="card down"><div class="in"><div class="face front"></div><div class="face back"></div></div></div>
+      </div>
+    </div>
+    <div class="home-lbl">
+      <span class="suit">♥</span>
+      <h2>Poker</h2>
+      <div class="sub">Read the opponent: fold, call or raise</div>
+      <span class="cta next">Tap to play</span>
+    </div>
+    <div class="home-line" data-board="api/poker/board" data-plain="plain" data-coached="coached">Live board</div>
+  </a>
+
+  <div class="home-split"></div>
+  <div class="home-badge"><b>Beat</b> the AI</div>
+</div>
+<script src="home.js"></script>
+</body>
+</html>

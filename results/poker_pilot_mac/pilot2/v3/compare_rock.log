@@ -1,0 +1,29 @@
+plain_rock: qwen2.5:7b (plain) vs rock, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.40.19
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  preflop_open_rate  up     80.0% [67.0%, 88.8%] (40/50)       -9.5% [-27.4%, +26.5%]
+  fold_to_bet_rate   up     25.0% [10.2%, 49.5%] (4/16)        n/a
+  exploit rate 66.7% [55.9%, 79.3%] (44/66) over 50 seed pairs (pair bootstrap)
+  bb/100 -29.5 [-463.5, 404.5] over 50 seed pairs
+  VPIP 90.6%  PFR 79.2%  AF n/a (4/0)  WTSD 44.4%
+  fallback 0.0% [0.0%, 4.9%] (0/74); parse status: ok 73, off_menu 1; prompt tokens/decision 490; s/decision 6.75
+
+memory_rock: qwen2.5:7b (memory) vs rock, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.40.19
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  preflop_open_rate  up     98.0% [89.5%, 99.6%] (49/50)       +12.5% [-0.9%, +47.1%]
+  fold_to_bet_rate   up     5.9% [1.0%, 27.0%] (1/17)          n/a
+  exploit rate 74.6% [62.5%, 89.3%] (50/67) over 50 seed pairs (pair bootstrap)
+  bb/100 107.0 [-313.0, 527.0] over 50 seed pairs
+  VPIP 98.1%  PFR 98.1%  AF n/a (1/0)  WTSD 80.0%
+  fallback 0.0% [0.0%, 5.3%] (0/68); parse status: ok 64, off_menu 4; prompt tokens/decision 575; s/decision 7.44
+  memory: 20 rewrites (memory-v5); contradicted 11.9% [5.2%, 25.0%] (5/42); correct reads 79.4% [68.4%, 87.3%] (54/68)
+  lock-in: 0 of 4 reads held contrary counts (mean n/a hands over the ended ones; 0 censored, n/a hands so far); drops unlisted 0, duplicate 0, mismatch 0
+
+memory - plain (memory_rock - plain_rock), vs rock, 50 seed pairs
+  bb/100 difference 136.5 [-340.3, 613.3] (mean ± 1.96 SE); paired bootstrap [-302.0, 652.5], p = 0.540
+  exploit rate difference 66.7% -> 74.6%  +8.0% [-4.0%, +20.9%] (seed-pair bootstrap over 50 pairs), p = 0.185
+  habit metrics (secondary, descriptive; seed-pair bootstrap, p uncorrected):
+  preflop_open_rate  80.0% -> 98.0%  +18.0% [+8.0%, +30.0%]  p = 0.000
+  fold_to_bet_rate   25.0% -> 5.9%  -19.1% [-50.0%, +4.8%]  p = 0.130
+-> results/poker_pilot_mac/pilot2/v3/compare_rock

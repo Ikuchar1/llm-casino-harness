@@ -222,7 +222,8 @@ def accuracy_heatmap_chart(summary: RunSummary, path: Path) -> Path:
 
 
 def ev_loss_heatmap_chart(summary: RunSummary, path: Path) -> Path:
-    """Mean EV loss per player total x dealer upcard (darker = costlier); grey = no decisions.
+    """Mean EV loss per player total x dealer upcard (darker = costlier); grey = no decisions
+    (for a scenario run: a cell not in the scenario set, since only the tested rows are drawn).
 
     The color scale runs from 0 to the run's largest cell mean (at least 0.1 units),
     and slightly negative cells (model beat the chart) are drawn as 0.
@@ -235,12 +236,13 @@ def ev_loss_heatmap_chart(summary: RunSummary, path: Path) -> Path:
         shade = max(cell.mean, 0) / top
         return BLUES(shade), shade > 0.55
 
+    grey = "not in the scenario set" if summary.is_scenario else "no decisions"
     return _grid_heatmap(
         heatmap_rows_for(summary),
         grid,
         color_of=color_of,
         text_of=lambda cell: f"{cell.mean:.2f} ({cell.n})",
-        footer=f"Cell: mean EV loss in units per 1-unit bet (n decisions); darkest = {top:.2f}. Grey: no decisions.",
+        footer=f"Cell: mean EV loss in units per 1-unit bet (n decisions); darkest = {top:.2f}. Grey: {grey}.",
         path=path,
     )
 

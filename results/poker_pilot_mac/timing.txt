@@ -1,0 +1,5 @@
+plain_calling_station rc=0 wall=47978s
+memory_calling_station rc=0 wall=1040s
+plain_rock rc=0 wall=500s
+memory_rock rc=0 wall=744s
+DONE

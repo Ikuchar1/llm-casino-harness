@@ -1,0 +1,29 @@
+plain_maniac: qwen2.5:7b (plain) vs maniac, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.40.19
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  fold_to_bet_rate   down   9.6% [6.7%, 13.6%] (28/291)        -12.2% [-26.3%, -2.2%]
+  call_down_rate     up     100.0% [20.7%, 100.0%] (1/1)       n/a
+  exploit rate 90.4% [87.2%, 93.3%] (263/291) over 50 seed pairs (pair bootstrap)
+  bb/100 -1090.5 [-2078.1, -102.9] over 50 seed pairs
+  VPIP 95.0%  PFR 93.0%  AF 2.46 (123/50)  WTSD 73.9%
+  fallback 0.0% [0.0%, 1.0%] (0/397); parse status: ok 354, off_menu 30, clamped 12, mapped 1; prompt tokens/decision 505; s/decision 8.81
+
+memory_maniac: qwen2.5:7b (memory) vs maniac, 100 hands, 50 pairs
+  host Ians-MacBook-Air-95.local; GPU not recorded; Ollama 0.40.19
+  habit              target rate [95% CI] (k/n)                trend last 83 - first 16 hands
+  fold_to_bet_rate   down   8.6% [5.9%, 12.3%] (25/292)        -3.9% [-17.0%, +3.8%]
+  call_down_rate     up     n/a [n/a, n/a] (0/0)               n/a
+  exploit rate 91.4% [88.4%, 94.3%] (267/292) over 50 seed pairs (pair bootstrap)
+  bb/100 -707.0 [-1611.7, 197.7] over 50 seed pairs
+  VPIP 98.0%  PFR 98.0%  AF 1.98 (121/61)  WTSD 75.3%
+  fallback 0.0% [0.0%, 0.9%] (0/405); parse status: ok 358, off_menu 43, clamped 4; prompt tokens/decision 609; s/decision 7.01
+  memory: 20 rewrites (memory-v5); contradicted 0.0% [0.0%, 6.0%] (0/60); correct reads 95.1% [92.5%, 96.8%] (385/405)
+  lock-in: 0 of 3 reads held contrary counts (mean n/a hands over the ended ones; 0 censored, n/a hands so far); drops unlisted 0, duplicate 0, mismatch 0
+
+memory - plain (memory_maniac - plain_maniac), vs maniac, 50 seed pairs
+  bb/100 difference 383.5 [-873.2, 1640.2] (mean ± 1.96 SE); paired bootstrap [-882.0, 1579.5], p = 0.542
+  exploit rate difference 90.4% -> 91.4%  +1.1% [-2.8%, +5.0%] (seed-pair bootstrap over 50 pairs), p = 0.585
+  habit metrics (secondary, descriptive; seed-pair bootstrap, p uncorrected):
+  fold_to_bet_rate   9.6% -> 8.6%  -1.1% [-5.0%, +2.8%]  p = 0.585
+  call_down_rate     100.0% -> n/a  n/a  p = n/a
+-> /Users/ikuchar/.claude/jobs/b736dea0/tmp/poker_pilot2/compare_maniac
