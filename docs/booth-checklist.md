@@ -38,7 +38,8 @@ The operator run-of-show for the demo (blackjack and poker). Run everything from
 
 ## Recover
 
-- The page shows OFFLINE, "Live board offline" or "Connection lost": restart the server. The board survives a restart.
+- The page shows OFFLINE, "offline, this screen only" under the live board, or "Connection lost": restart the server. The board survives a restart.
+- A game left waiting on its Next button: nothing moves on by itself, so the page sits there until a tap. It goes back to attract on its own after 120 s with no input (30 s on the score or results screen).
 - Stuck in Presenter: press Shift+Alt+P.
 - Page stuck: reload (Cmd+R).
 - "Port 8000 is busy": an old server is still running. `lsof -ti :8000 -sTCP:LISTEN` prints its process id; stop it with `kill <pid>`.

@@ -166,23 +166,23 @@ Running a booth (keeping the laptop awake, Do Not Disturb, recovering from probl
 
 1. **Attract screen**: a demo hand deals and reveals on a loop under "Can you beat the AI? Tap to play". Any tap or key starts a game.
 2. **Play 3 deals**, picked at random from the 330 scenarios (avoiding the last game's deals). Buttons are Hit / Stand / Double / Split (keys H / S / D / P). The hand plays out, but **only your first decision is graded** against basic strategy, the same way the model was graded.
-3. **The reveal** runs by itself (about 6 s): the Plain AI's move flips over, then the Coached AI's, the basic-strategy move stamps in, and each gets ✓ or ✗. Both AIs then replay their recorded hands, the dealer finishes, and win/lose badges appear. A tap (or Space / Enter / →) speeds it up.
-4. **Next hand** starts by itself after 3 s (1.2 s if you sped up the reveal). After deal 3, **See the score** shows a tally that counts up with a verdict such as "You beat the AI!".
-5. **See every hand** (auto after 5 s) opens the results table: rows for You, Plain AI, Coached AI and basic strategy. Tap a row to read each AI's reasoning (with a "more" toggle), the Coached AI's first answer before its self-check, and the odds it was shown (e.g. "Odds it was shown: X% chance to bust"). An unreadable reply shows as "no move ✗".
-6. **Live board**, "Who plays it best?": visitor accuracy next to the Plain and Coached AI's accuracy *on the same hands visitors played*. It refreshes every 15 s; the header reads LIVE, or OFFLINE if the server can't be reached.
+3. **The reveal** runs by itself (about 6 s): the Plain AI's move flips over, then the Coached AI's, the basic-strategy move stamps in, and each gets ✓ or ✗. Both AIs then replay their recorded hands, the dealer finishes, and win/lose badges appear. A tap (or Space / Enter / →) speeds it up; no hint says so.
+4. **Next hand** waits for you: tap it (or anywhere, or Space / Enter / →). Nothing moves on by itself. After deal 3, **See the score** shows a tally that counts up with a verdict such as "You beat the AI!".
+5. **See every hand** (tap it) opens the results table: rows for You, Plain AI, Coached AI and basic strategy. Tap a row to read each AI's reasoning (with a "more" toggle), the Coached AI's first answer before its self-check, and the odds it was shown (e.g. "Odds it was shown: X% chance to bust"). An unreadable reply shows as "no move ✗".
+6. **Live board**, "Who plays it best?": visitor accuracy next to the Plain and Coached AI's accuracy *on the same hands visitors played*. On the attract screen it is a centred stack: the title, the three columns, and one line, "% of first moves that match the best move · N visitors" (plus "offline, this screen only" when the server can't be reached). With 0 visitors it shows only the title and "Be the first to play". It refreshes every 15 s; the header reads LIVE, or OFFLINE.
 
 ### Poker (`/poker.html`)
 
 1. **Attract screen**: a made-up hand deals over and over behind the headline. Any tap or key starts.
-2. **Play 3 spots**, one per leak bot (station, maniac, rock), in random order. A **spot** is one real decision the model faced in the experiment. You see your two cards, the board, the pot, a line like "You have: pair of eights · call costs 12", the **hand line** (the log of who did what on each street so far), and a **stat line** about the opponent from earlier hands (e.g. "This opponent has called 45 of the 45 bets it faced so far (100%)"). The bot's name is hidden. Buttons are Fold / Call (or Check) / Raise; Raise reads "Bet" when nothing is owed and "All-in" when it takes the whole stack.
+2. **Play 3 spots**, one per leak bot (station, maniac, rock), in random order. A **spot** is one real decision the model faced in the experiment. You see your two cards, the board, the pot, and a **stat line** about the opponent from earlier hands (e.g. "This opponent has called 45 of the 45 bets it faced so far (100%)"). The bot's name is hidden. The **hand line** (who did what on each street so far) sits in a side drawer, closed until you tap **Betting so far**. Buttons are Fold / Call (or Check) / Raise; Raise reads "Bet" when nothing is owed and "All-in" when it takes the whole stack.
 3. **The reveal**, in 4 steps about 1.3 s apart (a tap skips to the end):
    1. ✓ / ✗ for you and both AIs, the reason the right move is right, and each AI's exact move ("Raise pot (32)").
    2. The bot's cards flip and the rest of the board deals out.
    3. Each AI's chip result for that hand ("won 40 chips", "lost 12 chips").
-   4. The bot is named with its habit, and the Coached AI's box shows its notes on this opponent and its reasoning.
-4. **Next spot** advances after 9 s (5 s if you skipped the reveal). The countdown pauses while you read or scroll the Coached AI's box.
-5. **See the score** gives the tally and a verdict; **See every spot** (auto after 5 s) opens the results table: your move, each AI's move with ✓ / ✗, and the bot. Tap a row for the right play, the bot's habit, and both AIs' reasoning.
-6. **Live board**, "Who reads the opponent best?": right moves over the same spots, refreshed every 15 s.
+   4. The bot is named with its habit, and each AI's box shows one short line on why it chose its move. **Show reasoning** opens the full reply (for the Coached AI, its notes on this opponent first, then its reasoning and self-check reply).
+4. **Next spot** waits for you: tap it (or anywhere, or Space / Enter). Nothing moves on by itself, and no hint mentions the tap-to-skip.
+5. **See the score** gives the tally and a verdict; **See every spot** (tap it) opens the results table: your move, each AI's move with ✓ / ✗, and the bot. Tap a row for the right play, the bot's habit, and each AI's one-line why with its own **Show reasoning**.
+6. **Live board**, "Who reads the opponent best?": the same layout as blackjack's, with the line "% of spots read right · N visitors", refreshed every 15 s.
 
 A right move in poker is graded with the same exploit rules as the experiment (section 2), not by whether the hand won chips.
 
@@ -192,9 +192,8 @@ Each game falls back to **its own** attract screen, never to home:
 
 | Where | Back to attract after |
 | --- | --- |
-| Mid-hand or mid-spot (including a poker reveal) | 120 s with no input |
-| Blackjack results table | 15 s, then a 5 s ring on "Play again" (20 s total) |
-| Poker results table | 30 s |
+| Mid-hand or mid-spot (including a reveal, or a Next button left untapped) | 120 s with no input |
+| Results table or score tally (either game) | 30 s with no input |
 | Poker "Connection lost" screen | 4 s, or a tap |
 
 If the server has no data for a game, its page says "Blackjack is warming up" or "Poker is warming up" with a link home. The command that fixes it is printed only in the browser console.
@@ -206,7 +205,7 @@ For walking an audience through chosen hands. Nothing played in presenter mode i
 | | Blackjack | Poker |
 | --- | --- | --- |
 | Open | `index.html#presenter`, Shift+Alt+P, or the settings switch | `poker.html#presenter`, Shift+Alt+P, or the settings switch |
-| What you play | Pick any deal from a search box or a strategy-chart grid (or Random); "Next deal" reopens the picker; "See results" ends the run. Escape reopens the picker | The 15 presenter picks (5 per bot) from [docs/poker-presenter-picks.md](docs/poker-presenter-picks.md), in order. The header reads "Presenter · Pick N of 15". No countdowns: tap **Next pick** |
+| What you play | Pick any deal from a search box or a strategy-chart grid (or Random); "Next deal" reopens the picker; "See results" ends the run. Escape reopens the picker | The 15 presenter picks (5 per bot) from [docs/poker-presenter-picks.md](docs/poker-presenter-picks.md), in order. The header reads "Presenter · Pick N of 15". Tap **Next pick** to move on |
 | At the end | Results table with "Back to presenter" | Score and results table with **Start over** (from pick 1) and **Exit presenter** |
 | Exit | The exit button, Shift+Alt+P again, or the switch | **Exit presenter**, Shift+Alt+P again, or the switch |
 
