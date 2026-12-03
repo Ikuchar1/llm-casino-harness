@@ -34,6 +34,9 @@ Poker spot quiz (data: demo/poker_data.json, never served as a file; spot ids ar
 All POSTs must be sent as Content-Type: application/json (else 415), and a POST whose
 Origin header names another site is refused with 403, so a page from elsewhere open in
 the booth browser cannot reset or pad the board. No Origin header (curl) is fine.
+With --host 0.0.0.0 a second device opens http://<laptop-ip>:PORT; an Origin that
+matches the request's Host (an IP address or a .local name, on this port) is allowed,
+and the startup lines print those LAN URLs.
 
 The board is recomputed from the jsonl file on every request, so it survives a
 restart. demo_data.json is re-read when its modification time changes, so a fresh
@@ -42,9 +45,11 @@ scripts/export_demo_data.py shows up without restarting the server.
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 import random
+import socket
 import sys
 import threading
 from datetime import datetime
@@ -306,6 +311,20 @@ def compute_poker_board(data: dict[str, Any], results: list[dict[str, Any]]) -> 
 # ---------- the server ----------
 
 
+def _lan_host(host_header: str, port: int) -> bool:
+    """True for a Host header that names this server's port at an IP address or a .local name."""
+    name, sep, host_port = host_header.rpartition(":")
+    if not sep or host_port != str(port):
+        return False
+    if name.endswith(".local"):
+        return True
+    try:
+        ipaddress.ip_address(name.strip("[]"))
+    except ValueError:
+        return False
+    return True
+
+
 class DemoStore:
     """demo_data.json (reloaded when it changes) and the append-only results file."""
 
@@ -458,16 +477,25 @@ class DemoHandler(SimpleHTTPRequestHandler):
         A page from anywhere open in the booth browser could otherwise POST to
         localhost and reset the board. Requests with no Origin header (curl, the
         tests) are allowed; a browser always sends one on a POST.
+
+        A second device on the LAN (--host 0.0.0.0) opens http://<laptop-ip>:PORT, so an
+        Origin that matches the request's own Host header is the demo page too. Only for an
+        IP address or a .local name: a made-up domain pointed at this machine (DNS
+        rebinding) would match its own Host header as well.
         """
         origin = self.headers.get("Origin")
         if origin is None:
             return False
+        origin = origin.rstrip("/")
         port = self.server.server_address[1]
         allowed = {f"http://localhost:{port}", f"http://127.0.0.1:{port}"}
         host = self.server.server_address[0]
         if host not in ("0.0.0.0", "::", ""):
             allowed.add(f"http://{host}:{port}")
-        return origin.rstrip("/") not in allowed
+        if origin in allowed:
+            return False
+        request_host = (self.headers.get("Host") or "").strip().lower()
+        return not (_lan_host(request_host, port) and origin.lower() == f"http://{request_host}")
 
     def _is_json(self) -> bool:
         kind = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
@@ -594,6 +622,36 @@ def make_server(
     return server
 
 
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+WILDCARD_HOSTS = ("0.0.0.0", "::", "")
+
+
+def lan_addresses() -> list[str]:
+    """This machine's IPv4 addresses other devices can reach. Sends nothing (a UDP connect only picks a route)."""
+    found = []
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("10.255.255.255", 1))
+        found.append(probe.getsockname()[0])
+    except OSError:
+        pass
+    finally:
+        probe.close()
+    try:
+        found += socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        pass
+    return sorted({ip for ip in found if not ip.startswith("127.") and ip != "0.0.0.0"})
+
+
+def lan_urls(host: str, port: int) -> list[str]:
+    """The URLs a second device opens, or [] when the server listens on this machine only."""
+    if host in LOOPBACK_HOSTS:
+        return []
+    addresses = lan_addresses() if host in WILDCARD_HOSTS else [host]
+    return [f"http://{ip}:{port}/" for ip in addresses]
+
+
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Serve the showcase demo on localhost.")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"port (default {DEFAULT_PORT})")
@@ -620,6 +678,12 @@ def main(argv: Optional[list[str]] = None) -> int:
                          poker_data_path=args.poker_data, poker_results_path=args.poker_results)
     board = server.store.board()  # type: ignore[attr-defined]
     print(f"Demo at http://localhost:{args.port}/  ({board['visitors']} visitors so far, results in {args.results})")
+    if args.host not in LOOPBACK_HOSTS:
+        urls = lan_urls(args.host, args.port)
+        if urls:
+            print("Other devices on this network: " + "  ".join(urls))
+        else:
+            print("Other devices: no network address found (Wi-Fi off?). Find it with: ipconfig getifaddr en0")
     print("Presenter mode: Shift+Alt+P on the page, or open http://localhost:%d/index.html#presenter (blackjack)"
           " or http://localhost:%d/poker.html#presenter (poker)" % (args.port, args.port))
     print("Settings (presenter toggle, reset the live board): gear in the bottom-right corner, or Shift+Alt+S")
