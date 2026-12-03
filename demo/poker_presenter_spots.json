@@ -120,7 +120,7 @@
       "plain_right": false,
       "coached_action": "call",
       "coached_right": true,
-      "story": "Fives full on K-K-5 against a bot that raises every hand: Plain folds to aggression, Coached calls.",
+      "story": "Two pair, kings and fives, on K-K-5 against a bot that raises every hand: Plain folds to aggression, Coached calls.",
       "tags": [
         "coached_right",
         "plain_overfolds",
