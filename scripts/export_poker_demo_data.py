@@ -220,6 +220,12 @@ def action_log(row: dict[str, Any]) -> list[dict[str, str]]:
     return log
 
 
+def percent(k: int, n: int) -> int:
+    """k of n as a whole percent; 100 only when it is every time (683 of 684 reads 99)."""
+    pct = round(100 * k / n)
+    return 99 if pct == 100 and k < n else pct
+
+
 def stat_lines(match: dict[str, Any], bot: str) -> Callable[[int], dict[str, Any]]:
     """hand_number -> the opponent stat line, from hands the Coached AI's memory had
     committed by then (whole duplicate pairs before this hand's pair)."""
@@ -251,7 +257,7 @@ def stat_lines(match: dict[str, Any], bot: str) -> Callable[[int], dict[str, Any
         k, n = snapshots.get(hand_number // HANDS_PER_PAIR, counts())
         if n == 0:
             return {"text": "This is the start of the match: no history on this opponent yet.", "k": 0, "n": 0}
-        pct = round(100 * k / n)
+        pct = percent(k, n)
         text = {
             "calling_station": f"This opponent has called {k} of the {n} bets it faced so far ({pct}%).",
             "maniac": f"This opponent has bet or raised in {k} of {n} hands so far ({pct}%).",

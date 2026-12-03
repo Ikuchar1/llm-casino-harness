@@ -335,6 +335,24 @@ def test_stat_line_targets_each_bots_habit(runs, bot, words):
     assert line["n"] > 0 and 0 <= line["k"] <= line["n"]
 
 
+@pytest.mark.parametrize("k, n, shown", [
+    (683, 684, 99),   # rounds to 100, but it is not every time
+    (684, 684, 100),
+    (8, 8, 100),
+    (1, 2, 50),
+    (2, 3, 67),
+    (0, 5, 0),
+])
+def test_stat_percent_says_100_only_when_it_is_every_time(k, n, shown):
+    assert export.percent(k, n) == shown
+
+
+def test_stat_line_shows_the_capped_percent(runs, monkeypatch):
+    monkeypatch.setattr(export, "percent", lambda k, n: 42)
+    line = export.stat_lines(export.read_match(runs / "tools_memory" / "maniac"), "maniac")(6)
+    assert line["text"].endswith("(42%).")
+
+
 # ---------- runout ----------
 
 
