@@ -19,8 +19,9 @@ The operator run-of-show for the demo (blackjack and poker). Run everything from
 ## Presenter
 
 - Open `http://localhost:8000/index.html#presenter` (blackjack) or `http://localhost:8000/poker.html#presenter` (poker), or press Shift+Alt+P on a game page.
-- Or press and hold the faint gear in the bottom-right corner for about 1.5 seconds and flip the Presenter switch. A tap does nothing.
-- Presenter mode never times out. Exit it afterwards: the Exit presenter button, or Shift+Alt+P.
+- Or press and hold the faint gear in the bottom-right corner for about 1.5 seconds (a finger tap does nothing; a mouse click opens it) and flip the Presenter switch.
+- Opened by `#presenter` or Shift+Alt+P, presenter mode never times out. Opened from the gear switch, it idles back to attract like a visitor game.
+- Exit it afterwards: the Exit presenter button, or Shift+Alt+P.
 
 ## Reset the live board
 
