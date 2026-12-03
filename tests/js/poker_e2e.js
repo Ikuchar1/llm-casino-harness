@@ -273,6 +273,17 @@ async function readCoached(page, where) {
   check(look.overflows, `${where}: the longest Coached text does not overflow its box, so the scroll cue is untested`);
   const cue = page.locator("#coachedWhy .pk-more");
   check((await cue.count()) === 1 && (await cue.isVisible()) && (await cue.evaluate((e) => getComputedStyle(e).opacity)) !== "0", `${where}: no "scroll for more" cue on an overflowing Coached box`);
+  // the Coached panel stops above the rail: its bottom edge, at its middle, is inside the felt's curve
+  const fit = await page.evaluate(() => {
+    const f = document.querySelector(".felt").getBoundingClientRect(), s = document.querySelector('.pk-seat[data-seat="coached"]').getBoundingClientRect();
+    const rx = f.width / 2, ry = f.height * 0.74, ex = f.left + rx, ey = f.bottom - ry;
+    const x = s.left + s.width / 2, y = s.bottom;
+    return y <= ey ? 0 : ((x - ex) / rx) ** 2 + ((y - ey) / ry) ** 2;
+  });
+  check(fit <= 1, `${where}: the Coached panel runs past the table rail (${fit.toFixed(2)} of the felt curve)`);
+  // the cue's background is solid where its words sit, so no text shows through it
+  const last = await cue.evaluate((e) => { const m = getComputedStyle(e).backgroundImage.match(/rgba?\([^)]*\)/g); return m ? m[m.length - 1] : ""; });
+  check(/^rgb\(/.test(last) || /,\s*1\)$/.test(last), `${where}: the "scroll for more" cue ends in a see-through background (${last})`);
   // the pointer over the box holds the Next-spot countdown, and a tap in the box does not move on
   await why.hover();
   await wait(10500);

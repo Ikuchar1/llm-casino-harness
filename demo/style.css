@@ -558,11 +558,14 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-chips.won{background:#138a5f}.pk-chips.lost{background:#a3262e}.pk-chips.even{background:#6d6b66}
 /* the Coached AI's notes and reasoning: 24px text (16px on a 1280x720 screen), scrolls, with a cue while more is below */
 .pk-why{display:none;position:relative;width:100%;background:rgba(0,0,0,.3);border-left:5px solid var(--c);border-radius:12px;overflow:hidden}
-.pk-why.on{display:block}
+.pk-why.on{display:flex;flex-direction:column;min-height:0}
+/* the Coached panel stops above the rail where the felt curves (its bottom at most y 686); the box inside scrolls */
+.pk-seat[data-seat="coached"]{max-height:570px}
+.pk-why-in{min-height:0;flex:0 1 auto}
 .pk-why-in{display:grid;grid-template-columns:1fr;gap:10px;max-height:540px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(243,217,143,.45) transparent;
   padding:12px 16px 14px;font:24px/1.35 var(--sans);color:#ece6d6}
 .pk-more{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 10px;text-align:center;font:700 24px/1 var(--sans);color:var(--gold-2);pointer-events:none;
-  background:linear-gradient(to bottom,transparent,rgba(12,10,6,.95) 55%);opacity:0;transition:opacity .3s}
+  background:linear-gradient(to bottom,rgba(12,10,6,0),rgb(12,10,6) 55%);opacity:0;transition:opacity .3s}
 .pk-why.more .pk-more,.whybox.over .pk-more{opacity:1}
 .whybox{position:relative;min-width:0;border-radius:12px;overflow:hidden}
 .pk-more::after{content:" ▾"}
