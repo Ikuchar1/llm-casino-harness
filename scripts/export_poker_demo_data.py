@@ -293,6 +293,54 @@ def strip_action_line(text: Optional[str]) -> str:
     return clean.strip()
 
 
+WHY_MAX = 110  # the reveal's one-line "why" stays this short
+# "Given ..., raising would ...": the clause after "Given ..." is the reply's point
+MAIN_CLAUSE = re.compile(r",\s+((?:it|I|we|you|your|they|this|there|my|an?|the best|raising|calling|checking|folding|betting|going|making|"
+                         r"continuing|playing|staying|applying|putting|taking|being)\b[\s\S]*)$", re.IGNORECASE)
+# the model is told "you"; under its seat the line reads about "it"
+THIRD_PERSON = [
+    (r"\byou're\b", "it's"), (r"\byou've\b", "it has"), (r"\byou'll\b", "it'll"), (r"\byou'd\b", "it'd"),
+    (r"\byourself\b", "itself"), (r"\byours?\b", "its"),
+    (r"\b(?:you|I) (still|also|now|only|already|just|really|clearly|probably|likely|currently) (have|are|am)\b",
+     lambda m: f"it {m.group(1)} {'has' if m.group(2).lower() == 'have' else 'is'}"),
+    (r"\b(?:you are|I am)\b", "it is"), (r"\b(?:you were|I was)\b", "it was"), (r"\b(?:you|I) have\b", "it has"),
+    (r"\bI'm\b", "it's"), (r"\bI've\b", "it has"), (r"\bI'll\b", "it'll"), (r"\bI'd\b", "it'd"), (r"\bmy\b", "its"),
+    (r"\byou do not\b", "it does not"), (r"\byou don't\b", "it doesn't"), (r"\byou do\b", "it does"),
+    (r"\byou (hold|need|want|face|get|make|hit|see|call|raise|check|fold|bet|keep|lose|win|risk|stay|put|play|"
+     r"improve|continue|apply|take|give|own|know|think|act|miss|catch|land|believe|lead|control)\b", r"it \1s"),
+    (r"\b(?:you|I)\b", "it"),
+]
+
+
+def why_line(reasoning: Optional[str]) -> str:
+    """One short sentence of why, for the reveal: the first sentence of the reply, its main
+    clause when it opens with "Given ...", in the third person, cut to WHY_MAX characters."""
+    text = " ".join((reasoning or "").split())
+    if not text:
+        return ""
+    first = re.match(r"[\s\S]*?[.!?](?=\s|$)", text)
+    line = (first.group(0) if first else text).strip()
+    if line.lower().startswith("given"):
+        main = MAIN_CLAUSE.search(line)
+        if main:
+            line = main.group(1)
+    for pattern, repl in THIRD_PERSON:
+        line = re.sub(pattern, lambda m, r=repl: _same_case(m.group(0), r(m) if callable(r) else m.expand(r)),
+                      line, flags=re.IGNORECASE)
+    line = line[0].upper() + line[1:]
+    if line[-1] not in ".!?":
+        line += "."
+    if len(line) > WHY_MAX:
+        cut = line.rfind(" ", 0, WHY_MAX)
+        line = line[:cut if cut > 40 else WHY_MAX].rstrip(" ,;:.-") + "…"
+    return line
+
+
+def _same_case(found: str, repl: str) -> str:
+    """Keeps a capital (a sentence start), but not the one every "I" has."""
+    return repl[0].upper() + repl[1:] if found[0].isupper() and not re.match(r"I\b", found) else repl.lower()
+
+
 def seat_entry(row: dict[str, Any], right: bool, hand: dict[str, Any], match: dict[str, Any],
                coached: bool) -> dict[str, Any]:
     no_move = bool(row.get("fallback")) or row.get("parse_status") in NO_MOVE_STATUSES
@@ -306,6 +354,7 @@ def seat_entry(row: dict[str, Any], right: bool, hand: dict[str, Any], match: di
         "parse_status": row.get("parse_status"),
         "reasoning": strip_action_line(row.get("raw_response")),  # the first reply
         "recheck": strip_action_line(check["second_raw"]) if check.get("second_raw") else None,
+        "why": why_line(strip_action_line(row.get("raw_response"))),
         "chips": hand["chip_delta"]["model"],
     }
     if coached:
