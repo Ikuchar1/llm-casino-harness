@@ -7,12 +7,12 @@ in the worktree root, then rerun `scripts/headline.py --out results/headline`.
 
 ## Blackjack (source: `results/blackjack/`, label v3)
 
-- 24 runs, 0 missing, 0 invalid replies.
+- 24 runs, 0 missing, 0 invalid first decisions (the 7b natural baseline has 6/1,240 invalid across all decisions).
 - qwen2.5:14b with Prob+Strat+Self is the best setup: **73.8% natural / 73.0% scenario**
   correct, against a baseline of 53.2% / 57.6%.
 - 14b Strat alone: +18.5 pp on natural hands.
 - 7b Prob: +11.9 pp on natural hands. No 7b config is significant on scenarios.
-- 14b Prob cuts the share of natural hands landing in uncovered cells from 55% to 33%.
+- 14b Prob lowers *accuracy on uncovered cells* (natural) from 55.1% to 33.1%; the prob tool hurts uncovered cells in every config that includes it.
 - Self-check with the 14b on P+S fixed 84 decisions and broke 21.
 
 ## Poker: exploit rate, memory vs no memory (source: `results/headline/headline.md`)
@@ -29,8 +29,7 @@ with the Holm-corrected p-value. Holm is a correction for testing three bots at 
 
 **Takeaways**
 
-1. Memory reliably helps against the **rock** in all four comparisons. The gain is
-   about twice as large for the 14b as for the 7b.
+1. Memory raises **exploit rate** against the **rock** in all four comparisons (in chips it does not: 7b tools→tools+memory loses −95.45 bb/100, p 0.0004). The gain is preflop opens; fold-to-bet vs the rock moved the wrong way in all four. Larger for the 14b.
 2. Memory does not help in general. Against the maniac, the 14b gets *worse* with memory.
    Against the calling station, the effect is negative or null.
 3. The notes are almost always right: they read the bot's habit correctly 97–99% of
@@ -55,6 +54,6 @@ bb/100 means big blinds won per 100 hands.
 | 14b | tools_memory | +427 | +377 | +44 | −415 |
 
 - The control bot (no habit to exploit) beats every setup.
-- Tools help more than memory at both model sizes. 14b tools_memory is the only setup
-  that wins against all three habit bots.
+- In bb/100 point estimates, tools help more than memory (no paired plain-vs-tools test was run). In exploit rate, tools *lower* it vs the maniac at both sizes.
+- 14b tools and 14b tools_memory both have positive point estimates vs all three habit bots; 14b tools_memory vs rock has CI [−0.77, 88.97], which includes 0.
 - Fallback (unparseable reply) rates are ≤0.1% in every run.
