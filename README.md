@@ -135,10 +135,10 @@ Experiment results only, from [docs/results-summary.md](docs/results-summary.md)
 
 ## 5. Starting the UI
 
-The demo lives on the `worktree-ablation-phase` branch until it is merged (`main` has no `demo/` folder yet).
+The demo is on `main`.
 
 ```
-git clone -b worktree-ablation-phase https://github.com/Ikuchar1/llm-casino-harness.git
+git clone https://github.com/Ikuchar1/llm-casino-harness.git
 cd llm-casino-harness
 python3 scripts/demo_server.py
 ```
