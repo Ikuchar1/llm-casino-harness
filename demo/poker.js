@@ -441,7 +441,10 @@
     var list = words.length > 1 ? words.slice(0, -1).join(", ") + " or " + words[words.length - 1] : words[0] || "";
     return list.charAt(0).toUpperCase() + list.slice(1) + " against this opponent";
   }
-  function chipsText(n) { return n > 0 ? "won " + n + " chips" : n < 0 ? "lost " + -n + " chips" : "broke even"; }
+  function chipsText(n) {
+    var unit = Math.abs(n) === 1 ? " chip" : " chips";
+    return n > 0 ? "won " + n + unit : n < 0 ? "lost " + -n + unit : "broke even";
+  }
   /** The Coached AI's box at the last reveal step: its notes on this opponent, then its reasoning. */
   function coachedNotes(e) {
     var html = "";
@@ -916,5 +919,5 @@
   setInterval(fetchBoard, BOARD_POLL_MS);
 
   // for the end-to-end check
-  window.__poker = { state: state, startQuiz: startQuiz, handName: handName, get gen() { return gen; } };
+  window.__poker = { state: state, startQuiz: startQuiz, handName: handName, chipsText: chipsText, get gen() { return gen; } };
 })();

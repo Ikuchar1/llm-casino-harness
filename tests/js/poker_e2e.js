@@ -209,7 +209,7 @@ async function afterAnswer(page, spot, button, where, reveals, k) {
   // step 3: a chip result for each AI, none for the visitor
   for (const seat of ["plain", "coached"]) {
     const n = spot.seats[seat].chips, txt = (await page.locator(`.pk-seat[data-seat="${seat}"] .pk-chips.on`).textContent()).trim();
-    const want = n > 0 ? `won ${n} chips` : n < 0 ? `lost ${-n} chips` : "broke even";
+    const unit = Math.abs(n) === 1 ? "chip" : "chips", want = n > 0 ? `won ${n} ${unit}` : n < 0 ? `lost ${-n} ${unit}` : "broke even";
     check(txt === want, `${where}: ${seat} chip result reads "${txt}", expected "${want}"`);
   }
   check(!/won|lost|broke even/.test(await page.locator("#you").textContent()), `${where}: the visitor got a chip result`);
@@ -716,6 +716,9 @@ async function handChecks(browser, port, tag, w, h) {
   ];
   const got = await page.evaluate((cs) => cs.map(([hole, board]) => window.__poker.handName(hole, board)), cases);
   cases.forEach(([hole, board, want], i) => check(got[i] === want, `${where}: ${hole} on [${board}] reads "${got[i]}", expected "${want}"`));
+  // chip results: "1 chip", never "1 chips"
+  const chips = await page.evaluate(() => [1, -1, 108, -200, 0].map((n) => window.__poker.chipsText(n)));
+  check(chips.join("|") === "won 1 chip|lost 1 chip|won 108 chips|lost 200 chips|broke even", `${where}: chip results read ${JSON.stringify(chips)}`);
   await page.close();
 }
 
