@@ -41,6 +41,7 @@ const OUT = opt("--out", fs.mkdtempSync(path.join(os.tmpdir(), "demo-e2e-")));
 const PY = opt("--python", [path.join(ROOT, ".venv", "bin", "python"), path.join(ROOT, "..", "..", "..", ".venv", "bin", "python")]
   .find((p) => fs.existsSync(p)) || "python3");
 const SIZES = opt("--sizes", "1280x720,1920x1080,2560x1440").split(",").map((s) => s.split("x").map(Number));
+const ONLY = opt("--only", "");   // "gear": just the kiosk gear checks
 fs.mkdirSync(OUT, { recursive: true });
 
 function freePort() {
@@ -417,12 +418,73 @@ async function copyFits(page, tag, where) {
 
 async function board(port) { return (await fetch(`http://127.0.0.1:${port}/api/board`)).json(); }
 
+// A finger on the gear: touchStart, hold for holdMs, touchEnd (CDP, so it is a real touch).
+async function gearTouch(page, holdMs) {
+  const cdp = await page.context().newCDPSession(page);
+  const b = await page.locator("#gearBtn").boundingBox();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+  await wait(holdMs);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+// Kiosk gear: a tap by a visitor's finger opens nothing; the operator holds it for 1.5s.
+// Presenter mode turned on from the gear's switch is not left on: it idles back to attract.
+async function gearKioskCheck(browser, port, w, h, tag) {
+  let where = `${tag} gear by touch`;
+  let page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true });
+  page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+  await page.goto(`http://127.0.0.1:${port}/index.html`);
+  await page.waitForSelector("#attract:not(.hide)");
+  await wait(800);
+  await gearTouch(page, 100);
+  await wait(400);
+  if (await page.locator("#settings.on").count()) problems.push(`${where}: a tap on the gear opened the settings`);
+  if ((await page.evaluate(() => window.__demo.state.mode)) !== "attract") problems.push(`${where}: a tap on the gear left attract`);
+  await gearTouch(page, 1700);
+  await wait(400);
+  if (!(await page.locator("#settings.on").isVisible())) problems.push(`${where}: holding the gear for 1.7s did not open the settings`);
+  await page.close();
+
+  where = `${tag} gear presenter idle`;
+  page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+  await page.clock.install();
+  await page.goto(`http://127.0.0.1:${port}/index.html`);
+  await page.waitForSelector("#attract:not(.hide)");
+  await page.locator("#gearBtn").click();
+  await page.waitForSelector("#settings.on");
+  await page.locator("#presSwitch").click();
+  await page.waitForFunction(() => window.__demo.state.presenter && document.querySelector("#panel.on"), null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: the switch did not start presenter mode`));
+  await page.clock.runFor(121000);
+  await wait(300);
+  const st = await page.evaluate(() => ({ mode: window.__demo.state.mode, presenter: window.__demo.state.presenter }));
+  if (st.mode !== "attract" || st.presenter) problems.push(`${where}: 121s left alone went to ${JSON.stringify(st)}`);
+  await page.close();
+
+  // presenter mode from #presenter stays on
+  where = `${tag} hash presenter stays`;
+  page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+  await page.clock.install();
+  await page.goto(`http://127.0.0.1:${port}/index.html#presenter`);
+  await page.waitForFunction(() => window.__demo.state.presenter, null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: #presenter did not start presenter mode`));
+  await page.clock.runFor(150000);
+  await wait(300);
+  if (!(await page.evaluate(() => window.__demo.state.presenter))) problems.push(`${where}: #presenter mode idled out`);
+  await page.close();
+}
+
 async function run() {
   const { proc, port } = await startServer();
   const browser = await playwright.chromium.launch({ channel: "chrome", headless: true });
   try {
     for (const [w, h] of SIZES) {
       const tag = `${w}x${h}`;
+      if (tag === `${SIZES[0][0]}x${SIZES[0][1]}`) await gearKioskCheck(browser, port, w, h, tag);
+      if (ONLY === "gear") continue;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       page.on("pageerror", (e) => problems.push(`${tag} pageerror: ${e.message}`));
       page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text()}`); });

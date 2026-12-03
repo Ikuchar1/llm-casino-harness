@@ -36,6 +36,7 @@
   var state = {
     mode: "loading",       // loading | attract | play | reveal | tally | results | empty
     presenter: false,
+    presenterIdles: false,  // presenter turned on from the gear switch: idles back to attract
     session: [],           // presenter: [{s, action, payout}]
     game: [],              // visitor: same shape
     lastGameIds: [],
@@ -959,7 +960,7 @@
   async function startAttract() {
     if (!READY.length) return showEmpty();
     var g = newFlow();
-    setMode("attract"); state.presenter = false;
+    setMode("attract"); state.presenter = false; state.presenterIdles = false;
     setPresenterUi(false); closePanel();
     leaveOverlays(); hideCtas(); setChips(null);
     $("#attract").classList.remove("hide");
@@ -985,10 +986,12 @@
     $("#presTag").classList.toggle("hide", !on);
     $("#presSwitch").setAttribute("aria-checked", on ? "true" : "false");
   }
-  async function enterPresenter() {
+  /** viaSwitch: turned on from the gear's switch, so it idles back to attract like a
+   *  visitor game (a kiosk visitor must not be left in it); #presenter / Shift+Alt+P do not. */
+  async function enterPresenter(viaSwitch) {
     if (!DATA) return;
     var g = newFlow();
-    state.presenter = true; setMode("play"); state.session = [];
+    state.presenter = true; state.presenterIdles = !!viaSwitch; setMode("play"); state.session = [];
     setPresenterUi(true);
     leaveOverlays(); hideCtas(); setChips(null);
     try { await clearTable(g); } catch (e) { swallow(e); }
@@ -1167,11 +1170,26 @@
       return "Board reset on this screen (no server).";
     });
   }
-  $("#gearBtn").addEventListener("click", function (e) { e.stopPropagation(); if (settingsOpen()) closeSettings(); else openSettings(); });
+  // kiosk: a mouse click opens it; a finger must hold it for GEAR_HOLD_MS (a visitor's tap does nothing)
+  var GEAR_HOLD_MS = 1500, gearTimer = 0, gearPointer = "";
+  var gear = $("#gearBtn");
+  gear.addEventListener("pointerdown", function (e) {
+    gearPointer = e.pointerType;
+    clearTimeout(gearTimer);
+    if (e.pointerType !== "mouse") gearTimer = setTimeout(openSettings, GEAR_HOLD_MS);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { gear.addEventListener(t, function () { clearTimeout(gearTimer); }); });
+  gear.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var touched = gearPointer && gearPointer !== "mouse";
+    gearPointer = "";
+    if (touched) return;
+    if (settingsOpen()) closeSettings(); else openSettings();
+  });
   $("#settingsCatch").addEventListener("click", function (e) { e.stopPropagation(); closeSettings(); });
   $("#settings").addEventListener("click", function (e) { e.stopPropagation(); });
   // close the popup first: left open it would sit over the presenter panel
-  $("#presSwitch").addEventListener("click", function () { closeSettings(); if (state.presenter) exitPresenter(); else enterPresenter(); });
+  $("#presSwitch").addEventListener("click", function () { closeSettings(); if (state.presenter) exitPresenter(); else enterPresenter(true); });
   $("#resetBtn").addEventListener("click", resetClicked);
   // runs before the page's own keys: Shift+Alt+S toggles the popup; while it is open,
   // Escape closes it, and keys aimed at the popup (focus inside it, or on nothing) stay
@@ -1230,7 +1248,7 @@
   });
 
   setInterval(function () {
-    if (state.presenter || state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
+    if ((state.presenter && !state.presenterIdles) || state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
     var limit = state.mode === "play" ? IDLE_GAME_MS : IDLE_MS;
     if (Date.now() - state.lastInput > limit) startAttract();
   }, 1000);
