@@ -225,8 +225,14 @@ __marimo__/
 # Run outputs (logs, charts) from experiment runs
 runs/
 
-# Generated ablation report (scripts/ablation_report.py --out results/)
-/results/
+# Generated ablation report (scripts/ablation_report.py --out results/).
+# The final report outputs (tables, charts, summaries) are committed so the
+# team can read them; raw poker matches (results/poker_runs/) and older runs stay local.
+/results/*
+!/results/blackjack/
+!/results/headline/
+!/results/poker/
+!/results/poker_qwen2.5-14b/
 
 # Showcase demo: visitor answers written by scripts/demo_server.py, and the
 # visitor_results.<stamp>.jsonl archives its board reset leaves

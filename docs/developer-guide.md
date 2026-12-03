@@ -127,7 +127,7 @@ Headline numbers and charts, read from the blackjack report and the poker output
 | Headline numbers | `results/headline/`: `headline.md`, `headline.json`, `blackjack_ev_loss.png/.pdf`, `poker_exploit_diff.png/.pdf` |
 | SLURM logs | repo root: `bj_full.<jobid>.out`, `bj_smoke_cfg.<jobid>.out`, `poker_run.<jobid>.out`, `ollama_serve.<jobid>.log` |
 
-`runs/` and `results/` are git-ignored. Without `--out`, run scripts write to `runs/<run_id>` (poker: `runs/poker_<...>`).
+`runs/` is git-ignored. In `results/`, the four report folders (`blackjack/`, `headline/`, `poker/`, `poker_qwen2.5-14b/`) are committed; everything else there, including `poker_runs/`, is git-ignored. Without `--out`, run scripts write to `runs/<run_id>` (poker: `runs/poker_<...>`).
 
 ## Demo internals
 
