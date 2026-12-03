@@ -136,3 +136,19 @@ def test_startup_line_names_no_lan_address_when_serving_this_machine_only(tmp_pa
     monkeypatch.setattr(server_mod, "lan_addresses", lambda: ["10.1.75.111"])
     assert run_main(tmp_path, monkeypatch) == 0
     assert "10.1.75.111" not in capsys.readouterr().out
+
+
+def test_a_busy_port_says_so_in_one_line_and_exits_non_zero(tmp_path, monkeypatch, capsys):
+    busy = server_mod.make_server("127.0.0.1", 0, tmp_path / "d.json", tmp_path / "r.jsonl")
+    port = busy.server_address[1]
+    try:
+        data_path = tmp_path / "demo_data.json"
+        data_path.write_text(json.dumps(BOARD_DATA))
+        code = server_mod.main(["--port", str(port), "--data", str(data_path), "--results", str(tmp_path / "r.jsonl"),
+                                "--poker-data", str(tmp_path / "missing.json")])
+    finally:
+        busy.server_close()
+    err = capsys.readouterr().err
+    assert code != 0
+    assert f"Port {port} is busy — another demo server running? Find it with: lsof -ti :{port}" in err
+    assert "Traceback" not in err

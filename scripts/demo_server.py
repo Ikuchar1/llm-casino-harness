@@ -44,6 +44,7 @@ scripts/export_demo_data.py shows up without restarting the server.
 """
 
 import argparse
+import errno
 import hashlib
 import ipaddress
 import json
@@ -680,8 +681,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.poker_data.exists():
         print(f"WARNING: {args.poker_data} not found, so the poker endpoints answer 503. "
               "Run scripts/export_poker_demo_data.py.", file=sys.stderr)
-    server = make_server(args.host, args.port, args.data, args.results,
-                         poker_data_path=args.poker_data, poker_results_path=args.poker_results)
+    try:
+        server = make_server(args.host, args.port, args.data, args.results,
+                             poker_data_path=args.poker_data, poker_results_path=args.poker_results)
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        print(f"Port {args.port} is busy — another demo server running? Find it with: lsof -ti :{args.port}",
+              file=sys.stderr)
+        return 1
     board = server.store.board()  # type: ignore[attr-defined]
     print(f"Demo at http://localhost:{args.port}/  ({board['visitors']} visitors so far, results in {args.results})")
     if args.host not in LOOPBACK_HOSTS:
