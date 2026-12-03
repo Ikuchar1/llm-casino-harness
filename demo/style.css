@@ -563,7 +563,8 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
   padding:12px 16px 14px;font:24px/1.35 var(--sans);color:#ece6d6}
 .pk-more{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 10px;text-align:center;font:700 24px/1 var(--sans);color:var(--gold-2);pointer-events:none;
   background:linear-gradient(to bottom,transparent,rgba(12,10,6,.95) 55%);opacity:0;transition:opacity .3s}
-.pk-why.more .pk-more{opacity:1}
+.pk-why.more .pk-more,.whybox.over .pk-more{opacity:1}
+.whybox{position:relative;min-width:0;border-radius:12px;overflow:hidden}
 .pk-more::after{content:" ▾"}
 .pk-why h5{font:700 24px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--c),#fff 25%);margin-bottom:4px}
 .pk-why ul{list-style:none;display:flex;flex-direction:column;gap:4px}
@@ -607,6 +608,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .results td{vertical-align:top}
 #canvas.pk .rowlabel{font-variant:normal;letter-spacing:.01em;font-family:var(--sans);font-size:21px;color:#d8cdb0}
 #canvas.pk .minicards em{margin:0 6px}
+#canvas.pk .why ul.notes{margin:0 0 10px}
 #canvas.pk .why ul{list-style:none;margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:22px;color:#d8d0bc}
 #canvas.pk .why li::before{content:"• ";color:var(--gold-2)}
 #canvas.pk .why .reason{display:block;margin-bottom:10px;color:var(--gold-2)}

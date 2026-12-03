@@ -916,6 +916,7 @@ async function run() {
       check(!/tools_memory/.test(await page.content()), `${tag}: the results say "tools_memory"`);
       await page.screenshot({ path: path.join(OUT, `${tag}-4-results.png`) });
       // a row opens to each AI's reasoning, the Coached notes and self-check reply
+      let overflowed = 0;
       for (let i = 0; i < 3; i++) {
         const s = played[i];
         await page.locator("#resBody tr.row").nth(i).click();
@@ -930,7 +931,28 @@ async function run() {
         for (const note of s.seats.coached.notes) check(t.includes(flat(note)), `${tag}: results row ${i + 1} lacks the Coached note "${note}"`);
         if (s.seats.coached.recheck) check(/self-check reply/i.test(t) && t.includes(flat(s.seats.coached.recheck)), `${tag}: results row ${i + 1} lacks the self-check reply`);
         check(t.includes(s.reason), `${tag}: results row ${i + 1} lacks the reason`);
+        // the Coached box lists its notes before its reasoning, as the reveal does
+        const coachedBox = det.locator(".why").filter({ hasText: "Coached AI said" });
+        if (s.seats.coached.notes.length && s.seats.coached.reasoning) {
+          const ct = (await coachedBox.textContent()).replace(/\s+/g, " ");
+          check(ct.indexOf(flat(s.seats.coached.notes[0])) < ct.indexOf(flat(s.seats.coached.reasoning)), `${tag}: results row ${i + 1}: the Coached notes come after its reasoning`);
+        }
+        // a box with text below the fold says so, with the reveal's fade and "Scroll for more"
+        for (const box of await det.locator(".why").all()) {
+          const over = await box.evaluate((e) => e.scrollHeight - e.clientHeight > 4);
+          if (!over) continue;
+          overflowed++;
+          await wait(400);
+          const cue = await box.evaluate((e) => { const c = e.parentElement.querySelector(".pk-more"); return c ? { text: c.textContent.trim(), op: parseFloat(getComputedStyle(c).opacity) } : null; });
+          check(cue && cue.text === "Scroll for more" && cue.op > 0.5, `${tag}: results row ${i + 1}: an overflowing box has no "Scroll for more" cue (${JSON.stringify(cue)})`);
+          if (overflowed === 1) { await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, `${tag}-5-results-cue.png`) }); }
+          await box.evaluate((e) => { e.scrollTop = e.scrollHeight; });
+          await wait(500);
+          const gone = await box.evaluate((e) => parseFloat(getComputedStyle(e.parentElement.querySelector(".pk-more") || e).opacity));
+          check(gone < 0.5, `${tag}: results row ${i + 1}: the cue stays after scrolling to the bottom (opacity ${gone})`);
+        }
       }
+      check(overflowed > 0, `${tag}: no results box overflowed, so the scroll cue went untested`);
       // the board counts the game
       const boardAfter = await pokerBoard(port);
       check(boardAfter.visitors === boardBefore.visitors + 1, `${tag}: board visitors ${boardBefore.visitors} -> ${boardAfter.visitors}`);

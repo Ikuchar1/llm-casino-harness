@@ -687,18 +687,23 @@
     var cutAt = one.lastIndexOf(" ", SHORT_MAX);
     return one.slice(0, cutAt > 60 ? cutAt : SHORT_MAX).replace(/[\s,;:]+$/, "") + "…";
   }
-  /** One AI's reasoning: its first sentence with a "more" toggle; the Coached AI adds its
-   * self-check reply and its notes on the opponent. */
+  /** One AI's reasoning: its first sentence with a "more" toggle; the Coached AI adds its notes
+   * on the opponent (first, as in the reveal) and its self-check reply. The box scrolls past its
+   * height, with the reveal's "Scroll for more" cue while text is below the fold. */
   function reasoningBox(e, k) {
     var c = SEAT_COLOR[k], full = String(e.reasoning || "").trim() || "(no reply)", short = firstSentence(full);
-    var html = '<div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>";
+    var html = '<div class="whybox"><div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>";
+    if (e.notes && e.notes.length) html += '<ul class="notes">' + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
     var extra = e.recheck ? '<span class="first">Self-check reply: ' + esc(e.recheck) + "</span>" : "";
     if (short === full && !extra) html += '<p class="txt">' + esc(full) + "</p>";
     else html += '<p class="txt short">' + esc(short) + '</p><div class="long"><p class="txt">' + esc(full) + "</p>" + extra + "</div>" +
       '<button class="more" type="button">more</button>';
     if (e.no_move) html += '<span class="flip">Its reply had no move we could use.</span>';
-    if (e.notes && e.notes.length) html += "<ul>" + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
-    return html + "</div>";
+    return html + '</div><div class="pk-more">Scroll for more</div></div>';
+  }
+  /** Shows a results box's cue while it has text below the fold. */
+  function boxCue(box) {
+    box.parentElement.classList.toggle("over", box.scrollHeight - box.scrollTop - box.clientHeight > 4);
   }
   function showResults() {
     setMode("results");
@@ -726,6 +731,7 @@
         var open = !tr.classList.contains("open");
         tr.classList.toggle("open", open); det.classList.toggle("open", open);
         if (open) $(".res-hint").classList.add("hide");
+        $$(".whybox .why", det).forEach(boxCue);
       });
       $$(".more", det).forEach(function (b) {
         b.addEventListener("click", function (ev) {
@@ -733,7 +739,11 @@
           var box = b.closest(".why"), on = !box.classList.contains("full");
           box.classList.toggle("full", on);
           b.textContent = on ? "less" : "more";
+          boxCue(box);
         });
+      });
+      $$(".whybox .why", det).forEach(function (box) {
+        box.addEventListener("scroll", function () { boxCue(box); state.lastInput = Date.now(); }, { passive: true });
       });
       body.appendChild(tr); body.appendChild(det);
     });
