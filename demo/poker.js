@@ -112,7 +112,7 @@
 
   // ---------- attract mode ----------
   function startAttract() {
-    newFlow();
+    var g = newFlow();
     setMode("attract");
     state.presenter = false; state.presenterIdles = false; setPresenterUi(false);
     // out of presenter mode means no #presenter in the URL, so a reload cannot slip back into it
@@ -122,6 +122,36 @@
     setPips(null, null);
     $("#attract").classList.remove("hide");
     fetchBoard();
+    sampleLoop(g);
+  }
+
+  /** Behind the headline, dimmed: a made-up spot dealt over and over (hole cards, then the
+   *  board turning over flop, turn, river). Random cards, no deal fetched: nothing is played. */
+  var RANKS = "23456789TJQKA", SUITS = "shdc";
+  async function sampleLoop(g) {
+    try {
+      for (;;) {
+        var deck = [];
+        for (var r = 0; r < 13; r++) for (var s = 0; s < 4; s++) deck.push(RANKS[r] + SUITS[s]);
+        for (var i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
+        ["#oppCards", "#youCards", "#boardCards"].forEach(function (sel) { $(sel).innerHTML = ""; });
+        for (var k = 0; k < 2; k++) {
+          var you = cardEl(deck.pop()), opp = cardEl(null, true);
+          you.classList.add("deal"); opp.classList.add("deal");
+          $("#youCards").appendChild(you); $("#oppCards").appendChild(opp);
+          await sleep(220, g);
+        }
+        var board = [];
+        for (k = 0; k < 5; k++) { board.push(cardEl(deck.pop(), true)); $("#boardCards").appendChild(board[k]); }
+        await sleep(1400, g);
+        for (k = 0; k < 3; k++) { board[k].classList.remove("down"); await sleep(260, g); }
+        await sleep(2400, g);
+        board[3].classList.remove("down");
+        await sleep(2400, g);
+        board[4].classList.remove("down");
+        await sleep(4200, g);
+      }
+    } catch (e) { if (e !== ABORT) throw e; }
   }
 
   // ---------- the quiz ----------

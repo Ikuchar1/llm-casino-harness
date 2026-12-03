@@ -589,13 +589,16 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 /* the countdown ring stops while the visitor reads the Coached box */
 #canvas.pk .cta.timed.paused .ring .prog{animation-play-state:paused}
 
-/* attract: the table sits empty behind the call */
-#canvas.pk[data-mode="attract"] .pk-seat,#canvas.pk[data-mode="attract"] .pk-you,#canvas.pk[data-mode="attract"] .pk-log,
-#canvas.pk[data-mode="attract"] .pk-opp,#canvas.pk[data-mode="attract"] .pk-just,#canvas.pk[data-mode="attract"] .pk-board,
-#canvas.pk[data-mode="attract"] .pk-reason{display:none}
-#canvas.pk .attract .call{top:330px;width:1200px}
+/* attract: a dimmed sample spot deals itself behind the call (sampleLoop in poker.js) */
+#canvas.pk[data-mode="attract"] .pk-seat,#canvas.pk[data-mode="attract"] .pk-log,#canvas.pk[data-mode="attract"] .pk-just,
+#canvas.pk[data-mode="attract"] .pk-reason,#canvas.pk[data-mode="attract"] .pk-youside,#canvas.pk[data-mode="attract"] .pk-pot,
+#canvas.pk[data-mode="attract"] .pk-opp>:not(.cards){display:none}
+#canvas.pk[data-mode="attract"] .pk-opp,#canvas.pk[data-mode="attract"] .pk-board,#canvas.pk[data-mode="attract"] .pk-you{opacity:.28}
+#canvas.pk .attract .call p{margin-top:96px;text-shadow:0 0 18px #0b2a1a,0 2px 6px #000,0 0 40px #0b2a1a}
+#canvas.pk[data-mode="attract"] .pk-you{top:612px}
+#canvas.pk .attract .call{top:262px;width:1200px}
 #canvas.pk .attract .call h1{font-size:96px}
-#canvas.pk .attract .bigboard{top:640px}
+#canvas.pk .attract .bigboard{top:786px}
 #canvas.pk .results td{vertical-align:top}
 #canvas.pk .rowlabel{font-variant:normal;letter-spacing:.01em;font-family:var(--sans);font-size:21px;color:#d8cdb0}
 #canvas.pk .minicards em{margin:0 6px}

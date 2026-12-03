@@ -597,6 +597,61 @@ async function answerAndReveal(page, where) {
   return page.locator("#ctas .cta").boundingBox();
 }
 
+// Attract: a dimmed sample spot loops behind the headline (hole cards dealt, the board
+// flipping on a timer), clear of the headline's text and the live board, and the live board
+// sits near the bottom with no big empty band under it.
+async function attractChecks(browser, port, tag, w, h) {
+  const where = `${tag} attract`;
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
+  await page.goto(`http://127.0.0.1:${port}/poker.html`);
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  await wait(2000);
+  const look = () => page.evaluate(() => {
+    const vis = (el) => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
+    const op = (el) => { let o = 1; for (let e = el; e && e.id !== "canvas"; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+    const cards = (sel) => [...document.querySelectorAll(sel + " .card")].filter(vis);
+    return {
+      you: cards("#youCards").length, youUp: cards("#youCards").filter((c) => !c.classList.contains("down")).length,
+      opp: cards("#oppCards").length,
+      board: cards("#boardCards").length, boardUp: cards("#boardCards").filter((c) => !c.classList.contains("down")).length,
+      dim: Math.max(...["#youCards", "#boardCards", "#oppCards"].map((s) => op(document.querySelector(s)))),
+    };
+  });
+  const seen = new Set();
+  let first = await look();
+  check(first.you === 2 && first.youUp === 2, `${where}: no dealt hole cards for the sample spot (${JSON.stringify(first)})`);
+  check(first.opp === 2, `${where}: the sample opponent has ${first.opp} cards`);
+  check(first.board === 5, `${where}: the sample board has ${first.board} cards`);
+  check(first.dim <= 0.6, `${where}: the sample spot is not dimmed (opacity ${first.dim})`);
+  seen.add(first.boardUp);
+  for (let k = 0; k < 12; k++) { await wait(700); seen.add((await look()).boardUp); }
+  check(seen.size >= 2, `${where}: the board did not flip over 8s (face-up counts seen: ${[...seen].join(",")})`);
+  await page.screenshot({ path: path.join(OUT, `${tag}-1-attract-sample.png`) });
+  const geo = await page.evaluate(() => {
+    const R = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const scale = R("#canvas").height / 1080;
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const board = R("#attractBoard"), canvasR = R("#canvas");
+    return {
+      gap: (canvasR.bottom - board.bottom) / scale,
+      youOverBoard: hit(R("#youCards"), board),
+      headOverBoard: hit(R("#attract .call"), board),
+    };
+  });
+  check(geo.gap <= 120, `${where}: ${Math.round(geo.gap)}px empty under the live board`);
+  check(!geo.youOverBoard, `${where}: the sample hole cards sit under the live board`);
+  check(!geo.headOverBoard, `${where}: the headline runs into the live board`);
+  // a tap starts the quiz and the sample is gone: the visitor's cards are the dealt spot's
+  await page.mouse.click(w / 2, h / 2);
+  await page.waitForFunction(() => window.__poker.state.mode === "play" && !!document.querySelector("#chips .chip:not(:disabled)"), null, { timeout: 15000 })
+    .catch(() => problems.push(`${where}: a tap did not start the quiz`));
+  await wait(3000);
+  const after = await page.evaluate(() => ({ board: [...document.querySelectorAll("#boardCards .card.down")].length, opp: document.querySelectorAll("#oppCards .card").length }));
+  check(after.board === 0 && after.opp === 2, `${where}: the sample loop kept running into the quiz (${JSON.stringify(after)})`);
+  await page.close();
+}
+
 async function boothChecks(browser, port, tag, w, h) {
   // a double tap on "Next spot": the second tap lands where Raise now is, and must not answer the new spot
   let where = `${tag} double tap on Next`;
@@ -692,7 +747,8 @@ async function run() {
     for (const [w, h] of SIZES) {
       if (!ONLY || ONLY === "presenter") await presenterChecks(browser, port, results, `${w}x${h}`, w, h, SHOTS, w >= 1920);
       if (!ONLY || ONLY === "booth") await boothChecks(browser, port, `${w}x${h}`, w, h);
-      if (ONLY === "presenter" || ONLY === "booth") continue;
+      if (!ONLY || ONLY === "attract") await attractChecks(browser, port, `${w}x${h}`, w, h);
+      if (ONLY) continue;
       const tag = `${w}x${h}`;
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       let serverFaults = false;   // while the test breaks the server on purpose, its errors are expected
