@@ -103,10 +103,10 @@ async function beforeAnswer(page, spot, where, reveals, answered) {
   check(board.join() === v.board.join(), `${where}: board shows ${board} not ${v.board}`);
   const pot = await page.locator("#pot").textContent();
   check(pot.includes(String(v.pot)), `${where}: pot line "${pot}" lacks the pot ${v.pot}`);
-  // the visitor's hand in words, and what a call costs, under "You"
-  const hand = (await page.locator("#youHand").innerText()).replace(/\s+/g, " ").trim();
-  const handWant = await page.evaluate((x) => window.__poker.handName(x.hole_cards, x.board), v);
-  check(hand === `You have: ${handWant} · ${v.to_call ? `call costs ${v.to_call}` : "nothing to call"}`, `${where}: hand line reads "${hand}"`);
+  // no hand line and no call price in words: the cards, board, pot and chips say it
+  check(!(await page.locator("#youHand").count()), `${where}: the "You have" hand line is still on the page`);
+  const onScreen = await page.evaluate(() => document.body.innerText);
+  check(!/You have:|call costs|nothing to call|to call \d/i.test(onScreen), `${where}: the screen still spells out the hand or the call price`);
   const log = await page.$$eval("#logList li", (els) => els.map((e) => e.textContent));
   // the blinds read in plain words: who put in what before the flop, then the names
   const plainLog = (e) => e.who !== "blinds" ? e.text : e.text.replace(/^(You|Opponent) posts? (\d+) \(small blind\), (you|opponent) posts? (\d+) \(big blind\)$/,
@@ -678,44 +678,14 @@ async function attractChecks(browser, port, tag, w, h) {
   await page.close();
 }
 
-// The visitor's hand named in words (high card up to a straight flush, plus a flush draw).
+// Chip results in words; the visitor's hand is never named in words (the cards say it).
 async function handChecks(browser, port, tag, w, h) {
-  const where = `${tag} hand words`;
+  const where = `${tag} chip words`;
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on("pageerror", (e) => problems.push(`${where} pageerror: ${e.message}`));
   await page.goto(`http://127.0.0.1:${port}/poker.html`);
   await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
-  const cases = [
-    [["Kc", "7d"], [], "king-high"],
-    [["Kc", "Kd"], [], "pair of kings"],
-    [["Ah", "Kd"], ["8c", "2s", "5d"], "ace-high"],
-    [["Kh", "Kd"], ["8c", "Ac", "3c", "2s"], "pair of kings"],
-    [["Kc", "8d"], ["8c", "Ks", "3h"], "two pair, kings and eights"],
-    [["9c", "9d"], ["8c", "Ks", "9h"], "three of a kind, nines"],
-    [["6c", "7d"], ["8c", "9s", "Th"], "straight"],
-    [["Ac", "2d"], ["3c", "4s", "5h"], "straight"],
-    [["Ac", "2c"], ["9c", "4c", "Jc"], "flush"],
-    [["9c", "9d"], ["8c", "8s", "9h"], "full house, nines full of eights"],
-    [["9c", "9d"], ["9s", "8s", "9h"], "four of a kind, nines"],
-    [["6c", "7c"], ["8c", "9c", "Tc"], "straight flush"],
-    [["Ac", "2c"], ["9c", "4c", "Jd"], "ace-high, with a flush draw"],
-    [["Kc", "Kd"], ["8c", "Ac", "3c", "2s"], "pair of kings, with a flush draw"],
-    [["Kc", "5c"], ["Kd", "8c", "3c", "2s"], "pair of kings, with a flush draw"],
-    [["Ac", "2c"], ["9c", "4c", "Jd", "3d", "7h"], "ace-high"],
-    // the board alone makes the hand: say so, so the visitor does not read it as theirs
-    [["9h", "7s"], ["2s", "Ks", "6h", "Kd"], "pair of kings (on the board)"],
-    [["4h", "6c"], ["5s", "Ks", "8c"], "king-high (on the board)"],
-    [["6c", "9s"], ["Js", "Jc", "5h", "Qd", "Jd"], "three of a kind, jacks (on the board)"],
-    [["Th", "4h"], ["9s", "8h", "5c", "2h", "8c"], "pair of eights (on the board)"],
-    [["2c", "3d"], ["6s", "7h", "8c", "9d", "Tc"], "straight (on the board)"],
-    // the hole cards add to it: no note
-    [["8c", "8h"], ["Qc", "Qd", "3d", "Jh", "7d"], "two pair, queens and eights"],
-    [["Td", "Kd"], ["6s", "7c", "6h", "Kh", "3s"], "two pair, kings and sixes"],
-    [["Jc", "3d"], ["6s", "7h", "8c", "9d", "Tc"], "straight"],
-    [["9h", "Ks"], ["2s", "Kd", "6h", "Jd"], "pair of kings"],
-  ];
-  const got = await page.evaluate((cs) => cs.map(([hole, board]) => window.__poker.handName(hole, board)), cases);
-  cases.forEach(([hole, board, want], i) => check(got[i] === want, `${where}: ${hole} on [${board}] reads "${got[i]}", expected "${want}"`));
+  check(!(await page.evaluate(() => "handName" in window.__poker)), `${where}: the page still names the visitor's hand in words`);
   // chip results: "1 chip", never "1 chips"
   const chips = await page.evaluate(() => [1, -1, 108, -200, 0].map((n) => window.__poker.chipsText(n)));
   check(chips.join("|") === "won 1 chip|lost 1 chip|won 108 chips|lost 200 chips|broke even", `${where}: chip results read ${JSON.stringify(chips)}`);

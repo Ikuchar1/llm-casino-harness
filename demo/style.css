@@ -582,12 +582,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .pk-you .card{--cw:104px}
 .pk-youside{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:220px}
 .pk-youside .pk-move{--c:var(--you)}
-/* the visitor's hand in words: "You have: pair of kings · call costs 1" */
-.pk-hand{font:600 24px/1.25 var(--sans);color:#ece6d6;max-width:440px}
-.pk-hand small{font-size:20px;color:var(--muted);letter-spacing:.04em}
-.pk-hand b{color:#fff;font-weight:800}
-.pk-hand:empty{display:none}
-
 /* the three answer buttons */
 #canvas.pk .chip.fold{--chip:var(--hit)}#canvas.pk .chip.call{--chip:var(--stand)}#canvas.pk .chip.raise{--chip:var(--double)}
 #canvas.pk .chip span{flex-direction:column;gap:6px}
