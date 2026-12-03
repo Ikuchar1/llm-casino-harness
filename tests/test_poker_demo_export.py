@@ -417,6 +417,41 @@ def test_strip_action_line():
         "Best action: think.\nSo raise.\n\nDone"
 
 
+def test_why_line_is_the_main_clause_of_the_first_sentence_in_the_third_person():
+    reply = ("Given that you have a strong hand with Q8s and considering the opponent's tendency to fold, "
+             "raising to half the pot could extract value from your opponent. Also, the pot is small.")
+    assert export.why_line(reply) == "Raising to half the pot could extract value from its opponent."
+    assert export.why_line("Given your pair, calling would put you at a disadvantage as you have few chips.") == \
+        "Calling would put it at a disadvantage as it has few chips."
+    assert export.why_line("Given that you're ahead, it's wise to bet since you hold the nuts.") == \
+        "It's wise to bet since it holds the nuts."
+    assert export.why_line("Given that the flop is Qd, Js, 8s, you are likely ahead and I will bet.") == \
+        "It is likely ahead and it will bet."
+    assert export.why_line("Calling keeps you in since you still have chips and you really are ahead.") == \
+        "Calling keeps it in since it still has chips and it really is ahead."
+
+
+def test_why_line_without_a_given_clause_keeps_the_first_sentence():
+    assert export.why_line("Checking is fine here because you are behind. More text.") == \
+        "Checking is fine here because it is behind."
+    assert export.why_line("") == ""
+    assert export.why_line("raise for value") == "Raise for value."
+
+
+def test_why_line_is_short():
+    long = "Given that you have a pair, " + "raising here would put a great deal of pressure on the opponent " * 4 + "today."
+    why = export.why_line(long)
+    assert len(why) <= export.WHY_MAX + 1 and why.endswith("…")
+    assert not why[:-1].endswith(" ")
+
+
+def test_seats_carry_a_why_line(runs, tmp_path):
+    spot = build(runs, tmp_path)["spots"][0]
+    for seat in ("plain", "coached"):
+        entry = spot["seats"][seat]
+        assert entry["why"] == export.why_line(entry["reasoning"])
+
+
 def test_action_log_reads_from_the_visitors_seat():
     row = {"seat": "big_blind", "is_button": False, "history": [
         {"street": "preflop", "seat": "button", "action": "min_raise", "amount": 4},

@@ -48,12 +48,15 @@
   </div>
   <div class="pk-reason" id="reason"></div>
 
-  <div class="pk-log" id="log"><h4>Betting so far</h4><ol id="logList"></ol></div>
+  <!-- the betting so far: a drawer, closed until its button is tapped -->
+  <button class="pk-logbtn" id="logBtn" type="button" aria-expanded="false" aria-controls="log">Betting so far</button>
+  <div class="pk-log" id="log" role="region" aria-label="Betting so far"><button class="pk-logx" id="logClose" type="button" aria-label="Close">×</button><h4>Betting so far</h4><ol id="logList"></ol></div>
 
   <div class="pk-seat" data-seat="plain" style="--c:var(--base)">
     <div class="name"><b>Plain AI</b></div>
     <div class="pk-move"><span class="think on"><i></i><i></i><i></i></span><span class="txt"></span></div>
     <div class="pk-chips"></div>
+    <div class="pk-why" id="plainWhy"><div class="pk-why-in" id="plainWhyIn"></div><div class="pk-more">Scroll for more</div></div>
   </div>
   <div class="pk-seat" data-seat="coached" style="--c:var(--full)">
     <div class="name"><b>Coached AI</b><small>odds, chart, notes, double-check</small></div>
@@ -64,7 +67,7 @@
 
   <div class="pk-you" id="you">
     <div class="cards" id="youCards"></div>
-    <div class="pk-youside"><div class="name" style="--c:var(--you)"><b>You</b></div><div class="pk-hand" id="youHand"></div><div class="pk-move" id="youMove"><span class="txt"></span></div></div>
+    <div class="pk-youside"><div class="name" style="--c:var(--you)"><b>You</b></div><div class="pk-move" id="youMove"><span class="txt"></span></div></div>
   </div>
 
   <div class="controls" id="controls">
@@ -75,7 +78,6 @@
     </div>
     <div id="ctas" style="display:flex;gap:30px;align-items:center"></div>
   </div>
-  <div class="tapnote hide" id="tapnote">tap to speed up</div>
   <div class="yourmove" id="yourMove"><b>Your move</b><small>Fold, call or raise against this opponent</small></div>
   <div class="note">Both AIs are the same free, open-source model. The Coached AI also gets the odds, a hand chart, notes on the opponent, and a second look.</div>
 

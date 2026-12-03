@@ -63,25 +63,20 @@
 
   // ---------- tap to skip the reveal ----------
   // While a spot's reveal runs, a tap (or Space/Enter) jumps to its last step: every wait
-  // ends now, so the steps land at once, and the Next countdown that follows is shorter.
+  // ends now, so the steps land at once. No hint says so; it is there for those who try.
   // A second tap of a double tap lands after the skip: canvas taps can advance only SKIP_GRACE_MS later.
   var skip = { on: false, at: 0 }, SKIP_GRACE_MS = 600;
   function startReveal() {
     state.revealing = true; skip.on = false;
-    var note = $("#tapnote");
-    note.textContent = "tap to speed up"; note.classList.remove("hide");
   }
   function endReveal() {
     var skipped = skip.on;
     state.revealing = false; skip.on = false;
-    var note = document.getElementById("tapnote");
-    if (note) note.classList.add("hide");
     return skipped;
   }
   function skipReveal() {
     if (!state.revealing || skip.on) return;
     skip.on = true; skip.at = Date.now();
-    $("#tapnote").classList.add("hide");
     pending.slice().forEach(function (p) { if (p.wake) p.wake(); });
   }
 
@@ -119,13 +114,12 @@
     var rows = [["visitor", "Visitors", "var(--you)"], ["plain", "Plain AI", "var(--base)"], ["coached", "Coached AI", "var(--full)"]];
     [$("#attractBoard"), $("#resultsBoard")].forEach(function (box) {
       if (!box.firstChild) {   // build once; later renders only move the bars
-        var html = '<div class="title">Who reads the opponent best? <small>Right moves over the same spots</small></div>';
+        var html = '<div class="title">Who reads the opponent best?</div>';
         rows.forEach(function (row) {
           html += '<div class="col" data-who="' + row[0] + '"><div class="top"><span class="who">' + row[1] + '</span><span class="pct" style="color:' + row[2] +
             '">—</span></div><div class="bar"><b style="background:' + row[2] + '"></b></div></div>';
         });
-        box.innerHTML = html + '<div class="first">Be the first to play</div>' +
-          '<div class="foot"><span class="info"></span><span>' + esc($(".note").textContent) + "</span></div>";
+        box.innerHTML = html + '<div class="first">Be the first to play</div><div class="foot"><span class="info"></span></div>';
       }
       box.classList.toggle("zero", !n);
       rows.forEach(function (row) {
@@ -134,8 +128,9 @@
         var bar = $(".bar b", col);
         requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.width = pctWidth(b[row[0]]); }); });
       });
-      $(".foot .info", box).textContent = (state.online ? "Live board" : "Board offline") + " · " + n + (n === 1 ? " visitor" : " visitors") +
-        " · " + (b.spots_played || 0) + " spots";
+      // one short line under the columns, as on blackjack's board (hidden at 0 visitors)
+      $(".foot .info", box).textContent = "% of spots read right · " + n + (n === 1 ? " visitor" : " visitors") +
+        (state.online ? "" : " · offline, this screen only");
     });
   }
 
@@ -184,8 +179,6 @@
   }
 
   // ---------- the quiz ----------
-  var HOLD_MS = 9000;           // the "Next spot" button advances on its own after this
-  var SKIP_HOLD_MS = 5000;      // ...sooner when the visitor tapped to skip the reveal
   var STEP_MS = 1300;           // pause between reveal steps
   var lastDealUrl = "api/poker/deal";
 
@@ -204,10 +197,10 @@
       var spots = deal.spots || [];
       if (!spots.length) throw new Error("empty deal");
       for (var k = 0; k < spots.length; k++) {
-        var skipped = await playSpot(spots[k], k, spots.length, g);
-        // the presenter sets the pace: no countdown, Next waits for a tap
+        await playSpot(spots[k], k, spots.length, g);
+        // nothing moves on by itself: Next waits for a tap
         var last = k + 1 === spots.length;
-        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g, state.presenter ? {} : { countdown: skipped ? SKIP_HOLD_MS : HOLD_MS });
+        await waitAdvance(last ? "See the score" : state.presenter ? "Next pick" : "Next spot", g);
       }
       postResults();
       await runSummary(g);
@@ -295,18 +288,20 @@
     });
     await sleep(STEP_MS, g);
 
-    // 4: who the opponent was, and what the Coached AI had noted about it
+    // 4: who the opponent was, and each AI's one-line why (its full reply behind "Show reasoning")
     state.phase = "name";
     $("#oppName").textContent = rv.reveal.name;
     $("#oppName").classList.add("named");
     $("#oppStat").classList.add("gone");   // the habit takes the stat line's place
     $("#oppHabit").textContent = rv.reveal.habit;
     $("#oppHabit").classList.add("on");
-    var why = $("#coachedWhy"), whyIn = $("#coachedWhyIn");
-    whyIn.innerHTML = coachedNotes(rv.seats.coached);
-    whyIn.scrollTop = 0;
-    why.classList.add("on");
-    moreCue();
+    ["plain", "coached"].forEach(function (seat) {
+      var why = $(".pk-why", seatBox(seat)), whyIn = $(".pk-why-in", why);
+      whyIn.innerHTML = seatWhy(rv.seats[seat]);
+      whyIn.scrollTop = 0;
+      why.classList.add("on");
+      moreCue(why);
+    });
     await sleep(STEP_MS, g);
     state.phase = "done";
     return endReveal();
@@ -323,8 +318,6 @@
     v.board.forEach(function (code) { board.appendChild(cardEl(code)); });
     for (var i = v.board.length; i < 5; i++) board.insertAdjacentHTML("beforeend", '<div class="pk-slot"></div>');
     $("#pot").innerHTML = "Pot <b>" + v.pot + "</b> chips";
-    $("#youHand").innerHTML = "<small>You have:</small> <b>" + esc(handName(v.hole_cards, v.board)) + "</b> · " +
-      (v.to_call ? "call costs " + v.to_call : "nothing to call");
     var log = $("#logList");
     log.innerHTML = "";
     v.log.forEach(function (e, i) {
@@ -394,13 +387,12 @@
   function clearSpot() {
     chipResolve = null;
     clearTimeout(armTimer); $("#chips").classList.remove("arming");
-    ["#oppCards", "#boardCards", "#youCards", "#logList", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#youHand", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
+    ["#oppCards", "#boardCards", "#youCards", "#logList", "#plainWhyIn", "#coachedWhyIn", "#oppHabit", "#oppStat", "#justText", "#pot", "#reason"].forEach(function (sel) { $(sel).innerHTML = ""; });
     $("#oppName").textContent = "Opponent";
     $("#oppName").classList.remove("named");
     $("#oppHabit").classList.remove("on");
     $("#oppStat").classList.remove("gone");
-    $("#coachedWhy").classList.remove("on", "more");
-    readHolds.over = readHolds.scroll = false;
+    $$(".pk-why").forEach(function (w) { w.classList.remove("on", "more", "full"); });
     $("#reason").classList.remove("on");
     $$(".pk-move .txt").forEach(function (t) { t.textContent = ""; t.classList.remove("no-move"); });
     $$(".pk-move .m").forEach(function (m) { m.remove(); });
@@ -408,7 +400,17 @@
     $$(".pk-chips").forEach(function (c) { c.className = "pk-chips"; c.textContent = ""; });
     $$("#chips .chip").forEach(function (b) { b.disabled = true; b.classList.remove("pressed"); });
     $("#yourMove").classList.remove("on");
+    setLog(false);
   }
+
+  /** The "Betting so far" drawer: its button opens and closes it, and so does its X. */
+  function setLog(open) {
+    $("#log").classList.toggle("open", open);
+    $("#logBtn").classList.toggle("on", open);
+    $("#logBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("#logBtn").addEventListener("click", function (e) { e.stopPropagation(); setLog(!$("#log").classList.contains("open")); });
+  $("#logClose").addEventListener("click", function (e) { e.stopPropagation(); setLog(false); });
 
   function seatBox(seat) { return $('.pk-seat[data-seat="' + seat + '"]'); }
   function mark(moveEl, ok) {
@@ -446,40 +448,37 @@
     var unit = Math.abs(n) === 1 ? " chip" : " chips";
     return n > 0 ? "won " + n + unit : n < 0 ? "lost " + -n + unit : "broke even";
   }
-  /** The Coached AI's box at the last reveal step: its notes on this opponent, then its reasoning. */
-  function coachedNotes(e) {
-    var html = "";
+  /** An AI's box at the last reveal step: its one-line why, then a closed "Show reasoning" that
+   * opens its notes on the opponent (Coached only), its reasoning and its self-check reply. */
+  function seatWhy(e) {
+    var html = '<p class="pk-sum">' + esc(e.why || "(no reply)") + "</p>" +
+      '<button class="pk-showr" type="button" aria-expanded="false">Show reasoning</button><div class="pk-full">';
     if (e.notes && e.notes.length) html += "<div><h5>Its notes on this opponent</h5><ul>" + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
     html += '<div class="reasoning"><h5>Its reasoning</h5><p>' + esc(e.reasoning || "(no reply)") + "</p></div>";
     if (e.recheck) html += '<div class="recheck"><h5>Self-check reply</h5><p>' + esc(e.recheck) + "</p></div>";
-    return html;
+    return html + "</div>";
   }
-  /** "Scroll for more" shows while the Coached box has text below the fold. */
-  function moreCue() {
-    var sc = $("#coachedWhyIn");
-    $("#coachedWhy").classList.toggle("more", sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4);
+  /** "Scroll for more" shows while a box has text below the fold. */
+  function moreCue(why) {
+    var sc = $(".pk-why-in", why);
+    why.classList.toggle("more", sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4);
   }
-  // While the visitor reads the Coached box (pointer over it, touching or scrolling it) the
-  // Next-spot countdown holds; it resumes once they leave.
-  var READ_SCROLL_MS = 1500;
-  var readHolds = { over: false, scroll: false }, scrollTimer = null;
-  function syncHold() {
-    if (!countdown) return;
-    if (readHolds.over || readHolds.scroll) countdown.pause(); else countdown.resume();
-  }
-  (function () {
-    var why = $("#coachedWhy"), sc = $("#coachedWhyIn");
-    why.addEventListener("pointerenter", function () { readHolds.over = true; syncHold(); });
-    why.addEventListener("pointerleave", function () { readHolds.over = false; syncHold(); });
-    why.addEventListener("pointercancel", function () { readHolds.over = false; syncHold(); });
-    sc.addEventListener("scroll", function () {
-      moreCue();
+  $$(".pk-why").forEach(function (why) {
+    var sc = $(".pk-why-in", why);
+    sc.addEventListener("scroll", function () { moreCue(why); state.lastInput = Date.now(); }, { passive: true });
+    why.addEventListener("click", function (e) {
+      var btn = e.target.closest(".pk-showr");
+      if (!btn) return;
+      e.stopPropagation();
+      var open = !why.classList.contains("full");
+      why.classList.toggle("full", open);
+      btn.textContent = open ? "Hide reasoning" : "Show reasoning";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open) sc.scrollTop = 0;
       state.lastInput = Date.now();
-      readHolds.scroll = true; syncHold();
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(function () { readHolds.scroll = false; syncHold(); }, READ_SCROLL_MS);
-    }, { passive: true });
-  })();
+      moreCue(why);
+    });
+  });
 
   // ---------- cards ----------
   var SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
@@ -500,60 +499,7 @@
     return c;
   }
 
-  // ---------- the visitor's hand in words ----------
-  var RANK_ONE = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "jack", 12: "queen", 13: "king", 14: "ace" };
-  function rankWords(r) { return r === 6 ? "sixes" : RANK_ONE[r] + "s"; }
-  function rankValue(code) { return "23456789TJQKA".indexOf(code[0]) + 2; }
-  /** The highest straight in these rank values (an ace also plays low), or 0. */
-  function straightHigh(values) {
-    var has = {};
-    values.forEach(function (r) { has[r] = true; if (r === 14) has[1] = true; });
-    for (var top = 14; top >= 5; top--) {
-      var run = true;
-      for (var k = 0; k < 5 && run; k++) run = !!has[top - k];
-      if (run) return top;
-    }
-    return 0;
-  }
-  /** The best hand from the hole cards and the board, for someone who does not play poker:
-   *  "king-high", "pair of kings", "two pair, kings and eights", ... "straight flush"; "(on the
-   *  board)" when the board alone makes that same hand; with a flush draw ("..., with a flush
-   *  draw") while cards are still to come. */
-  function handName(hole, board) {
-    var best = madeHand(hole.concat(board)), name = best.name;
-    if (board.length && madeHand(board).key === best.key) name += " (on the board)";
-    // four to a flush, one of them in the visitor's hand, with a card still to come
-    var draw = board.length >= 3 && board.length < 5 && "shdc".split("").some(function (u) {
-      var n = hole.concat(board).filter(function (c) { return c[1] === u; }).length;
-      return n === 4 && hole.some(function (c) { return c[1] === u; });
-    });
-    return draw ? name + ", with a flush draw" : name;
-  }
-  /** The best hand in these cards: its name, and a key that also tells straights and flushes apart by their top cards. */
-  function madeHand(cards) {
-    var count = {}, suits = {};
-    cards.forEach(function (c) {
-      var r = rankValue(c);
-      count[r] = (count[r] || 0) + 1;
-      (suits[c[1]] = suits[c[1]] || []).push(r);
-    });
-    var ranks = Object.keys(count).map(Number).sort(function (a, b) { return b - a; });
-    var atLeast = function (n) { return ranks.filter(function (r) { return count[r] >= n; }); };
-    var flush = Object.keys(suits).filter(function (u) { return suits[u].length >= 5; })[0];
-    var top5 = flush ? suits[flush].slice().sort(function (a, b) { return b - a; }).slice(0, 5).join() : "";
-    var quads = atLeast(4), trips = atLeast(3), pairs = atLeast(2);
-    var named = function (name, extra) { return { name: name, key: name + "|" + (extra || "") }; };
-    if (flush && straightHigh(suits[flush])) return named("straight flush", straightHigh(suits[flush]));
-    if (quads.length) return named("four of a kind, " + rankWords(quads[0]));
-    var under = pairs.filter(function (r) { return r !== trips[0]; });
-    if (trips.length && under.length) return named("full house, " + rankWords(trips[0]) + " full of " + rankWords(under[0]));
-    if (flush) return named("flush", top5);
-    if (straightHigh(ranks)) return named("straight", straightHigh(ranks));
-    if (trips.length) return named("three of a kind, " + rankWords(trips[0]));
-    if (pairs.length >= 2) return named("two pair, " + rankWords(pairs[0]) + " and " + rankWords(pairs[1]));
-    if (pairs.length) return named("pair of " + rankWords(pairs[0]));
-    return named(RANK_ONE[ranks[0]] + "-high");
-  }
+  // ---------- the action log ----------
   /** The blinds line in plain words: "Both put money in before the flop: you 1 (small blind), opponent 2 (big blind)". */
   function plainLog(e) {
     if (e.who !== "blinds") return e.text;
@@ -573,52 +519,26 @@
     p.innerHTML = html;
   }
   var advanceHook = null;
-  var countdown = null;         // {pause, resume} for the running timed button
-  /** The big Next button (or a tap anywhere); opts.countdown advances on its own. */
-  function waitAdvance(label, g, opts) {
-    opts = opts || {};
+  /** The big Next button (or a tap anywhere). Nothing moves on by itself. */
+  function waitAdvance(label, g) {
     return new Promise(function (resolve, reject) {
-      var timer = null, left = opts.countdown, startedAt = 0;
-      var entry = { reject: function (e) { clearTimeout(timer); advanceHook = null; countdown = null; hideCtas(); reject(e); } };
+      var entry = { reject: function (e) { advanceHook = null; hideCtas(); reject(e); } };
       pending.push(entry);
       var el = document.createElement("button");
       el.className = "cta next";
       el.textContent = label;
-      if (opts.countdown) {
-        el.classList.add("timed");
-        el.style.setProperty("--count", opts.countdown + "ms");
-        el.insertAdjacentHTML("beforeend", RING);
-        countdown = {
-          pause: function () {
-            if (timer === null) return;
-            clearTimeout(timer); timer = null;
-            left = Math.max(0, left - (Date.now() - startedAt));
-            el.classList.add("paused");
-          },
-          resume: function () {
-            if (timer !== null) return;
-            startedAt = Date.now();
-            timer = setTimeout(go, left);
-            el.classList.remove("paused");
-          },
-        };
-        countdown.resume();
-        syncHold();
-      }
       el.addEventListener("click", function (e) { e.stopPropagation(); go(); });
       hideCtas();
       $("#ctas").appendChild(el);
       advanceHook = go;
       function go() {
         if (g !== gen) return;
-        clearTimeout(timer);
         pending = pending.filter(function (p) { return p !== entry; });
-        advanceHook = null; countdown = null; hideCtas();
+        advanceHook = null; hideCtas();
         resolve();
       }
     });
   }
-  var RING = '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="prog" cx="20" cy="20" r="16" pathLength="100"/></svg>';
   function hideCtas() { $("#ctas").innerHTML = ""; }
 
   // ---------- after the last spot: tally and results ----------
@@ -679,7 +599,7 @@
     var top = Math.max(sc.you, sc.plain, sc.coached);
     if (top > 0) whos.forEach(function (w) { if (sc[w.dataset.k] === top) w.classList.add("win"); });
     $("#verdict").classList.add("on");
-    await waitAdvance("See every spot", g, state.presenter ? {} : { countdown: 5000 });
+    await waitAdvance("See every spot", g);
     $("#tally").classList.remove("on");
   }
 
@@ -693,24 +613,17 @@
     if (e.no_move) return '<span class="act inv">no move ✗</span>';
     return '<span class="act ' + (e.right ? "ok" : "no") + '">' + esc(actionLabel(e.action, e.amount, view)) + "</span>";
   }
-  var SHORT_MAX = 140;
-  function firstSentence(t) {
-    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t), one = (m ? m[0] : t).trim();
-    if (one.length <= SHORT_MAX) return one;
-    var cutAt = one.lastIndexOf(" ", SHORT_MAX);
-    return one.slice(0, cutAt > 60 ? cutAt : SHORT_MAX).replace(/[\s,;:]+$/, "") + "…";
-  }
-  /** One AI's reasoning: its first sentence with a "more" toggle; the Coached AI adds its notes
-   * on the opponent (first, as in the reveal) and its self-check reply. The box scrolls past its
-   * height, with the reveal's "Scroll for more" cue while text is below the fold. */
+  /** One AI's box: its one-line why, with its full reply behind a closed "Show reasoning": the
+   * Coached AI's notes on the opponent (first, as in the reveal), its reasoning and self-check
+   * reply. The box scrolls past its height, with the reveal's "Scroll for more" cue. */
   function reasoningBox(e, k) {
-    var c = SEAT_COLOR[k], full = String(e.reasoning || "").trim() || "(no reply)", short = firstSentence(full);
-    var html = '<div class="whybox"><div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>";
+    var c = SEAT_COLOR[k], full = String(e.reasoning || "").trim() || "(no reply)";
+    var html = '<div class="whybox"><div class="why" style="--c:' + c + '"><h4>' + SEAT_NAME[k] + " said</h4>" +
+      '<p class="txt short">' + esc(e.why || "(no reply)") + '</p><div class="long">';
     if (e.notes && e.notes.length) html += '<ul class="notes">' + e.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
-    var extra = e.recheck ? '<span class="first">Self-check reply: ' + esc(e.recheck) + "</span>" : "";
-    if (short === full && !extra) html += '<p class="txt">' + esc(full) + "</p>";
-    else html += '<p class="txt short">' + esc(short) + '</p><div class="long"><p class="txt">' + esc(full) + "</p>" + extra + "</div>" +
-      '<button class="more" type="button">more</button>';
+    html += '<p class="txt">' + esc(full) + "</p>";
+    if (e.recheck) html += '<span class="first">Self-check reply: ' + esc(e.recheck) + "</span>";
+    html += '</div><button class="more" type="button" aria-expanded="false">Show reasoning</button>';
     if (e.no_move) html += '<span class="flip">Its reply had no move we could use.</span>';
     return html + '</div><div class="pk-more">Scroll for more</div></div>';
   }
@@ -751,7 +664,8 @@
           ev.stopPropagation();
           var box = b.closest(".why"), on = !box.classList.contains("full");
           box.classList.toggle("full", on);
-          b.textContent = on ? "less" : "more";
+          b.textContent = on ? "Hide reasoning" : "Show reasoning";
+          b.setAttribute("aria-expanded", on ? "true" : "false");
           boxCue(box);
         });
       });
@@ -901,7 +815,7 @@
   canvas.addEventListener("click", function (e) {
     if (state.mode === "attract") { startQuiz(); return; }   // even on the results sheet still sliding away
     if (state.mode === "lost") { startAttract(); return; }
-    if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
+    if (e.target.closest("button, .results, .pk-why, .pk-log")) return;   // a tap in a reading box is for reading
     if (state.revealing) { skipReveal(); return; }
     if (Date.now() - skip.at < SKIP_GRACE_MS) return;
     if (advanceHook) advanceHook();
@@ -923,5 +837,5 @@
   setInterval(fetchBoard, BOARD_POLL_MS);
 
   // for the end-to-end check
-  window.__poker = { state: state, startQuiz: startQuiz, handName: handName, chipsText: chipsText, get gen() { return gen; } };
+  window.__poker = { state: state, startQuiz: startQuiz, chipsText: chipsText, get gen() { return gen; } };
 })();

@@ -233,8 +233,6 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .cta.ghost{background:rgba(0,0,0,.35);color:var(--gold-2);border-color:#6d5528;box-shadow:none;font-size:28px;padding:22px 40px}
 .cta.next{animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{50%{box-shadow:0 8px 40px rgba(243,217,143,.75),inset 0 2px 0 #fff8dd}}
-.tapnote{position:absolute;left:50%;top:1044px;transform:translateX(-50%);font:24px/1 var(--sans);color:var(--ink);letter-spacing:.06em;z-index:20}
-#canvas[data-mode="attract"] .tapnote{display:none}
 
 .note{position:absolute;left:40px;bottom:14px;font:italic 24px/1.2 var(--serif);color:#cfc3a3;z-index:20;max-width:440px;text-wrap:balance}
 
@@ -262,14 +260,15 @@ header{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-ite
 .bigboard .pct{font:800 58px/1 var(--sans);font-variant-numeric:tabular-nums}
 .bigboard .bar{height:22px;background:rgba(255,255,255,.08);border-radius:11px;overflow:hidden}
 .bigboard .bar b{display:block;height:100%;width:0;border-radius:11px;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
-.bigboard .title{grid-column:1/-1;font-variant:small-caps;letter-spacing:.14em;font-size:30px;color:var(--gold-2);margin-bottom:-14px}
+.bigboard .title{grid-column:1/-1;text-align:center;font-variant:small-caps;letter-spacing:.14em;font-size:30px;color:var(--gold-2);margin-bottom:-14px}
 .bigboard .title small{font:24px/1.3 var(--sans);letter-spacing:.01em;color:#d8cdb0;margin-left:14px;font-variant:normal}
 .bigboard.stack .title small{display:block;margin:6px 0 0}
-.bigboard .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:30px;font:24px/1.3 var(--sans);color:#d8cdb0;margin-top:-6px}
+.bigboard .foot{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:30px;font:24px/1.3 var(--sans);color:#d8cdb0;margin-top:-6px}
 /* no games yet: one invitation instead of three rows of dashes */
 .bigboard .first{display:none;grid-column:1/-1;text-align:center;font-variant:small-caps;letter-spacing:.14em;font-size:48px;color:var(--gold-2);padding:6px 0}
-.bigboard.zero .col{display:none}.bigboard.zero .first{display:block}
+.bigboard.zero .col,.bigboard.zero .foot{display:none}.bigboard.zero .first{display:block}
 .bigboard.stack{grid-template-columns:1fr;gap:26px}
+.bigboard.stack .title{text-align:left}
 .bigboard.stack .foot{flex-direction:column;align-items:flex-start;gap:8px;margin-top:0}
 
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .6s;z-index:50}
@@ -385,7 +384,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 @media (prefers-reduced-motion:reduce){
   .lamp,.live::before,.think i,.cta.next,.attract .call p{animation:none}
 }
-#canvas[data-mode="tally"] .controls,#canvas[data-mode="tally"] .tapnote{z-index:57}
+#canvas[data-mode="tally"] .controls{z-index:57}
 .bigboard.stack .title{font-size:26px;letter-spacing:.1em}
 .bigboard.stack .who{font-size:26px;letter-spacing:.1em;white-space:nowrap}
 .res-side .cta{font-size:30px;letter-spacing:.1em;padding-left:20px;padding-right:20px}
@@ -399,13 +398,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .bigboard.stack .title small{white-space:normal}
 
 /* ---------- the automatic reveal ---------- */
-/* "Next hand" after a reveal starts on its own: a ring on the button runs down the hold */
-.cta.timed{display:inline-flex;align-items:center;gap:20px;padding-right:44px}
-.cta .ring{width:46px;height:46px;transform:rotate(-90deg);flex:none}
-.cta .ring circle{fill:none;stroke-width:4.5}
-.cta .ring .track{stroke:rgba(27,18,8,.2)}
-.cta .ring .prog{stroke:#1b1208;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;animation:countdown var(--count,4000ms) linear forwards}
-@keyframes countdown{to{stroke-dashoffset:100}}
 /* a badge may carry a second line: the dealer this seat's own draws gave it */
 .badge{display:flex;flex-direction:column;align-items:center;gap:5px}
 .badge small{font:600 22px/1 var(--sans);letter-spacing:.02em;text-transform:none}
@@ -434,6 +426,7 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .attract .bigboard .foot{font-size:22px;margin-top:-2px}
 /* the board count stays on one line; the intro copy takes the rest and wraps evenly if it must */
 .bigboard .foot .info{white-space:nowrap;flex:none}
+.bigboard.stack .foot .info{white-space:normal;flex:initial}
 .bigboard .foot>span{text-wrap:balance}
 
 /* ---------- booth polish ---------- */
@@ -459,8 +452,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 @media (prefers-reduced-motion:reduce){
   .yourmove.on b,.pips > span.cur,.seat > .their.on,.chip.best{animation:none}
 }
-
-#againBtn.timed{display:flex;justify-content:center}
 
 /* ---------- operator settings (gear, bottom-right; Shift+Alt+S) ---------- */
 /* sizes are in 1920x1080 canvas px; the smallest text (21px) is still 14px on a 1280x720 screen */
@@ -531,7 +522,17 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-reason.on{opacity:1}
 
 /* the betting so far, left */
-.pk-log{position:absolute;left:96px;top:436px;width:450px;z-index:6;background:rgba(0,0,0,.42);border-radius:16px;padding:14px 20px;font:22px/1.3 var(--sans);color:#ece6d6}
+/* "Betting so far": a small button on the left of the felt opens a drawer above it */
+.pk-logbtn{position:absolute;left:96px;top:660px;z-index:7;display:flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;cursor:pointer;
+  background:rgba(0,0,0,.42);border:2px solid rgba(216,178,90,.55);color:var(--gold-2);font:400 24px/1 var(--serif);font-variant:small-caps;letter-spacing:.12em}
+.pk-logbtn::after{content:"▴";font-size:18px;transition:transform .2s}
+.pk-logbtn.on{background:rgba(216,178,90,.18)}
+.pk-logbtn.on::after{transform:rotate(180deg)}
+.pk-log{position:absolute;left:96px;bottom:436px;width:450px;max-height:520px;overflow-y:auto;z-index:12;background:rgba(8,20,14,.94);border:2px solid rgba(216,178,90,.4);border-radius:16px;
+  padding:14px 20px;font:22px/1.3 var(--sans);color:#ece6d6;box-shadow:0 18px 40px rgba(0,0,0,.55);
+  visibility:hidden;opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.pk-log.open{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition:opacity .2s,transform .2s}
+.pk-logx{position:absolute;right:10px;top:8px;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:rgba(255,255,255,.08);color:#ece6d6;font:30px/1 var(--sans)}
 .pk-log h4{font:400 24px/1 var(--serif);font-variant:small-caps;letter-spacing:.16em;color:var(--gold-2);margin-bottom:8px}
 .pk-log ol{list-style:none;display:flex;flex-direction:column;gap:3px}
 .pk-log li{display:flex;gap:10px}
@@ -575,6 +576,15 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 .pk-why ul{list-style:none;display:flex;flex-direction:column;gap:4px}
 .pk-why li::before{content:"• ";color:var(--gold-2)}
 .pk-why .recheck{color:#cfc7b2;border-top:1px solid rgba(255,255,255,.1);padding-top:8px}
+/* the reveal shows one short "why"; "Show reasoning" opens the full reply below it */
+.pk-sum{font:24px/1.35 var(--sans);color:#ece6d6}
+.pk-showr{justify-self:start;padding:0;border:none;background:none;cursor:pointer;font:700 22px/1.2 var(--sans);color:var(--gold-2);text-decoration:underline;text-underline-offset:4px}
+.pk-showr::after{content:" ▾"}
+.pk-why.full .pk-showr::after{content:" ▴"}
+.pk-full{display:none}
+.pk-why.full .pk-full{display:grid;grid-template-columns:1fr;gap:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:10px}
+/* the Plain panel stops above the "Betting so far" button (top 660) */
+.pk-seat[data-seat="plain"]{max-height:540px}
 
 /* the visitor, bottom centre */
 .pk-you{position:absolute;left:960px;top:708px;transform:translateX(-50%);display:flex;align-items:center;gap:26px;z-index:6}
@@ -582,12 +592,6 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .pk-you .card{--cw:104px}
 .pk-youside{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:220px}
 .pk-youside .pk-move{--c:var(--you)}
-/* the visitor's hand in words: "You have: pair of kings · call costs 1" */
-.pk-hand{font:600 24px/1.25 var(--sans);color:#ece6d6;max-width:440px}
-.pk-hand small{font-size:20px;color:var(--muted);letter-spacing:.04em}
-.pk-hand b{color:#fff;font-weight:800}
-.pk-hand:empty{display:none}
-
 /* the three answer buttons */
 #canvas.pk .chip.fold{--chip:var(--hit)}#canvas.pk .chip.call{--chip:var(--stand)}#canvas.pk .chip.raise{--chip:var(--double)}
 #canvas.pk .chip span{flex-direction:column;gap:6px}
@@ -597,11 +601,10 @@ tr.detail.open .detail-in{grid-template-rows:1fr}
 #canvas.pk .chip.off:disabled{opacity:.18;filter:grayscale(1)}
 #canvas.pk #chips.arming .chip:not(.off):disabled{opacity:1;filter:none}
 #canvas.pk .chip.off span{text-decoration:line-through;text-decoration-thickness:3px}
-/* the countdown ring stops while the visitor reads the Coached box */
-#canvas.pk .cta.timed.paused .ring .prog{animation-play-state:paused}
 
 /* attract: a dimmed sample spot deals itself behind the call (sampleLoop in poker.js) */
-#canvas.pk[data-mode="attract"] .pk-seat,#canvas.pk[data-mode="attract"] .pk-log,#canvas.pk[data-mode="attract"] .pk-just,
+#canvas.pk:not([data-mode="play"]):not([data-mode="reveal"]) .pk-logbtn,#canvas.pk:not([data-mode="play"]):not([data-mode="reveal"]) .pk-log,
+#canvas.pk[data-mode="attract"] .pk-seat,#canvas.pk[data-mode="attract"] .pk-just,
 #canvas.pk[data-mode="attract"] .pk-reason,#canvas.pk[data-mode="attract"] .pk-youside,#canvas.pk[data-mode="attract"] .pk-pot,
 #canvas.pk[data-mode="attract"] .pk-opp>:not(.cards){display:none}
 #canvas.pk[data-mode="attract"] .pk-opp,#canvas.pk[data-mode="attract"] .pk-board,#canvas.pk[data-mode="attract"] .pk-you{opacity:.28}
