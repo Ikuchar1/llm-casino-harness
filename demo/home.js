@@ -5,6 +5,8 @@
   "use strict";
   var BOARD_POLL_MS = 10000;
   var canvas = document.getElementById("canvas");
+  // kiosk: a long-press (or right-click) opens no menu
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   function fit() {
     var scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);

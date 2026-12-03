@@ -210,6 +210,23 @@ async function gameScreens(page, port, files, tag, w, h) {
   await switcherLayout(page, "pk", `${tag} Poker presenter`, w, h);
 }
 
+// A kiosk page can't be zoomed and has no long-press menu: the viewport fixes the scale, the page
+// takes taps without double-tap zoom, and a context menu (a touch long-press) is cancelled.
+async function kioskLockdown(page, port, where) {
+  for (const url of ["/", GAMES.bj.url, GAMES.pk.url]) {
+    await page.goto(`http://127.0.0.1:${port}${url}`);
+    await wait(300);
+    const k = await page.evaluate(() => {
+      const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      document.body.dispatchEvent(ev);
+      return { meta: (document.querySelector('meta[name="viewport"]') || {}).content || "", touch: getComputedStyle(document.documentElement).touchAction, menu: ev.defaultPrevented };
+    });
+    check(/maximum-scale=1\b/.test(k.meta) && /user-scalable=no/.test(k.meta), `${where} ${url}: viewport is "${k.meta}"`);
+    check(k.touch === "manipulation", `${where} ${url}: touch-action is "${k.touch}"`);
+    check(k.menu, `${where} ${url}: the context menu is not cancelled`);
+  }
+}
+
 // A game that can't load shows its "not ready" screen; the switcher must stay above it.
 // Own page (no error listeners): the 503s / 404 here are the point.
 async function notReadyScreens(browser, port, w, h) {
@@ -244,6 +261,7 @@ async function run() {
       page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text()}`); });
       page.on("response", (r) => { if (r.status() >= 400) problems.push(`${tag} console: ${r.status()} ${r.url()}`); });
       await homeScreen(page, port, tag, w, h);
+      await kioskLockdown(page, port, tag);
       await gameScreens(page, port, files, tag, w, h);
       await page.close();
       await notReadyScreens(browser, port, w, h);

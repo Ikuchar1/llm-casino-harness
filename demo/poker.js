@@ -714,6 +714,8 @@
 
   // ---------- input ----------
   function touch() { state.lastInput = Date.now(); }
+  // kiosk: a long-press (or right-click) opens no menu
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   document.addEventListener("pointerdown", touch, true);
   document.addEventListener("keydown", touch, true);
   document.addEventListener("wheel", touch, { capture: true, passive: true });
