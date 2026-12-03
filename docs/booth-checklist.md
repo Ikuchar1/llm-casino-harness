@@ -1,6 +1,6 @@
 # Booth checklist
 
-The operator run-of-show for the demo (blackjack and poker). Run everything from the repo root of a `worktree-ablation-phase` checkout.
+The operator run-of-show for the demo (blackjack and poker). Run everything from the repo root of a `main` checkout.
 
 ## Before
 
