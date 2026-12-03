@@ -859,6 +859,7 @@
     $("#chips").style.display = "none";
     setPips(null, null);
     setMode("lost");
+    state.online = false; renderBoard();   // the header reads OFFLINE until the board loads again
     $("#emptyTitle").textContent = "Connection lost";
     $("#emptyText").textContent = "Starting over…";
     $("#empty").classList.remove("hide");

@@ -318,6 +318,9 @@ async function lostThenAttract(page, where, tap) {
   check(shown, `${where}: no "Connection lost" message (mode ${await page.evaluate(() => window.__poker.state.mode)})`);
   if (!shown) return;
   check(!/export_poker_demo_data/.test(await page.locator("#empty").textContent()), `${where}: the message tells staff to rerun the export`);
+  // the header stops saying LIVE while the connection is down
+  const live = (await page.locator("#live").textContent()).trim();
+  check(live === "OFFLINE" && !(await page.evaluate(() => window.__poker.state.online)), `${where}: the header still reads "${live}" after the connection was lost`);
   const at = Date.now();
   if (tap) await page.mouse.click(20, 300);
   await page.waitForFunction(() => window.__poker.state.mode === "attract", null, { timeout: 8000 })
