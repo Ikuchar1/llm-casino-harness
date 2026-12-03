@@ -151,7 +151,7 @@ def test_a_busy_port_says_so_in_one_line_and_exits_non_zero(tmp_path, monkeypatc
         busy.server_close()
     err = capsys.readouterr().err
     assert code != 0
-    assert f"Port {port} is busy — another demo server running? Find it with: lsof -ti :{port}" in err
+    assert f"Port {port} is busy — another demo server running? Find it with: lsof -ti :{port} -sTCP:LISTEN" in err
     assert "Traceback" not in err
 
 

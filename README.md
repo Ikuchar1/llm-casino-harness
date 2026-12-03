@@ -143,13 +143,15 @@ cd llm-casino-harness
 python3 scripts/demo_server.py
 ```
 
+Stop any old demo server first: `lsof -ti :8000 -sTCP:LISTEN` prints its process id (nothing means none is running); stop it with `kill <pid>`.
+
 The server uses only the Python standard library, so no virtual environment or `pip install` is needed, and it works offline. It prints `Demo at http://localhost:8000/`. Open that in a browser.
 
 | Task | How |
 | --- | --- |
 | Full-screen **kiosk** mode (no browser bars) | Quit Chrome, then `open -a "Google Chrome" --args --kiosk http://localhost:8000` |
 | A second device (e.g. a tablet) | Start with `python3 scripts/demo_server.py --host 0.0.0.0`, put both devices on the same Wi-Fi, and open the LAN address it prints |
-| Port already in use | It prints `Port 8000 is busy` and the `lsof -ti :8000` command that finds the old server. Or pick another port with `--port 8001` |
+| Port already in use | It prints `Port 8000 is busy` and the `lsof -ti :8000 -sTCP:LISTEN` command that finds the old server. Or pick another port with `--port 8001` |
 | Stop it | Ctrl+C in the terminal (prints `Stopped.`) |
 
 Running a booth (keeping the laptop awake, Do Not Disturb, recovering from problems): see [docs/booth-checklist.md](docs/booth-checklist.md).
@@ -195,7 +197,7 @@ Each game falls back to **its own** attract screen, never to home:
 | Poker results table | 30 s |
 | Poker "Connection lost" screen | 4 s, or a tap |
 
-If the server has no poker data, the poker page says "Poker is warming up" with a link home.
+If the server has no data for a game, its page says "Blackjack is warming up" or "Poker is warming up" with a link home. The command that fixes it is printed only in the browser console.
 
 ### Presenter mode
 
@@ -208,7 +210,7 @@ For walking an audience through chosen hands. Nothing played in presenter mode i
 | At the end | Results table with "Back to presenter" | Score and results table with **Start over** (from pick 1) and **Exit presenter** |
 | Exit | The exit button, Shift+Alt+P again, or the switch | **Exit presenter**, Shift+Alt+P again, or the switch |
 
-Opened with `#presenter` or Shift+Alt+P, presenter mode never idles out. Turned on from the settings switch (which a visitor could find), it idles back to attract like a normal game.
+Opened with `#presenter` or Shift+Alt+P, presenter mode never idles out. Turned on from the settings switch (which a visitor could find), it idles back to attract after 120 s with no input, like a normal game. For the Dec 8 talk, open `#presenter`.
 
 ### Settings, reset and archives
 
@@ -217,7 +219,14 @@ The **settings popup** opens from the faint gear in the bottom-right corner: a m
 - Blackjack settings: the presenter switch and **Reset live board** (tap twice within 4 s).
 - Poker settings: the presenter switch only. To reset the poker board, run `curl -X POST -H 'Content-Type: application/json' -d '{}' http://localhost:8000/api/poker/reset`.
 
-A reset deletes nothing. The server renames `demo/visitor_results.jsonl` (or `demo/poker_visitor_results.jsonl`) to `...<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename the archive back. These files are git-ignored and never served.
+A reset deletes nothing. The server renames `demo/visitor_results.jsonl` (or `demo/poker_visitor_results.jsonl`) to `...<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back (blackjack shown; poker is the same with `poker_visitor_results`):
+
+1. Stop the server.
+2. If a new `demo/visitor_results.jsonl` exists (games played since the reset), add it to the archive first: `cat demo/visitor_results.jsonl >> demo/visitor_results.<stamp>.jsonl`.
+3. Rename the archive back: `mv demo/visitor_results.<stamp>.jsonl demo/visitor_results.jsonl`.
+4. Start the server again.
+
+These files are git-ignored and never served.
 
 ### Where the data comes from
 

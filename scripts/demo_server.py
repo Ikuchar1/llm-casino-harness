@@ -687,7 +687,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     except OSError as error:
         if error.errno != errno.EADDRINUSE:
             raise
-        print(f"Port {args.port} is busy — another demo server running? Find it with: lsof -ti :{args.port}",
+        print(f"Port {args.port} is busy — another demo server running? Find it with: lsof -ti :{args.port} -sTCP:LISTEN",
               file=sys.stderr)
         return 1
     board = server.store.board()  # type: ignore[attr-defined]
