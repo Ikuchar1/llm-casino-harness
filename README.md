@@ -1,192 +1,241 @@
 # llm-casino-harness
 
-## Reproducing the results
+## 1. What this project is
 
-All final runs (blackjack ablation and poker) run on UNL HCC Swan. The Mac is for development and smoke tests only: the same hands gave different actions on the Mac and on HCC, while two HCC runs on the P100 matched exactly ([docs/adr/0002](docs/adr/0002-final-runs-on-one-pinned-hcc-gpu.md)).
+We asked whether a small **LLM** (large language model, the kind of AI behind chatbots) plays casino games better when you give it help. The model is `qwen2.5:7b`, a free 7-billion-parameter model that runs on one machine through **Ollama** (a program that runs models locally). We also ran the bigger `qwen2.5:14b` as a check. The help is the **harness**: everything wrapped around the model that is not the model itself. That means the prompt, **tools** (small programs that work out odds and hand them to the model), **memory** (notes the model keeps about an opponent), and a **self-check** (the model re-reads its own answer). We turn harness parts on and off one at a time and measure how often the model makes the right move in **blackjack** and **heads-up poker** (poker with only two players). There is also a booth demo, "Can you beat the AI?", where visitors play the same spots the model played.
 
-### Pinned versions
+Words used throughout (full glossary in [CONTEXT.md](CONTEXT.md)):
 
-| What | Value | Source |
+| Term | Meaning |
+| --- | --- |
+| **Plain AI** | The model with no harness parts: just the rules and the question. In the code: `baseline` (blackjack) or `plain` (poker). |
+| **Coached AI** | The model with the full harness. In the code: `prob_strat_self` (blackjack) or `tools_memory` (poker). |
+| **Decision** | One move the model picks (hit, stand, fold, raise...). |
+| **pp** | Percentage points. 40% to 50% is +10 pp. |
+| **EV** | Expected value: the average money a move wins or loses in the long run. |
+| **Basic strategy** | The mathematically best blackjack move for each player hand vs dealer card, worked out from the rules. It is our answer key. |
+
+## 2. How the experiments work
+
+### The games
+
+| | Blackjack | Poker |
 | --- | --- | --- |
-| GPU type | Tesla P100 (`#SBATCH --constraint=gpu_p100`) | `hcc/*.sbatch`, ADR 0002 |
-| Ollama (final runs) | module `ollama-gpu/0.15`, server 0.15.6 | `hcc/full_run.sbatch`, ADR 0002 |
-| Ollama (Mac smoke, not in final results) | 0.35.0 | `hcc/reference/mac_smoke_seed2026_v2/metadata.json` |
-| Models | `qwen2.5:7b`, `qwen2.5:14b` | `hcc/submit_all.sh`, `hcc/submit_poker.sh` |
-| `qwen2.5:7b` digest | `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e` (same on Mac and HCC) | `hcc/reference/mac_smoke_seed2026_v2/metadata.json`, `MILESTONE3_NOTES.md` |
-| `qwen2.5:14b` digest | not committed; every run records `model_digest` in its `metadata.json`, and a resume stops if it changed | `scripts/run_baseline.py`, `poker/runner.py` |
-| Decoding | temperature 0, Ollama seed 42, num_predict 400 | `agent/ollama_client.py` (`DEFAULT_OPTIONS`) |
-| Python packages | `requests==2.34.2`, `matplotlib==3.11.2`, `pytest==9.2.0`, `pokerkit==0.7.8` | `requirements.txt` |
-| Python (HCC env) | 3.11 | `hcc/setup.md` |
-| Blackjack seed | 2026 (1000 natural hands + 330 scenarios) | `hcc/full_run.sbatch` |
-| Poker seed | 2026, 500 seed pairs (1000 hands) per match | `hcc/poker_run.sbatch` |
-| Blackjack prompt / parser | `baseline-v3` / `parser-v2` | `agent/prompt.py`, `agent/parser.py` |
-| Poker prompt / parser | `poker-v5` / `poker-parser-v4` | `poker/prompt.py`, `poker/parser.py` |
-| Poker memory / equity | `memory-v5` / `equity-v1` | `poker/memory.py`, `poker/equity_info.py` |
+| Rules | 6 decks, dealer stands on soft 17, double after split allowed, one split, split aces get one card, no surrender, no insurance, dealer peeks for blackjack, blackjack pays 3:2 | Heads-up no-limit Texas Hold'em (on the PokerKit library), blinds 1/2, 200-chip stacks reset every hand |
+| Moves the model can pick | hit, stand, double, split | fold, check/call, raise half the pot, raise the pot, all-in |
+| Test set | 1,000 dealt hands (908 graded first decisions; the code calls these "natural" hands) plus a 330-cell **scenario set**: every player hand vs every dealer up-card, once | 500 seeds dealt twice with the seats swapped (**duplicate dealing**, so luck of the cards cancels out): 1,000 hands per match |
+| Model settings | temperature 0 (no randomness), same seed every run | same |
 
-Changing the GPU type, the Ollama version or the model digest partway through means rerunning every configuration for that model (ADR 0002).
+A reply the parser cannot read counts as an **invalid action**: in blackjack it counts as wrong and the hand stands; in poker the model checks (or folds if it cannot check). This happened at most 0.1% of the time in the final poker runs.
 
-### Install (Mac)
+### The setups
+
+Blackjack has six configs. Each adds harness parts to the Plain AI:
+
+| Config | What the model gets |
+| --- | --- |
+| `baseline` (Plain AI) | Rules and the hand only |
+| `prob` | **Probability tool**: chance to bust if it hits, the dealer's final-total spread, and win/push/lose chances if it stands. No EV and no "best move" |
+| `strat` | **Strategy information**: 8 plain-language principles of basic strategy (they cover 225 of the 330 cells) |
+| `prob_strat` | Probability tool + strategy information |
+| `self` | **Self-evaluation**: a generic "re-check your answer" turn. The second answer is the one graded |
+| `prob_strat_self` (Coached AI) | All three |
+
+Poker is a 2×2 grid:
+
+| | Memory off | Memory on |
+| --- | --- | --- |
+| **Tools off** | `plain` (Plain AI) | `memory` |
+| **Tools on** | `tools` | `tools_memory` (Coached AI) |
+
+- **Tools** (poker): hand **equity** (the chance your hand wins at showdown, estimated by simulating many random run-outs; this is called Monte Carlo) with **pot odds** (how much you must call vs what you can win), a preflop chart, and a self-check.
+- **Memory**: every ~5 hands the model rewrites short notes on the opponent from a tally the harness keeps (how often it called, folded, raised). Each note is marked CONFIRMED or TENTATIVE. Memory is poker only.
+
+### The leak bots
+
+The poker opponents are scripted **leak bots**: each has one obvious habit (a "leak") a good player should exploit. Bots bet 2/3 of the pot.
+
+| Bot | Habit | How to exploit it |
+| --- | --- | --- |
+| Calling station | Never folds, never raises; calls everything | Bet strong hands (≥60% equity) for value; don't bluff weak ones (<30%) |
+| Maniac | Always bets or raises (up to 3 raises), never folds | Don't fold decent hands (≥30%) to its bets; on the river, call down with 40–65% |
+| Rock | Plays only TT+ / AQ+ preflop, bets only top pair or better, otherwise folds to a bet | Steal its blinds preflop; fold weak hands (<60%) when it bets, continue with strong ones |
+| Control | No habit: plays by equity thresholds | Nothing to exploit. It is the yardstick |
+
+### How decisions are graded
+
+- **Blackjack**: the model's *first* decision in each hand is compared with the best legal basic-strategy move. The score is **decision accuracy** (percent right). We also report EV loss: how much each mistake costs on average.
+- **Poker**: the main score is the **exploit rate**: of the spots where a bot's habit decides the right play (the rules in the table above), how often the model made it. The secondary score is **bb/100**: big blinds won per 100 hands (positive = winning).
+- **Statistics**: blackjack uses McNemar's test (compares two configs on the same hands); poker uses a bootstrap over seed pairs. Both use the Holm correction for testing several things at once. "n.s." means not significant.
+
+All final runs were on UNL's HCC Swan cluster on one pinned GPU type (Tesla P100), because the Mac and HCC gave different answers to the same hands ([ADR 0002](docs/adr/0002-final-runs-on-one-pinned-hcc-gpu.md)). The full compute was 56 runs and 153.7 GPU-hours.
+
+## 3. Results
+
+Experiment results only, from [docs/results-summary.md](docs/results-summary.md) and [docs/report-draft.md](docs/report-draft.md).
+
+### Blackjack: first-decision accuracy (%), dealt hands / scenario set
+
+| Config | 7b | 14b |
+| --- | --- | --- |
+| baseline (Plain AI) | 37.8 / 45.2 | 53.2 / 57.6 |
+| prob | 49.7 / 46.7 | 58.3 / 53.9 |
+| prob_strat | 51.1 / 47.3 | 66.9 / 67.6 |
+| prob_strat_self (Coached AI) | 50.8 / 46.7 | **73.8 / 73.0** |
+| strat | 44.3 / 50.9 | 71.7 / 68.8 |
+| self | 39.8 / 47.0 | 55.0 / 56.7 |
+
+- The probability tool is the big win for 7b on dealt hands: +11.9 pp, and EV loss per hand drops from 0.336 to 0.161.
+- For 14b the strategy information is the big win (+18.5 pp), and the full harness is the best of all configs.
+- On the 7b scenario set no difference survives the Holm correction.
+- The probability tool can hurt where the strategy principles don't reach: on 14b dealt hands in those uncovered cells, accuracy falls from 55.1% to 33.1%.
+- Self-check alone adds about 2 pp at most. Inside the 14b full harness it fixed 84 answers and broke 21.
+
+### Poker: what memory does to the exploit rate (pp)
+
+| Comparison | Station | Maniac | Rock |
+| --- | --- | --- | --- |
+| 7b plain → memory | −3.9 | +1.6 | +11.7 |
+| 7b tools → tools_memory | −8.3 | +13.8 | +6.6 |
+| 14b plain → memory | −2.5 (n.s.) | −10.6 | +27.7 |
+| 14b tools → tools_memory | +1.9 (n.s.) | −7.1 | +18.6 |
+
+- Memory helps against the rock in all four comparisons, mostly by opening more preflop (stealing). Folding to its bets actually moved the wrong way.
+- It is not a general gain: against the station and maniac it helps in some comparisons and hurts in others.
+- The notes themselves are right 97–99% of the time (81% for 7b tools_memory vs the rock), but the model only partly plays by them.
+
+### Poker: bb/100 (Station / Maniac / Rock / Control)
+
+| Setup | 7b | 14b |
+| --- | --- | --- |
+| plain | +310 / −1249 / −166 / −1697 | +133 / +75 / −90 / −716 |
+| memory | +23 / −1360 / −80 / −1850 | +152 / −634 / −84 / −991 |
+| tools | +222 / −164 / +23 / −831 | +237 / +192 / +7 / −403 |
+| tools_memory | +435 / +138 / −73 / −1058 | +427 / +377 / +44 / −415 |
+
+- Tools cut the 7b model's losses to the maniac from −1249 to −164 bb/100, and the full harness wins the most chips against the station and the maniac on both models.
+- The control bot beats every setup, so no version of the model is a strong poker player.
+
+## 4. Repo map
+
+| Path | What's there |
+| --- | --- |
+| `blackjack/` | Game engine, shoe, rules, basic strategy, EV and odds |
+| `agent/` | Blackjack LLM player: prompt, parser, Ollama client, harness configs, run logging |
+| `poker/` | Heads-up poker on PokerKit: leak bots, prompt, parser, memory, equity |
+| `analysis/` | Metrics and statistics for both games, ablation report, charts |
+| `scripts/` | Command-line tools: run experiments, analyze, export demo data, the demo server |
+| `hcc/` | SLURM job scripts (the cluster's job system), submit scripts, [setup.md](hcc/setup.md) |
+| `demo/` | The booth UI: `home.*`, `index.html` + `app.js` (blackjack), `poker.*`, `style.css`, and the precomputed answers `demo_data.json` and `poker_data.json` |
+| `tests/` | pytest suite; `tests/js/` holds the browser end-to-end checks |
+| `docs/` | Plans, results summary, report draft, methods record, ADRs (architecture decision records) in `docs/adr/`, booth checklist, [developer guide](docs/developer-guide.md) |
+| `paper/` | Milestone 2 short paper |
+| `CONTEXT.md` | Glossary of project terms |
+| `runs/`, `results/` | Raw run output and analysis output. Git-ignored |
+
+## 5. Starting the UI
+
+The demo lives on the `worktree-ablation-phase` branch until it is merged (`main` has no `demo/` folder yet).
+
+```
+git clone -b worktree-ablation-phase https://github.com/Ikuchar1/llm-casino-harness.git
+cd llm-casino-harness
+python3 scripts/demo_server.py
+```
+
+The server uses only the Python standard library, so no virtual environment or `pip install` is needed, and it works offline. It prints `Demo at http://localhost:8000/`. Open that in a browser.
+
+| Task | How |
+| --- | --- |
+| Full-screen **kiosk** mode (no browser bars) | Quit Chrome, then `open -a "Google Chrome" --args --kiosk http://localhost:8000` |
+| A second device (e.g. a tablet) | Start with `python3 scripts/demo_server.py --host 0.0.0.0`, put both devices on the same Wi-Fi, and open the LAN address it prints |
+| Port already in use | It prints `Port 8000 is busy` and the `lsof -ti :8000` command that finds the old server. Or pick another port with `--port 8001` |
+| Stop it | Ctrl+C in the terminal (prints `Stopped.`) |
+
+Running a booth (keeping the laptop awake, Do Not Disturb, recovering from problems): see [docs/booth-checklist.md](docs/booth-checklist.md).
+
+## 6. How the UI works
+
+### Home screen
+
+`http://localhost:8000/` shows two halves, **Blackjack** and **Poker**, under a "Beat the AI" badge. Tap a half to open that game. Each half shows its live-board line ("Live board: Visitors X% · Plain AI Y% · Coached AI Z%", or "be the first to play"), refreshed every 10 s. Every game screen has a switcher in the top-left (house · ♠ Blackjack · ♥ Poker) to go home or straight to the other game. Leaving mid-game records nothing.
+
+### Blackjack (`/index.html`)
+
+1. **Attract screen**: a demo hand deals and reveals on a loop under "Can you beat the AI? Tap to play". Any tap or key starts a game.
+2. **Play 3 deals**, picked at random from the 330 scenarios (avoiding the last game's deals). Buttons are Hit / Stand / Double / Split (keys H / S / D / P). The hand plays out, but **only your first decision is graded** against basic strategy, the same way the model was graded.
+3. **The reveal** runs by itself (about 6 s): the Plain AI's move flips over, then the Coached AI's, the basic-strategy move stamps in, and each gets ✓ or ✗. Both AIs then replay their recorded hands, the dealer finishes, and win/lose badges appear. A tap (or Space / Enter / →) speeds it up.
+4. **Next hand** starts by itself after 3 s (1.2 s if you sped up the reveal). After deal 3, **See the score** shows a tally that counts up with a verdict such as "You beat the AI!".
+5. **See every hand** (auto after 5 s) opens the results table: rows for You, Plain AI, Coached AI and basic strategy. Tap a row to read each AI's reasoning (with a "more" toggle), the Coached AI's first answer before its self-check, and the odds it was shown (e.g. "Odds it was shown: X% chance to bust"). An unreadable reply shows as "no move ✗".
+6. **Live board**, "Who plays it best?": visitor accuracy next to the Plain and Coached AI's accuracy *on the same hands visitors played*. It refreshes every 15 s; the header reads LIVE, or OFFLINE if the server can't be reached.
+
+### Poker (`/poker.html`)
+
+1. **Attract screen**: a made-up hand deals over and over behind the headline. Any tap or key starts.
+2. **Play 3 spots**, one per leak bot (station, maniac, rock), in random order. A **spot** is one real decision the model faced in the experiment. You see your two cards, the board, the pot, a line like "You have: pair of eights · call costs 12", the **hand line** (the log of who did what on each street so far), and a **stat line** about the opponent from earlier hands (e.g. "This opponent has called 45 of the 45 bets it faced so far (100%)"). The bot's name is hidden. Buttons are Fold / Call (or Check) / Raise; Raise reads "Bet" when nothing is owed and "All-in" when it takes the whole stack.
+3. **The reveal**, in 4 steps about 1.3 s apart (a tap skips to the end):
+   1. ✓ / ✗ for you and both AIs, the reason the right move is right, and each AI's exact move ("Raise pot (32)").
+   2. The bot's cards flip and the rest of the board deals out.
+   3. Each AI's chip result for that hand ("won 40 chips", "lost 12 chips").
+   4. The bot is named with its habit, and the Coached AI's box shows its notes on this opponent and its reasoning.
+4. **Next spot** advances after 9 s (5 s if you skipped the reveal). The countdown pauses while you read or scroll the Coached AI's box.
+5. **See the score** gives the tally and a verdict; **See every spot** (auto after 5 s) opens the results table: your move, each AI's move with ✓ / ✗, and the bot. Tap a row for the right play, the bot's habit, and both AIs' reasoning.
+6. **Live board**, "Who reads the opponent best?": right moves over the same spots, refreshed every 15 s.
+
+A right move in poker is graded with the same exploit rules as the experiment (section 2), not by whether the hand won chips.
+
+### Going idle
+
+Each game falls back to **its own** attract screen, never to home:
+
+| Where | Back to attract after |
+| --- | --- |
+| Mid-hand or mid-spot (including a poker reveal) | 120 s with no input |
+| Blackjack results table | 15 s, then a 5 s ring on "Play again" (20 s total) |
+| Poker results table | 30 s |
+| Poker "Connection lost" screen | 4 s, or a tap |
+
+If the server has no poker data, the poker page says "Poker is warming up" with a link home.
+
+### Presenter mode
+
+For walking an audience through chosen hands. Nothing played in presenter mode is posted to the live board.
+
+| | Blackjack | Poker |
+| --- | --- | --- |
+| Open | `index.html#presenter`, Shift+Alt+P, or the settings switch | `poker.html#presenter`, Shift+Alt+P, or the settings switch |
+| What you play | Pick any deal from a search box or a strategy-chart grid (or Random); "Next deal" reopens the picker; "See results" ends the run. Escape reopens the picker | The 15 presenter picks (5 per bot) from [docs/poker-presenter-picks.md](docs/poker-presenter-picks.md), in order. The header reads "Presenter · Pick N of 15". No countdowns: tap **Next pick** |
+| At the end | Results table with "Back to presenter" | Score and results table with **Start over** (from pick 1) and **Exit presenter** |
+| Exit | The exit button, Shift+Alt+P again, or the switch | **Exit presenter**, Shift+Alt+P again, or the switch |
+
+Opened with `#presenter` or Shift+Alt+P, presenter mode never idles out. Turned on from the settings switch (which a visitor could find), it idles back to attract like a normal game.
+
+### Settings, reset and archives
+
+The **settings popup** opens from the faint gear in the bottom-right corner: a mouse click opens it, but on a touch screen you must hold it for 1.5 s (so a visitor's tap does nothing). Shift+Alt+S also opens it. Right-click / long-press menus are turned off.
+
+- Blackjack settings: the presenter switch and **Reset live board** (tap twice within 4 s).
+- Poker settings: the presenter switch only. To reset the poker board, run `curl -X POST -H 'Content-Type: application/json' -d '{}' http://localhost:8000/api/poker/reset`.
+
+A reset deletes nothing. The server renames `demo/visitor_results.jsonl` (or `demo/poker_visitor_results.jsonl`) to `...<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename the archive back. These files are git-ignored and never served.
+
+### Where the data comes from
+
+The demo **never calls a model live**. Every AI answer was recorded earlier and is replayed:
+
+- Blackjack (`demo/demo_data.json`): `qwen2.5:7b` playing all 330 scenarios as Plain AI and Coached AI. These came from **Mac runs**, not the final HCC runs, so a few answers may differ from the numbers in section 3.
+- Poker (`demo/poker_data.json`): the final HCC `qwen2.5:7b` runs (seed 2026, `plain` vs `tools_memory`), a fixed random sample of 100 spots per leak bot plus the 15 presenter spots. The answers stay on the server; the page learns them only at the reveal.
+
+## 7. For developers
+
+Install, tests, Mac smoke runs, HCC runs, analysis commands, pinned versions, where outputs land, and the demo's export scripts, endpoints and browser tests are in **[docs/developer-guide.md](docs/developer-guide.md)**.
+
+Quick start:
 
 ```
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-ollama pull qwen2.5:7b
-ollama pull qwen2.5:14b     # only for 14b runs
+.venv/bin/python -m pytest -q        # no Ollama needed
 ```
 
-The scripts talk to Ollama at `http://localhost:11434`.
-
-### Tests
-
-No Ollama needed:
-
-```
-.venv/bin/python -m pytest -q
-```
-
-### Mac smoke runs
-
-Blackjack, 20 natural hands and the first 10 scenarios:
-
-```
-.venv/bin/python scripts/run_baseline.py --hands 20 --seed 2026 --model qwen2.5:7b --out runs/mac_smoke_seed2026
-.venv/bin/python scripts/run_scenarios.py --seed 2026 --model qwen2.5:7b --limit 10 --out runs/mac_smoke_scenarios_seed2026
-```
-
-Both take `--config {baseline,prob,prob_strat,prob_strat_self,strat,self}` (see [docs/ablation-plan.md](docs/ablation-plan.md)).
-
-Poker, 5 seed pairs (10 hands) against one bot (`calling_station`, `maniac`, `rock` or `control`):
-
-```
-.venv/bin/python scripts/run_poker.py --bot rock --pairs 5 --seed 2026 --setup plain --out runs/mac_poker_smoke
-```
-
-`--setup` is one of `plain`, `memory`, `tools`, `tools_memory`. `--player random` (or `station`) swaps the model for a scripted player, to check the pipeline without Ollama. Re-using an `--out` folder resumes the run, so delete it for a fresh one.
-
-### HCC runs
-
-Follow [hcc/setup.md](hcc/setup.md) for the one-time setup (clone, conda env, `pip install -r requirements.txt`), the smoke job, timeouts and resuming. On the login node, from the repo root:
-
-Blackjack ablation (11 jobs: 5 configs on 7b, all 6 on 14b; the 7b baseline already exists):
-
-```
-hcc/submit_all.sh --smoke --dry-run   # print the sbatch commands only
-hcc/submit_all.sh --smoke             # every config on both models, 20 hands + 10 scenarios
-hcc/submit_all.sh --dry-run
-hcc/submit_all.sh                     # label v3
-```
-
-Poker (8 matches: `plain` and `memory` against the 4 bots):
-
-```
-hcc/submit_poker.sh --dry-run
-hcc/submit_poker.sh                   # qwen2.5:7b
-hcc/submit_poker.sh tools tools_memory   # opt-in full-tools setups
-hcc/submit_poker.sh --14b             # the same matches on qwen2.5:14b
-```
-
-A setup or bot word filters what is submitted, e.g. `hcc/submit_poker.sh memory rock`.
-
-### Analysis
-
-These run from a checkout that has this branch and a `.venv`. Until the branch is merged into `main`, run them in the worktree `~/Desktop/projects/llm-casino-harness/.claude/worktrees/ablation-phase` with `~/Desktop/projects/llm-casino-harness/.venv/bin/python` in place of `.venv/bin/python` (the worktree has no `.venv`; see the Mac steps in [hcc/setup.md](hcc/setup.md)).
-
-Blackjack (finds `runs/hcc_*_v3_*_seed2026*` on its own):
-
-```
-.venv/bin/python scripts/ablation_report.py --label v3 --out results/
-```
-
-Poker, a summary of several matches, then one paired comparison per bot (memory minus plain on the same seed pairs):
-
-```
-.venv/bin/python scripts/analyze_poker.py results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/memory/rock --out results/poker
-.venv/bin/python scripts/analyze_poker.py --compare results/poker_runs/qwen2.5-7b/plain/rock results/poker_runs/qwen2.5-7b/memory/rock --out results/poker/compare_rock
-```
-
-The full list of analysis commands for all eight matches, and for 14b, is in [hcc/setup.md](hcc/setup.md) ("Poker headline runs").
-
-Presentation numbers and slide charts, read from the blackjack report and the poker outputs above (no statistics recomputed):
-
-```
-.venv/bin/python scripts/headline.py --blackjack-dir results --out results/headline   # report.json from the command above
-```
-
-### Where outputs land
-
-| Output | Folder |
-| --- | --- |
-| Blackjack full runs | `runs/hcc_baseline_<label>[_<config>]_seed2026[_<model>]/`, `runs/hcc_scenarios_<label>[_<config>]_seed2026[_<model>]/` |
-| Blackjack config smoke | `runs/hcc_cfgsmoke_<config>_<model>/`, `runs/hcc_cfgsmoke_scenarios_<config>_<model>/` |
-| Poker matches | `results/poker_runs/<model>/<setup>/<bot>/` (e.g. `qwen2.5-7b`) |
-| Run files | `hands.jsonl`, `decisions.jsonl`, `metadata.json` (plus `memory.jsonl` in memory setups) |
-| Blackjack report | `results/`: `summary.md`, `report.json`, `tables/`, `charts/` |
-| Poker analysis | `results/poker/` (7b), `results/poker_qwen2.5-14b/` (14b): `summary.json`, `summary.csv`, `comparison.json` per `--compare` |
-| Presentation numbers | `results/headline/`: `headline.md`, `headline.json`, `blackjack_ev_loss.png/.pdf`, `poker_exploit_diff.png/.pdf` |
-| SLURM logs | repo root: `bj_full.<jobid>.out`, `bj_smoke_cfg.<jobid>.out`, `poker_run.<jobid>.out`, `ollama_serve.<jobid>.log` |
-
-`runs/` and `results/` are git-ignored. Without `--out`, run scripts write to `runs/<run_id>` (poker: `runs/poker_<...>`).
-
-### Repo map
-
-| Folder | Contents |
-| --- | --- |
-| `blackjack/` | game engine, shoe, rules, basic strategy |
-| `agent/` | blackjack LLM player: prompt, parser, Ollama client, harness configs, run logging |
-| `poker/` | heads-up poker on pokerkit: bots, prompt, parser, memory, equity, table demo |
-| `analysis/` | metrics and statistics for both games, ablation report, charts |
-| `scripts/` | CLIs: run, analyze, report, demo |
-| `hcc/` | SLURM scripts, submit scripts, [setup.md](hcc/setup.md) |
-| `tests/` | pytest suite |
-| `docs/` | plans (`ablation-plan.md`, `poker-plan.md`), ADRs in `docs/adr/` |
-
-## Demo
-
-"Can you beat the AI?" is a blackjack table for visitors. They play 3 deals, then see their first moves next to the Plain AI (baseline) and Coached AI (full harness) Seats (qwen2.5:7b, which played these exact hands earlier) and basic strategy.
-
-Running it at the booth: see the operator run-of-show in [`docs/booth-checklist.md`](docs/booth-checklist.md).
-
-The demo lives on branch `worktree-ablation-phase` until it is merged to `main` (`main` has no `demo/` folder yet), so clone that branch:
-
-```
-git clone -b worktree-ablation-phase <repo-url>
-```
-
-1. Export the agents' answers into `demo/demo_data.json`. **Already done; only re-run if you regenerate the runs.** The committed file holds all 330 deals; the source runs (`runs/mac_demo_*`) are git-ignored, so on a fresh clone the export finds 0 ready deals and refuses to write (`--force` overrides).
-
-   ```
-   .venv/bin/python scripts/export_demo_data.py
-   ```
-
-2. Start the server. It uses the Python standard library only, so a plain `python3` is enough (no venv or `pip install` needed):
-
-   ```
-   python3 scripts/demo_server.py
-   ```
-
-   A busy port prints `Port 8000 is busy` with the `lsof` command that finds the old server. For a second device (a tablet as the kiosk), start it with `--host 0.0.0.0` and open the LAN URL it prints.
-
-3. Open http://localhost:8000. That is the home screen: two halves, Blackjack and Poker, each with its live board; a tap on a half opens that game. Blackjack is at `/index.html`, poker at `/poker.html`. On every game screen the top-left switcher (house · Blackjack · Poker) goes home or straight to the other game; leaving mid-game posts nothing. Each game stays on its own screen and falls back to that game's attract screen (not home) after 30 seconds idle on the results screen, or 120 seconds idle mid-hand or mid-spot.
-
-Presenter mode: press **Shift+Alt+P** (or open http://localhost:8000/index.html#presenter). You pick deals from a search box or the strategy chart, play as many as you like, then press See results. Presenter hands are not posted to the live board.
-
-Settings: press and hold the faint gear in the bottom-right corner for about 1.5 seconds (a finger tap does nothing, so visitors cannot open it; a mouse click does), or press **Shift+Alt+S**, to open a small popup with a Presenter mode switch and **Reset live board** (tap it twice). Presenter mode turned on from that switch idles back to attract like a visitor game; opened by Shift+Alt+P or `#presenter` it never times out. A reset deletes nothing: the server renames `demo/visitor_results.jsonl` to `demo/visitor_results.<YYYYmmdd-HHMMSS>.jsonl` and the board starts from zero. To bring old results back, stop the server and rename (or concatenate) the archive back to `visitor_results.jsonl`.
-
-Poker spot quiz (same server; data from `.venv/bin/python scripts/export_poker_demo_data.py` → `demo/poker_data.json`, which holds the answers and is never served as a file). The page uses these endpoints; spot ids are opaque hashes so the page cannot tell the bot before the reveal:
-
-- `GET /api/poker/deal`: 3 spots, one per leak bot, random order, view-only (`id`, `view`, `stat`, `buttons`). `?presenter=1` gives the 15 presenter spots instead, in pick order, each with `pick` (its number in `docs/poker-presenter-picks.md`).
-- `POST /api/poker/reveal` `{"spot_id", "button"}`: the verdict, reason, both seats, runout and bot name for one spot. Not recorded.
-- `POST /api/poker/results` `{"answers": [{"spot_id", "button"} x3]}`: re-graded on the server and appended to the git-ignored `demo/poker_visitor_results.jsonl`.
-- `GET /api/poker/board`, `POST /api/poker/reset` (archives like the blackjack reset).
-
-If `poker_data.json` is missing the server still starts and the poker endpoints answer 503.
-
-Poker presenter mode: on the poker page, press **Shift+Alt+P**, use the presenter switch in the settings popup (hold the bottom-right gear about 1.5 seconds, or **Shift+Alt+S**), or open http://localhost:8000/poker.html#presenter. It plays the 15 picks of `docs/poker-presenter-picks.md` in order, with the header reading "Presenter · Pick N of 15" and the same 4-step reveal. Nothing moves on by itself: no countdown and (when opened by Shift+Alt+P or `#presenter`) no idle timeout, so tap **Next pick** when you are done talking. After pick 15 come the score and the results table; **Start over** plays the picks again from pick 1 and **Exit presenter** (or the switch, or Shift+Alt+P again) goes back to the visitor attract screen. Nothing is recorded: no results are posted and the live board does not change.
-
-Visitor results go to `demo/visitor_results.jsonl`; it and the reset archives are git-ignored and never served. A browser check of the whole flow (needs Playwright and Chrome):
-
-```
-NODE_PATH=<node_modules with playwright> node tests/js/demo_e2e.js --out /tmp/demo-shots
-NODE_PATH=<node_modules with playwright> node tests/js/poker_e2e.js --out /tmp/poker-shots
-NODE_PATH=<node_modules with playwright> node tests/js/home_e2e.js --out /tmp/home-shots
-```
+Deeper background: [docs/methods-record.md](docs/methods-record.md) (exact methods), [docs/ablation-plan.md](docs/ablation-plan.md) and [docs/poker-plan.md](docs/poker-plan.md) (design), [hcc/setup.md](hcc/setup.md) (cluster setup).
