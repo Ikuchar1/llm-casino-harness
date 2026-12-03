@@ -114,7 +114,7 @@
   function startAttract() {
     newFlow();
     setMode("attract");
-    state.presenter = false; setPresenterUi(false);
+    state.presenter = false; state.presenterIdles = false; setPresenterUi(false);
     // out of presenter mode means no #presenter in the URL, so a reload cannot slip back into it
     if (location.hash === "#presenter") history.replaceState(null, "", location.pathname + location.search);
     leaveOverlays(); hideCtas(); clearSpot();
@@ -648,8 +648,11 @@
     $("#presTag").classList.toggle("hide", !on);
     $("#presSwitch").setAttribute("aria-checked", on ? "true" : "false");
   }
-  function enterPresenter() {
+  /** viaSwitch: entered from the gear's switch, which a visitor might find, so it idles out
+   * like a visitor's quiz; the #presenter URL and Shift+Alt+P stay on until left. */
+  function enterPresenter(viaSwitch) {
     state.presenter = true;
+    state.presenterIdles = !!viaSwitch;
     setPresenterUi(true);
     startQuiz(PRESENTER_DEAL);
   }
@@ -672,10 +675,26 @@
     $("#gearBtn").setAttribute("aria-expanded", "false");
     if ($("#settings").contains(document.activeElement)) document.activeElement.blur();
   }
-  $("#gearBtn").addEventListener("click", function (e) { e.stopPropagation(); if (settingsOpen()) closeSettings(); else openSettings(); });
+  // The gear opens on a mouse click (or the keyboard), but a finger or pen must hold it for
+  // GEAR_HOLD_MS: a visitor's tap on the corner does nothing.
+  var GEAR_HOLD_MS = 1500, gearTimer = 0, gearPointer = "";
+  var gear = $("#gearBtn");
+  gear.addEventListener("pointerdown", function (e) {
+    gearPointer = e.pointerType;
+    clearTimeout(gearTimer);
+    if (e.pointerType !== "mouse") gearTimer = setTimeout(openSettings, GEAR_HOLD_MS);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { gear.addEventListener(t, function () { clearTimeout(gearTimer); }); });
+  gear.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var touched = gearPointer && gearPointer !== "mouse";
+    gearPointer = "";
+    if (touched) return;   // a hold already opened it; a tap does nothing
+    if (settingsOpen()) closeSettings(); else openSettings();
+  });
   $("#settingsCatch").addEventListener("click", function (e) { e.stopPropagation(); closeSettings(); });
   $("#settings").addEventListener("click", function (e) { e.stopPropagation(); });
-  $("#presSwitch").addEventListener("click", function () { closeSettings(); togglePresenter(); });
+  $("#presSwitch").addEventListener("click", function () { closeSettings(); if (state.presenter) exitPresenter(); else enterPresenter(true); });
   // runs before the page's own keys: Shift+Alt+S toggles the popup, Shift+Alt+P presenter mode;
   // while the popup is open, Escape closes it and other keys stay in it
   document.addEventListener("keydown", function (e) {
@@ -731,9 +750,9 @@
     if (e.target.closest("button, .results, .pk-why")) return;   // a tap in the Coached box is for reading
     if (advanceHook) advanceHook();
   });
-  // a quiz or results screen left alone goes back to attract (never in presenter mode)
+  // a quiz or results screen left alone goes back to attract (in presenter mode, only when the gear's switch started it)
   setInterval(function () {
-    if (state.presenter || state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
+    if ((state.presenter && !state.presenterIdles) || state.mode === "attract" || state.mode === "empty" || state.mode === "loading") return;
     var limit = state.mode === "play" || state.mode === "reveal" ? IDLE_GAME_MS : IDLE_MS;
     if (Date.now() - state.lastInput > limit) startAttract();
   }, 1000);

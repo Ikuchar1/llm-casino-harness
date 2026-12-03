@@ -333,14 +333,24 @@ async function presenterLayout(page) {
 
 // Open a fresh page with a controllable clock, so the reveals and the hold times can be run
 // through in an instant. Errors are collected like the quiz page's.
-async function presenterPage(browser, w, h, tag, url) {
-  const page = await browser.newPage({ viewport: { width: w, height: h } });
+async function presenterPage(browser, w, h, tag, url, opts = {}) {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, ...opts });
   page.on("pageerror", (e) => problems.push(`${tag} presenter pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} presenter console: ${m.text()}`); });
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${tag} presenter: ${r.status()} ${r.url()}`); });
   await page.clock.install({ time: Date.now() });
   await page.goto(url);
   return page;
+}
+
+// A finger on the settings gear for holdMs (the page needs hasTouch).
+async function gearTouch(page, holdMs) {
+  const cdp = await page.context().newCDPSession(page);
+  const b = await page.locator("#gearBtn").boundingBox();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+  await wait(holdMs);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
 }
 
 // The settings gear opens the popup; its presenter switch turns presenter mode on.
@@ -519,37 +529,43 @@ async function visitorQuizAfterExit(page, where) {
 }
 
 async function presenterChecks(browser, port, results, tag, w, h, shots, viaButton) {
-  // the toggle
+  // the gear's switch turns it on (it idles out like a visitor's quiz: see boothChecks)
   let where = `${tag} presenter (toggle)`;
   let page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
-  const deals = [], posted = [];
-  page.on("response", async (r) => { if (r.url().includes("/api/poker/deal?presenter=1")) deals.push(await r.json()); });
-  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/poker/results")) posted.push(r.url()); });
-  const boardBefore = await pokerBoard(port), sizeBefore = fileSize(results);
   if (await enterByToggle(page, where)) {
     await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
       .catch(() => problems.push(`${where}: the switch did not start presenter mode`));
     check(await page.locator("#presTag").isVisible(), `${where}: no presenter tag`);
     check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "true", `${where}: the switch does not show on`);
     check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
-    if (deals.length !== 1) problems.push(`${where}: ${deals.length} presenter deals fetched`);
-    else if (await playPicks(page, deals[0], tag, shots)) await presenterEnd(page, port, results, sizeBefore, boardBefore, posted, tag, shots, viaButton);
   }
   await page.close();
-  // the #presenter hash
+  // the #presenter hash: the 15 picks, the tally and the results, never timing out
   where = `${tag} presenter (#presenter)`;
-  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html#presenter`);
+  page = await presenterPage(browser, w, h, tag, "about:blank");
+  const deals = [], posted = [];
+  page.on("response", async (r) => { if (r.url().includes("/api/poker/deal?presenter=1")) deals.push(await r.json()); });
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/poker/results")) posted.push(r.url()); });
+  const boardBefore = await pokerBoard(port), sizeBefore = fileSize(results);
+  await page.goto(`http://127.0.0.1:${port}/poker.html#presenter`);
   await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
     .catch(() => problems.push(`${where}: the page did not start in presenter mode`));
   check(/Presenter · Pick 1 of 15/.test(await pipsText(page)), `${where}: header reads "${await pipsText(page)}"`);
   const issues = await presenterLayout(page);
   check(!issues.length, `${where}: layout: ${issues.join("; ")}`);
+  if (deals.length !== 1) problems.push(`${where}: ${deals.length} presenter deals fetched`);
+  else if (await playPicks(page, deals[0], tag, shots)) await presenterEnd(page, port, results, sizeBefore, boardBefore, posted, tag, shots, viaButton);
+  await page.close();
   // the gear switch turns it off mid-pick
+  where = `${tag} presenter (#presenter) switch off`;
+  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html#presenter`);
+  await page.waitForFunction(() => window.__poker.state.presenter && window.__poker.state.mode === "play", null, { timeout: 5000 })
+    .catch(() => problems.push(`${where}: the page did not start in presenter mode`));
   await page.locator("#gearBtn").click();
   await wait(300);
   check((await page.locator("#presSwitch").getAttribute("aria-checked")) === "true", `${where}: the switch shows off in presenter mode`);
   await page.locator("#presSwitch").click();
-  await backToNormal(page, `${where} switch off`);
+  await backToNormal(page, where);
   await page.close();
   // connection lost mid-pick: back to the visitor attract screen, with #presenter gone from the URL
   // (else a reload would silently re-enter presenter mode). Own page with no error listeners: the
@@ -643,6 +659,29 @@ async function boothChecks(browser, port, tag, w, h) {
   await page.clock.runFor(121000);
   st = await page.evaluate(() => ({ mode: window.__poker.state.mode, phase: window.__poker.state.phase, presenter: window.__poker.state.presenter }));
   check(st.mode === "reveal" && st.phase === "done" && st.presenter, `${where}: pick 1's reveal left alone for 121s went to ${JSON.stringify(st)}`);
+  await page.close();
+
+  // the gear, by touch: a visitor's tap opens nothing; held 1.5 s, the settings open
+  where = `${tag} gear by touch`;
+  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`, { hasTouch: true });
+  await page.waitForSelector("#attract:not(.hide)", { timeout: 5000 });
+  await gearTouch(page, 100);
+  await wait(400);
+  check(!(await page.locator("#settings.on").count()) && (await page.evaluate(() => window.__poker.state.mode)) === "attract", `${where}: a tap on the gear opened the settings or started a quiz`);
+  await gearTouch(page, 1700);
+  await wait(400);
+  check(await page.locator("#settings.on").isVisible(), `${where}: holding the gear for 1.7s did not open the settings`);
+  await page.close();
+
+  // presenter mode from the gear's switch is not left on: after the idle limit, back to the visitor attract screen
+  where = `${tag} gear presenter idle`;
+  page = await presenterPage(browser, w, h, tag, `http://127.0.0.1:${port}/poker.html`);
+  await enterByToggle(page, where);
+  await page.waitForFunction(playing, null, { timeout: 5000 }).catch(() => problems.push(`${where}: presenter mode did not start`));
+  await page.clock.runFor(121000);
+  await wait(300);
+  st = await page.evaluate(() => ({ mode: window.__poker.state.mode, presenter: window.__poker.state.presenter }));
+  check(st.mode === "attract" && !st.presenter && !(await page.locator("#presTag").isVisible()), `${where}: 121s left alone went to ${JSON.stringify(st)}`);
   await page.close();
 }
 
