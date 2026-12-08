@@ -79,6 +79,9 @@
   // running card/chip animations finish fast. No hint says so; it is there for those who try.
   var FF_TEMPO = 0.3;
   var ff = { on: false };
+  // A tap to hurry is often a double tap, and Next appears where the chip bar was: for
+  // FF_GRACE_MS after a fast-forward nothing advances (on the last hand it skipped to the score).
+  var FF_GRACE_MS = 600, ffAt = 0;
   function tempo() { return ff.on ? FF_TEMPO : 1; }
   function hurryAnimations() {
     if (!document.getAnimations) return;
@@ -91,7 +94,7 @@
   }
   function fastForward() {
     if (!state.revealing || ff.on) return;
-    ff.on = true;
+    ff.on = true; ffAt = Date.now();
     hurryAnimations();
     pending.slice().forEach(function (p) { if (p.wake) p.wake(); });
   }
@@ -108,7 +111,7 @@
       setCtas([{ label: label, cls: "next", fn: go }].concat(opts.extra || []));
       advanceHook = go; advanceTap = !opts.noTap;
       function go() {
-        if (g !== gen) return;
+        if (g !== gen || Date.now() - ffAt < FF_GRACE_MS) return;
         pending = pending.filter(function (p) { return p !== entry; });
         advanceHook = null; hideCtas();
         resolve();
@@ -1188,7 +1191,7 @@
     if (keyAct && chipResolve) { chipResolve(keyAct); return; }
     if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
       if (state.revealing) { e.preventDefault(); fastForward(); }
-      else if (advanceHook) { e.preventDefault(); advanceHook(); }
+      else if (advanceHook) { e.preventDefault(); if (!e.repeat) advanceHook(); }   // a held key does not run on through the score
     }
     if (e.key === "Escape" && state.presenter) openPanel();
   });

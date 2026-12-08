@@ -615,6 +615,8 @@ async function run() {
           await wait(8000 - (Date.now() - held));
           if ((await phase(page)) !== "hold") problems.push(`${tag}: hand 1 moved on without a tap on Next`);
         }
+        // Next ignores taps for 600 ms after a fast-forward (the second tap of a double tap)
+        if (k === 1) await wait(700);
         await page.locator("#ctas .cta.next").click();
         if (k < 2) await page.waitForFunction(() => window.__demo.state.phase === "deal", null, { timeout: 4000 });
         else await page.waitForFunction(() => !!document.querySelector("#tally.on"), null, { timeout: 4000 });
