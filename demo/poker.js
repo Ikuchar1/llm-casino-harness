@@ -64,7 +64,8 @@
   // ---------- tap to skip the reveal ----------
   // While a spot's reveal runs, a tap (or Space/Enter) jumps to its last step: every wait
   // ends now, so the steps land at once. No hint says so; it is there for those who try.
-  // A second tap of a double tap lands after the skip: canvas taps can advance only SKIP_GRACE_MS later.
+  // A second tap of a double tap lands after the skip, often on the Next button that has just
+  // appeared beside the chips: nothing (canvas tap, Next button or key) advances until SKIP_GRACE_MS later.
   var skip = { on: false, at: 0 }, SKIP_GRACE_MS = 600;
   function startReveal() {
     state.revealing = true; skip.on = false;
@@ -532,7 +533,7 @@
       $("#ctas").appendChild(el);
       advanceHook = go;
       function go() {
-        if (g !== gen) return;
+        if (g !== gen || Date.now() - skip.at < SKIP_GRACE_MS) return;
         pending = pending.filter(function (p) { return p !== entry; });
         advanceHook = null; hideCtas();
         resolve();
@@ -809,7 +810,7 @@
     if (state.mode === "lost") { e.preventDefault(); startAttract(); return; }
     if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
       if (state.revealing) { e.preventDefault(); skipReveal(); }
-      else if (advanceHook) { e.preventDefault(); advanceHook(); }
+      else if (advanceHook) { e.preventDefault(); if (!e.repeat) advanceHook(); }   // a held key does not run on through the score
     }
   });
   canvas.addEventListener("click", function (e) {
@@ -817,7 +818,6 @@
     if (state.mode === "lost") { startAttract(); return; }
     if (e.target.closest("button, .results, .pk-why, .pk-log")) return;   // a tap in a reading box is for reading
     if (state.revealing) { skipReveal(); return; }
-    if (Date.now() - skip.at < SKIP_GRACE_MS) return;
     if (advanceHook) advanceHook();
   });
   // a quiz or results screen left alone goes back to attract (in presenter mode, only when the gear's switch started it)

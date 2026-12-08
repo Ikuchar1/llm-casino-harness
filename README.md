@@ -170,7 +170,7 @@ Running a booth (keeping the laptop awake, Do Not Disturb, recovering from probl
 1. **Attract screen**: a demo hand deals and reveals on a loop under "Can you beat the AI? Tap to play". Any tap or key starts a game.
 2. **Play 3 deals**, picked at random from the 330 scenarios (avoiding the last game's deals). Buttons are Hit / Stand / Double / Split (keys H / S / D / P). The hand plays out, but **only your first decision is graded** against basic strategy, the same way the model was graded.
 3. **The reveal** runs by itself (about 6 s): the Plain AI's move flips over, then the Coached AI's, the basic-strategy move stamps in, and each gets ✓ or ✗. Both AIs then replay their recorded hands, the dealer finishes, and win/lose badges appear. A tap (or Space / Enter / →) speeds it up; no hint says so.
-4. **Next hand** waits for you: tap it (or anywhere, or Space / Enter / →). Nothing moves on by itself. After deal 3, **See the score** shows a tally that counts up with a verdict such as "You beat the AI!".
+4. **Next hand** waits for you: tap it (or anywhere, or Space / Enter / →). Nothing moves on by itself. For 0.6 s after a tap that sped up the reveal, Next ignores taps and keys, so the second tap of a double tap does not skip the hand's result (a held key does not advance either). After deal 3, **See the score** shows a tally that counts up with a verdict such as "You beat the AI!".
 5. **See every hand** (tap it) opens the results table: rows for You, Plain AI, Coached AI and basic strategy. Tap a row to read each AI's reasoning (with a "more" toggle), the Coached AI's first answer before its self-check, and the odds it was shown (e.g. "Odds it was shown: X% chance to bust"). An unreadable reply shows as "no move ✗".
 6. **Live board**, "Who plays it best?": visitor accuracy next to the Plain and Coached AI's accuracy *on the same hands visitors played*. On the attract screen it is a centred stack: the title, the three columns, and one line, "% of first moves that match the best move · N visitors" (plus "offline, this screen only" when the server can't be reached). With 0 visitors it shows only the title and "Be the first to play". It refreshes every 15 s; the header reads LIVE, or OFFLINE.
 
@@ -187,7 +187,7 @@ Running a booth (keeping the laptop awake, Do Not Disturb, recovering from probl
    2. The bot's cards flip and the rest of the board deals out.
    3. Each AI's chip result for that hand ("won 40 chips", "lost 12 chips").
    4. The bot is named with its habit, and each AI's box shows one short line on why it chose its move. **Show reasoning** opens the full reply (for the Coached AI, its notes on this opponent first, then its reasoning and self-check reply).
-4. **Next spot** waits for you: tap it (or anywhere, or Space / Enter). Nothing moves on by itself, and no hint mentions the tap-to-skip.
+4. **Next spot** waits for you: tap it (or anywhere, or Space / Enter). Nothing moves on by itself, and no hint mentions the tap-to-skip. For 0.6 s after a skip, Next (the button, a tap anywhere or a key) ignores input, so a double tap stays on the spot; a held key does not advance.
 5. **See the score** gives the tally and a verdict; **See every spot** (tap it) opens the results table: your move, each AI's move with ✓ / ✗, and the bot. Tap a row for the right play, the bot's habit, and each AI's one-line why with its own **Show reasoning**.
 6. **Live board**, "Who reads the opponent best?": the same layout as blackjack's, with the line "% of spots read right · N visitors", refreshed every 15 s.
 
